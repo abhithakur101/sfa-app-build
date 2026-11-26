@@ -8,7 +8,6 @@ import 'dart:async';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-
 import '../../data/datasource/remote/customer_api_service.dart';
 import '../../data/models/customer_reference_data_response.dart';
 import '../../data/models/customer_create_request.dart';

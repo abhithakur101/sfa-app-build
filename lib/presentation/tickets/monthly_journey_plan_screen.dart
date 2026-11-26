@@ -17,25 +17,34 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary,
-            size: 20,
+        leadingWidth: 48,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF3F4F6),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.arrow_back_ios_new, color: AppColors.textPrimary, size: 14),
+            ),
+            onPressed: () => Get.back(),
           ),
-          onPressed: () => Get.back(),
         ),
         title: const Text(
           'Monthly Journey Plan',
           style: TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
-            fontSize: 18,
+            fontSize: 17,
           ),
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 16, top: 10, bottom: 10),
+            padding: const EdgeInsets.only(right: 12, top: 8, bottom: 8),
             child: ElevatedButton.icon(
               onPressed: () {
                 Get.put(CreateTourPlanViewModel());
@@ -45,19 +54,20 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
                   backgroundColor: Colors.transparent,
                 );
               },
-              icon: const Icon(Icons.add, size: 16),
+              icon: const Icon(Icons.add, size: 14),
               label: const Text(
                 'Create Plan',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.sfaBlue,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
           ),
@@ -76,7 +86,7 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
           Expanded(
             child: Obx(
               () => ListView.builder(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 itemCount: viewModel.journeyPlans.length,
                 itemBuilder: (context, index) {
                   final plan = viewModel.journeyPlans[index];
@@ -95,10 +105,10 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
 
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: tabs
               .map((tab) => _buildTabItem(tab, tab == 'All'))
@@ -110,11 +120,11 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
 
   Widget _buildTabItem(String title, bool isSelected) {
     return Container(
-      margin: const EdgeInsets.only(right: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
         color: isSelected ? AppColors.sfaBlue : Colors.white,
-        borderRadius: BorderRadius.circular(25),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isSelected ? AppColors.sfaBlue : Colors.grey.shade200,
         ),
@@ -124,6 +134,7 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
         style: TextStyle(
           color: isSelected ? Colors.white : Colors.grey,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          fontSize: 12.5,
         ),
       ),
     );
@@ -131,15 +142,15 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
 
   Widget _buildJourneyCard(JourneyPlan plan) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -147,11 +158,11 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: AppColors.sfaLightBlue,
                     borderRadius: BorderRadius.circular(8),
@@ -159,10 +170,10 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
                   child: const Icon(
                     Icons.directions_car_outlined,
                     color: AppColors.sfaBlue,
-                    size: 24,
+                    size: 20,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,14 +182,14 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
                         plan.dateRange,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontSize: 14,
                         ),
                       ),
                       Text(
                         plan.type,
                         style: const TextStyle(
                           color: Colors.grey,
-                          fontSize: 14,
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -186,19 +197,19 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
+                    horizontal: 8,
+                    vertical: 3,
                   ),
                   decoration: BoxDecoration(
                     color: Colors.orange.shade50,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     plan.status,
                     style: TextStyle(
                       color: Colors.orange.shade700,
                       fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                      fontSize: 11,
                     ),
                   ),
                 ),
@@ -207,15 +218,15 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
           ),
           const Divider(height: 1),
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   plan.remark,
-                  style: const TextStyle(color: Colors.grey, fontSize: 14),
+                  style: const TextStyle(color: Colors.grey, fontSize: 12.5),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 Align(
                   alignment: Alignment.centerRight,
                   child: OutlinedButton(
@@ -224,13 +235,14 @@ class MonthlyJourneyPlanScreen extends StatelessWidget {
                       foregroundColor: Colors.red,
                       side: const BorderSide(color: Colors.red),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: const Text(
                       'Cancel',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
                     ),
                   ),
                 ),

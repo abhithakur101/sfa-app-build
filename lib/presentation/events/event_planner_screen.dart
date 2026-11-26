@@ -16,44 +16,53 @@ class EventPlannerScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary,
-            size: 20,
+        leadingWidth: 48,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF3F4F6),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.arrow_back_ios_new, color: AppColors.textPrimary, size: 14),
+            ),
+            onPressed: () => Get.back(),
           ),
-          onPressed: () => Get.back(),
         ),
         titleSpacing: 0,
         title: const Text(
-          'Event Planner',
+          'Meeting or Exhibition',
           style: TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
-            fontSize: 18,
+            fontSize: 17,
           ),
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 12, top: 8, bottom: 8),
             child: Center(
               child: ElevatedButton.icon(
                 onPressed: () => Get.toNamed(RoutesName.create_event_view),
-                icon: const Icon(Icons.add, size: 16),
+                icon: const Icon(Icons.add, size: 14),
                 label: const Text(
                   'Create Event',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.sfaBlue,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+                    horizontal: 10,
+                    vertical: 6,
                   ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -63,7 +72,7 @@ class EventPlannerScreen extends StatelessWidget {
           ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
+          preferredSize: const Size.fromHeight(2),
           child: Container(color: AppColors.sfaBlue, height: 2),
         ),
       ),
@@ -88,10 +97,10 @@ class EventPlannerScreen extends StatelessWidget {
 
   Widget _buildFilterTabs(EventPlannerViewModel viewModel) {
     return Container(
-      height: 60,
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      height: 44,
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         scrollDirection: Axis.horizontal,
         itemCount: viewModel.tabs.length,
         itemBuilder: (context, index) {
@@ -101,14 +110,14 @@ class EventPlannerScreen extends StatelessWidget {
             return GestureDetector(
               onTap: () => viewModel.changeTab(tab),
               child: Container(
-                margin: const EdgeInsets.only(right: 10),
+                margin: const EdgeInsets.only(right: 8),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
+                  horizontal: 14,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
                   color: isSelected ? AppColors.sfaBlue : Colors.white,
-                  borderRadius: BorderRadius.circular(25),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isSelected
                         ? AppColors.sfaBlue
@@ -123,7 +132,7 @@ class EventPlannerScreen extends StatelessWidget {
                       fontWeight: isSelected
                           ? FontWeight.bold
                           : FontWeight.w500,
-                      fontSize: 14,
+                      fontSize: 12.5,
                     ),
                   ),
                 ),
@@ -142,24 +151,24 @@ class EventPlannerScreen extends StatelessWidget {
         children: [
           Icon(
             Icons.calendar_month_outlined,
-            size: 80,
+            size: 60,
             color: Colors.grey.shade300,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
           const Text(
             'No events',
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
               color: Color(0xFF2C3E50),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             'Your events will appear here',
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
           ),
-          const SizedBox(height: 100), // Push slightly up
+          const SizedBox(height: 60),
         ],
       ),
     );

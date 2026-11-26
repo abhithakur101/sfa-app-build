@@ -15,20 +15,29 @@ class DailyVisitPlansScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary,
-            size: 20,
+        leadingWidth: 48,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF3F4F6),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.arrow_back_ios_new, color: AppColors.textPrimary, size: 14),
+            ),
+            onPressed: () => Get.back(),
           ),
-          onPressed: () => Get.back(),
         ),
         title: const Text(
           'Daily Visit Plans',
           style: TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
-            fontSize: 18,
+            fontSize: 17,
           ),
         ),
         bottom: PreferredSize(
@@ -55,7 +64,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
               }
 
               return ListView.builder(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 itemCount: viewModel.visitPlans.length,
                 itemBuilder: (context, index) {
                   final plan = viewModel.visitPlans[index];
@@ -72,9 +81,9 @@ class DailyVisitPlansScreen extends StatelessWidget {
   Widget _buildViewToggle(VisitPlansViewModel viewModel) {
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Container(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           color: Colors.grey.shade100,
           borderRadius: BorderRadius.circular(30),
@@ -107,7 +116,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         decoration: BoxDecoration(
           color: isSelected ? Colors.white : Colors.transparent,
           borderRadius: BorderRadius.circular(30),
@@ -127,6 +136,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
             style: TextStyle(
               color: isSelected ? AppColors.sfaBlue : Colors.grey,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              fontSize: 13,
             ),
           ),
         ),
@@ -146,10 +156,10 @@ class DailyVisitPlansScreen extends StatelessWidget {
 
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.only(bottom: 12),
-      height: 80,
+      padding: const EdgeInsets.only(bottom: 6),
+      height: 60,
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         scrollDirection: Axis.horizontal,
         itemCount: dates.length + 1, // +1 for "All"
         itemBuilder: (context, index) {
@@ -170,11 +180,11 @@ class DailyVisitPlansScreen extends StatelessWidget {
     VoidCallback onTap,
   ) {
     return Container(
-      margin: const EdgeInsets.only(right: 12),
-      width: 60,
+      margin: const EdgeInsets.only(right: 8),
+      width: 52,
       decoration: BoxDecoration(
         color: isSelected ? AppColors.sfaBlue : Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: isSelected ? AppColors.sfaBlue : Colors.grey.shade300,
         ),
@@ -188,7 +198,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
               style: TextStyle(
                 color: isSelected ? Colors.white : AppColors.textPrimary,
                 fontWeight: FontWeight.bold,
-                fontSize: 14,
+                fontSize: 13,
               ),
             )
           else ...[
@@ -198,16 +208,16 @@ class DailyVisitPlansScreen extends StatelessWidget {
                 color: isSelected
                     ? Colors.white.withValues(alpha: 0.8)
                     : Colors.grey,
-                fontSize: 10,
+                fontSize: 9.5,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             Text(
               date,
               style: TextStyle(
                 color: isSelected ? Colors.white : AppColors.textPrimary,
                 fontWeight: FontWeight.bold,
-                fontSize: 16,
+                fontSize: 14,
               ),
             ),
           ],
@@ -218,22 +228,22 @@ class DailyVisitPlansScreen extends StatelessWidget {
 
   Widget _buildPlanCard(VisitPlan plan) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -241,23 +251,23 @@ class DailyVisitPlansScreen extends StatelessWidget {
                   plan.date,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: 14,
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: 6,
+                    vertical: 2,
                   ),
                   decoration: BoxDecoration(
                     color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     plan.status,
                     style: const TextStyle(
                       color: Colors.grey,
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -267,7 +277,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
           ),
           const Divider(height: 1),
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Column(
               children: [
                 Row(
@@ -275,22 +285,23 @@ class DailyVisitPlansScreen extends StatelessWidget {
                     const Icon(
                       Icons.keyboard_arrow_up,
                       color: AppColors.sfaBlue,
-                      size: 20,
+                      size: 18,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Text(
                       '${plan.customers.length} Customers',
                       style: const TextStyle(
                         color: AppColors.sfaBlue,
                         fontWeight: FontWeight.bold,
+                        fontSize: 13,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
                 ...plan.customers.map(
                   (customer) => Padding(
-                    padding: const EdgeInsets.only(left: 28, bottom: 12),
+                    padding: const EdgeInsets.only(left: 24, top: 4, bottom: 4),
                     child: Row(
                       children: [
                         Expanded(
@@ -298,7 +309,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
                             customer.role,
                             style: const TextStyle(
                               color: Colors.grey,
-                              fontSize: 14,
+                              fontSize: 12.5,
                             ),
                           ),
                         ),
@@ -306,7 +317,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
                           customer.phone,
                           style: const TextStyle(
                             color: Colors.grey,
-                            fontSize: 14,
+                            fontSize: 12.5,
                           ),
                         ),
                       ],
@@ -328,31 +339,31 @@ class DailyVisitPlansScreen extends StatelessWidget {
         children: [
           Icon(
             Icons.calendar_today_outlined,
-            size: 80,
+            size: 60,
             color: Colors.grey.shade300,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text(
             title,
             style: const TextStyle(
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Text(
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 13,
                 color: AppColors.textSecondary,
               ),
             ),
           ),
-          const SizedBox(height: 100),
+          const SizedBox(height: 60),
         ],
       ),
     );

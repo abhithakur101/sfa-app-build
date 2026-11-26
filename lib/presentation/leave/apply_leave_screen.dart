@@ -15,42 +15,48 @@ class ApplyLeaveScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF3F4F6),
-              shape: BoxShape.circle,
+        leadingWidth: 48,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF3F4F6),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.arrow_back_ios_new, color: Colors.black, size: 14),
             ),
-            child: const Icon(Icons.arrow_back_ios_new, color: Colors.black, size: 16),
+            onPressed: () => Get.back(),
           ),
-          onPressed: () => Get.back(),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
             Text(
               'Apply Leave',
-              style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+              style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 17),
             ),
             Text(
               'New leave request',
-              style: TextStyle(color: Colors.grey, fontSize: 12),
+              style: TextStyle(color: Colors.grey, fontSize: 11),
             ),
           ],
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Leave Type
-            const Text('Leave type', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 8),
+            const Text('Leave type', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+            const SizedBox(height: 5),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
               decoration: BoxDecoration(
                 border: Border.all(color: Colors.grey.shade300),
                 borderRadius: BorderRadius.circular(8),
@@ -59,8 +65,8 @@ class ApplyLeaveScreen extends StatelessWidget {
                 child: DropdownButton<String>(
                   value: viewModel.leaveType.value,
                   isExpanded: true,
-                  icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
-                  style: const TextStyle(color: Colors.black, fontSize: 14),
+                  icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey, size: 20),
+                  style: const TextStyle(color: Colors.black, fontSize: 13.5),
                   items: viewModel.leaveTypes.map((String value) {
                     return DropdownMenuItem<String>(value: value, child: Text(value));
                   }).toList(),
@@ -70,7 +76,7 @@ class ApplyLeaveScreen extends StatelessWidget {
                 ),
               )),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             
             // Dates
             Row(
@@ -79,13 +85,13 @@ class ApplyLeaveScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('From date', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                      const SizedBox(height: 8),
+                      const Text('From date', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                      const SizedBox(height: 5),
                       GestureDetector(
                         onTap: () => viewModel.selectFromDate(context),
                         behavior: HitTestBehavior.opaque,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
                             border: Border.all(color: Colors.grey.shade300),
                             borderRadius: BorderRadius.circular(8),
@@ -97,9 +103,9 @@ class ApplyLeaveScreen extends StatelessWidget {
                                 viewModel.fromDate.value == null 
                                     ? 'Select' 
                                     : DateFormat('dd MMM yyyy').format(viewModel.fromDate.value!),
-                                style: TextStyle(color: viewModel.fromDate.value == null ? Colors.grey : Colors.black, fontSize: 14),
+                                style: TextStyle(color: viewModel.fromDate.value == null ? Colors.grey : Colors.black, fontSize: 13.5),
                               )),
-                              const Icon(Icons.calendar_today_outlined, color: Colors.grey, size: 18),
+                              const Icon(Icons.calendar_today_outlined, color: Colors.grey, size: 16),
                             ],
                           ),
                         ),
@@ -107,18 +113,18 @@ class ApplyLeaveScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('To date', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                      const SizedBox(height: 8),
+                      const Text('To date', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                      const SizedBox(height: 5),
                       GestureDetector(
                         onTap: () => viewModel.selectToDate(context),
                         behavior: HitTestBehavior.opaque,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
                             border: Border.all(color: Colors.grey.shade300),
                             borderRadius: BorderRadius.circular(8),
@@ -130,9 +136,9 @@ class ApplyLeaveScreen extends StatelessWidget {
                                 viewModel.toDate.value == null 
                                     ? 'Select' 
                                     : DateFormat('dd MMM yyyy').format(viewModel.toDate.value!),
-                                style: TextStyle(color: viewModel.toDate.value == null ? Colors.grey : Colors.black, fontSize: 14),
+                                style: TextStyle(color: viewModel.toDate.value == null ? Colors.grey : Colors.black, fontSize: 13.5),
                               )),
-                              const Icon(Icons.calendar_today_outlined, color: Colors.grey, size: 18),
+                              const Icon(Icons.calendar_today_outlined, color: Colors.grey, size: 16),
                             ],
                           ),
                         ),
@@ -142,31 +148,31 @@ class ApplyLeaveScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             
             // Duration
-            const Text('Duration', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 8),
+            const Text('Duration', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+            const SizedBox(height: 5),
             Row(
               children: [
                 Expanded(child: _buildDurationOption(viewModel, 'Full Day')),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Expanded(child: _buildDurationOption(viewModel, 'First Half')),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Expanded(child: _buildDurationOption(viewModel, 'Second Half')),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             
             // Reason
-            const Text('Reason', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 8),
+            const Text('Reason', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+            const SizedBox(height: 5),
             TextField(
-              maxLines: 4,
+              maxLines: 3,
               onChanged: (val) => viewModel.reason.value = val,
-              style: const TextStyle(fontSize: 14),
+              style: const TextStyle(fontSize: 13.5),
               decoration: InputDecoration(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide(color: Colors.grey.shade300),
@@ -177,11 +183,11 @@ class ApplyLeaveScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             
             // Attachment
-            const Text('Attachment (optional)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 8),
+            const Text('Attachment (optional)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+            const SizedBox(height: 5),
             GestureDetector(
               onTap: () {
                 if (viewModel.attachmentName.value.isEmpty) {
@@ -189,7 +195,7 @@ class ApplyLeaveScreen extends StatelessWidget {
                 }
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFFC7D2FE), width: 1, style: BorderStyle.solid),
@@ -198,53 +204,53 @@ class ApplyLeaveScreen extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF3F4F6),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.description_outlined, color: Colors.grey, size: 20),
+                      child: const Icon(Icons.description_outlined, color: Colors.grey, size: 18),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Obx(() => Text(
                             viewModel.attachmentName.value.isEmpty ? 'Upload document' : viewModel.attachmentName.value,
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           )),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Obx(() => Text(
                             viewModel.attachmentName.value.isEmpty 
                                 ? 'PDF, JPG or PNG · Max 5 MB' 
                                 : viewModel.attachmentSize.value,
-                            style: const TextStyle(color: Colors.grey, fontSize: 11),
+                            style: const TextStyle(color: Colors.grey, fontSize: 10.5),
                           )),
                         ],
                       ),
                     ),
                     Obx(() => viewModel.attachmentName.value.isEmpty 
-                      ? const Icon(Icons.add, color: Color(0xFF555ABC), size: 20)
+                      ? const Icon(Icons.add, color: Color(0xFF555ABC), size: 18)
                       : GestureDetector(
                           onTap: () => viewModel.removeAttachment(),
-                          child: const Icon(Icons.close, color: Colors.red, size: 20),
+                          child: const Icon(Icons.close, color: Colors.red, size: 18),
                         ),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             
             // Summary Card
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: const Color(0xFFF5F3FF),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -253,11 +259,11 @@ class ApplyLeaveScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Requested', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                        const SizedBox(height: 4),
+                        const Text('Requested', style: TextStyle(color: Colors.grey, fontSize: 11.5)),
+                        const SizedBox(height: 2),
                         Obx(() => Text(
                           viewModel.requestedDurationString.isEmpty ? '—' : viewModel.requestedDurationString,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                           overflow: TextOverflow.ellipsis,
                         )),
                       ],
@@ -267,18 +273,18 @@ class ApplyLeaveScreen extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const Text('Balance after', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                      const SizedBox(height: 4),
+                      const Text('Balance after', style: TextStyle(color: Colors.grey, fontSize: 11.5)),
+                      const SizedBox(height: 2),
                       const Text(
                         '3 days',
-                        style: TextStyle(color: Color(0xFF555ABC), fontWeight: FontWeight.bold, fontSize: 14),
+                        style: TextStyle(color: Color(0xFF555ABC), fontWeight: FontWeight.bold, fontSize: 13.5),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
             
             // Submit Button
             SizedBox(
@@ -287,19 +293,20 @@ class ApplyLeaveScreen extends StatelessWidget {
                 onPressed: viewModel.isLoading.value ? null : () => viewModel.submit(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF555ABC),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   elevation: 0,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: viewModel.isLoading.value
-                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                     : const Text(
                         'Submit Leave Request',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
                       ),
               )),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
           ],
         ),
       ),
@@ -312,10 +319,10 @@ class ApplyLeaveScreen extends StatelessWidget {
       child: Obx(() {
         final isSelected = viewModel.duration.value == label;
         return Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(color: isSelected ? const Color(0xFF555ABC) : Colors.grey.shade300),
           ),
           alignment: Alignment.center,
@@ -324,7 +331,7 @@ class ApplyLeaveScreen extends StatelessWidget {
             style: TextStyle(
               color: isSelected ? const Color(0xFF555ABC) : Colors.grey,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              fontSize: 12,
+              fontSize: 11.5,
             ),
           ),
         );

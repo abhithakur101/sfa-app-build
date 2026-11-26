@@ -15,13 +15,22 @@ class CreateEventScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new,
-            color: AppColors.textPrimary,
-            size: 20,
+        leadingWidth: 48,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF3F4F6),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.arrow_back_ios_new, color: AppColors.textPrimary, size: 14),
+            ),
+            onPressed: () => Get.back(),
           ),
-          onPressed: () => Get.back(),
         ),
         titleSpacing: 0,
         title: const Text(
@@ -29,16 +38,16 @@ class CreateEventScreen extends StatelessWidget {
           style: TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
-            fontSize: 18,
+            fontSize: 17,
           ),
         ),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
+          preferredSize: const Size.fromHeight(2),
           child: Container(color: AppColors.sfaBlue, height: 2),
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -59,7 +68,7 @@ class CreateEventScreen extends StatelessWidget {
               controller: TextEditingController(text: viewModel.formattedDate),
               readOnly: true,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
 
             // Event Type
             _buildField(
@@ -67,28 +76,28 @@ class CreateEventScreen extends StatelessWidget {
               hint: 'Event Type',
               suffixIcon: Icons.keyboard_arrow_down,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
 
             // Search Partner
             _buildField(
               label: 'Search partner / customer...',
               hint: 'Search partner / customer...',
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
 
             // Venue
             _buildField(label: 'Venue', hint: 'Venue'),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
 
             // Remark
             _buildField(
               label: 'Remark *',
               hint: 'Remark *',
-              maxLines: 3,
+              maxLines: 2,
               suffixIcon: Icons.mic_none_outlined,
               isRemark: true,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
 
             // Expected Invitees
             _buildField(
@@ -96,7 +105,7 @@ class CreateEventScreen extends StatelessWidget {
               hint: 'Expected invitees *',
               keyboardType: TextInputType.number,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
 
             // Budget
             _buildField(
@@ -104,15 +113,15 @@ class CreateEventScreen extends StatelessWidget {
               hint: '₹ Budget per invitee *',
               keyboardType: TextInputType.number,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
 
             // Shared with partner Switch
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: Colors.grey.shade200),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.grey.shade300),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -120,54 +129,58 @@ class CreateEventScreen extends StatelessWidget {
                   const Text(
                     'Shared with partner',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 13.5,
                       color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   Obx(
-                    () => Switch(
-                      value: viewModel.isSharedWithPartner.value,
-                      onChanged: viewModel.toggleSharedWithPartner,
-                      activeThumbColor: AppColors.sfaBlue,
+                    () => Transform.scale(
+                      scale: 0.85,
+                      child: Switch(
+                        value: viewModel.isSharedWithPartner.value,
+                        onChanged: viewModel.toggleSharedWithPartner,
+                        activeThumbColor: AppColors.sfaBlue,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
 
             // Event Photos
             const Text(
               'Event Photos',
               style: TextStyle(
-                fontSize: 16,
+                fontSize: 14,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             GestureDetector(
               onTap: () {
                 // Photo picker logic
               },
               child: Container(
-                width: 80,
-                height: 80,
+                width: 64,
+                height: 64,
                 decoration: BoxDecoration(
                   color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.grey.shade300),
                 ),
-                child: const Icon(Icons.add, color: Colors.grey, size: 30),
+                child: const Icon(Icons.add, color: Colors.grey, size: 22),
               ),
             ),
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 20),
 
             // Submit Button
             SizedBox(
               width: double.infinity,
-              height: 50,
+              height: 42,
               child: ElevatedButton(
                 onPressed: () {
                   // Submit logic
@@ -176,16 +189,18 @@ class CreateEventScreen extends StatelessWidget {
                   backgroundColor: AppColors.sfaBlue,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
+                    borderRadius: BorderRadius.circular(8),
                   ),
+                  elevation: 0,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: const Text(
                   'Submit Event',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 10),
           ],
         ),
       ),
@@ -209,8 +224,8 @@ class CreateEventScreen extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(isRemark ? 16 : 30),
-            border: Border.all(color: Colors.grey.shade200),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade300),
           ),
           child: TextField(
             controller: controller,
@@ -218,16 +233,18 @@ class CreateEventScreen extends StatelessWidget {
             onTap: onTap,
             maxLines: maxLines,
             keyboardType: keyboardType,
+            style: const TextStyle(fontSize: 13.5),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 15,
+                horizontal: 10,
+                vertical: 8,
               ),
               border: InputBorder.none,
+              isDense: true,
               suffixIcon: suffixIcon != null
-                  ? Icon(suffixIcon, color: Colors.grey.shade400, size: 22)
+                  ? Icon(suffixIcon, color: Colors.grey.shade400, size: 18)
                   : null,
             ),
           ),
