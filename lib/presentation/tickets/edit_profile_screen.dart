@@ -136,8 +136,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   ///heder changes
 
   Widget _buildEditFormView() {
-    return Scaffold(
-      backgroundColor: bgColor,
+    return Scaffold(backgroundColor: bgColor,
       body: SingleChildScrollView(
         child: Column(
           children: [

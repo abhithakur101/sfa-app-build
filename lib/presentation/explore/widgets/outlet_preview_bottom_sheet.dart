@@ -165,9 +165,6 @@ class OutletPreviewBottomSheet extends StatelessWidget {
                               ? null
                               : () async {
                                   await viewModel.submitForm();
-                                  if (Get.isBottomSheetOpen == true) {
-                                    Get.back();
-                                  }
                                 },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: HtmlColors.pri,

@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 import '../../models/customer_reference_data_response.dart';
 import '../../models/customer_create_request.dart';
 import '../../models/customer_create_response.dart';
+import '../../models/customer_mobile_verification_models.dart';
 import '../../../core/utils/shared_prefs_manager.dart';
 
 class CustomerApiService {
@@ -32,6 +33,62 @@ class CustomerApiService {
       "X-Correlation-ID": generateUuidV4(),
       if (token != null) "Authorization": "Bearer $token",
     };
+  }
+
+  Future<SendMobileOtpResponse> sendMobileOtp(String mobile) async {
+    final headers = await _getHeaders();
+    final uri = Uri.parse("$baseUrl/api/v1/sfa/customers/mobile-verification/send");
+    final body = jsonEncode(SendMobileOtpRequest(mobile: mobile).toJson());
+
+    if (kDebugMode) {
+      print("=== SEND MOBILE OTP REQUEST ===");
+      print("URL: $uri");
+      print("Request Body: $body");
+      print("===============================");
+    }
+
+    final response = await http.post(uri, headers: headers, body: body);
+
+    if (kDebugMode) {
+      print("=== SEND MOBILE OTP RESPONSE ===");
+      print("Status Code: ${response.statusCode}");
+      print("Response Body: ${response.body}");
+      print("================================");
+    }
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return SendMobileOtpResponse.fromJson(jsonDecode(response.body));
+    } else {
+      throw CustomerApiException.fromResponse(response.statusCode, response.body);
+    }
+  }
+
+  Future<VerifyMobileOtpResponse> verifyMobileOtp(String mobile, String otp) async {
+    final headers = await _getHeaders();
+    final uri = Uri.parse("$baseUrl/api/v1/sfa/customers/mobile-verification/verify");
+    final body = jsonEncode(VerifyMobileOtpRequest(mobile: mobile, otp: otp).toJson());
+
+    if (kDebugMode) {
+      print("=== VERIFY MOBILE OTP REQUEST ===");
+      print("URL: $uri");
+      print("Request Body: $body");
+      print("================================");
+    }
+
+    final response = await http.post(uri, headers: headers, body: body);
+
+    if (kDebugMode) {
+      print("=== VERIFY MOBILE OTP RESPONSE ===");
+      print("Status Code: ${response.statusCode}");
+      print("Response Body: ${response.body}");
+      print("=================================");
+    }
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return VerifyMobileOtpResponse.fromJson(jsonDecode(response.body));
+    } else {
+      throw CustomerApiException.fromResponse(response.statusCode, response.body);
+    }
   }
 
   Future<CustomerReferenceDataResponse> getReferenceData() async {
@@ -82,38 +139,50 @@ class CustomerApiService {
     
     developer.log('CREATE CUSTOMER REQUEST BODY: $requestBody', name: 'CustomerApiService');
     
-    final uri = Uri.parse("$baseUrl/api/v1/sfa/customers/with-files");
-    final multipartRequest = http.MultipartRequest('POST', uri);
-    
-    final headers = await _getHeaders();
-    headers.remove("Content-Type"); // MultiPartRequest handles this
-    multipartRequest.headers.addAll(headers);
+    final hasFiles = (shopImagePath != null && shopImagePath.isNotEmpty) ||
+        (aadhaarPath != null && aadhaarPath.isNotEmpty) ||
+        (bankProofPath != null && bankProofPath.isNotEmpty);
 
-    // 1. Add JSON data part
-    multipartRequest.files.add(http.MultipartFile.fromString(
-      'data',
-      requestBody,
-      filename: 'request.json',
-      contentType: MediaType('application', 'json', {'charset': 'utf-8'}),
-    ));
+    http.Response response;
 
-    // 2. Add Shop Image
-    if (shopImagePath != null && shopImagePath.isNotEmpty) {
-      multipartRequest.files.add(await _createMultipartFile('shopImage', shopImagePath));
+    if (hasFiles) {
+      final uri = Uri.parse("$baseUrl/api/v1/sfa/customers/with-files");
+      final multipartRequest = http.MultipartRequest('POST', uri);
+      
+      final headers = await _getHeaders();
+      headers.remove("Content-Type"); // MultiPartRequest handles this
+      multipartRequest.headers.addAll(headers);
+
+      // 1. Add JSON data part
+      multipartRequest.files.add(http.MultipartFile.fromString(
+        'data',
+        requestBody,
+        filename: 'request.json',
+        contentType: MediaType('application', 'json', {'charset': 'utf-8'}),
+      ));
+
+      // 2. Add Shop Image
+      if (shopImagePath != null && shopImagePath.isNotEmpty) {
+        multipartRequest.files.add(await _createMultipartFile('shopImage', shopImagePath));
+      }
+
+      // 3. Add Aadhaar Image
+      if (aadhaarPath != null && aadhaarPath.isNotEmpty) {
+        multipartRequest.files.add(await _createMultipartFile('kyc-aadhaar', aadhaarPath));
+      }
+
+      // 4. Add Bank Proof Image
+      if (bankProofPath != null && bankProofPath.isNotEmpty) {
+        multipartRequest.files.add(await _createMultipartFile('bank-proof', bankProofPath));
+      }
+
+      final streamedResponse = await multipartRequest.send();
+      response = await http.Response.fromStream(streamedResponse);
+    } else {
+      final uri = Uri.parse("$baseUrl/api/v1/sfa/customers");
+      final headers = await _getHeaders();
+      response = await http.post(uri, headers: headers, body: requestBody);
     }
-
-    // 3. Add Aadhaar Image
-    if (aadhaarPath != null && aadhaarPath.isNotEmpty) {
-      multipartRequest.files.add(await _createMultipartFile('kyc-aadhaar', aadhaarPath));
-    }
-
-    // 4. Add Bank Proof Image
-    if (bankProofPath != null && bankProofPath.isNotEmpty) {
-      multipartRequest.files.add(await _createMultipartFile('bank-proof', bankProofPath));
-    }
-
-    final streamedResponse = await multipartRequest.send();
-    final response = await http.Response.fromStream(streamedResponse);
 
     developer.log('CREATE CUSTOMER RESPONSE STATUS: ${response.statusCode}', name: 'CustomerApiService');
     developer.log('CREATE CUSTOMER RESPONSE BODY: ${response.body}', name: 'CustomerApiService');
@@ -251,15 +320,19 @@ class CustomerApiException implements Exception {
       if (statusCode == 409) {
         message = 'Customer already exists';
       } else if (statusCode == 400) {
-        message = 'Invalid input details';
+        message = 'Invalid input details or OTP';
+      } else if (statusCode == 429) {
+        message = 'Too many requests. Please try again later.';
       } else {
-        message = 'Failed to create customer ($statusCode)';
+        message = 'Request failed ($statusCode)';
       }
     }
 
     if (errorsList.isEmpty) {
       if (statusCode == 409) {
         errorsList = ['Mobile number or email is already registered'];
+      } else if (statusCode == 429) {
+        errorsList = ['Maximum attempts exceeded. Please try again later.'];
       } else if (body.isNotEmpty && !body.startsWith('{')) {
         errorsList = [body];
       }

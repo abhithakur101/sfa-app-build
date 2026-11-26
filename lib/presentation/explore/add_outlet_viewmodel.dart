@@ -10,10 +10,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../data/datasource/remote/customer_api_service.dart';
-import '../../data/datasource/remote/auth_api_service.dart';
 import '../../data/models/customer_reference_data_response.dart';
 import '../../data/models/customer_create_request.dart';
-import '../../data/models/sfa_otp_models.dart';
 import 'widgets/shop_camera_preview_screen.dart';
 import 'widgets/customer_dialogs.dart';
 import 'widgets/outlet_preview_bottom_sheet.dart';
@@ -45,7 +43,6 @@ Future<Uint8List?> _compressImageInIsolate(Uint8List originalBytes) async {
 
 class AddOutletViewModel extends GetxController {
   final CustomerApiService _apiService = CustomerApiService();
-  final AuthApiService _authApiService = AuthApiService();
   final scrollController = ScrollController();
 
   void scrollToTop() {
@@ -69,10 +66,10 @@ class AddOutletViewModel extends GetxController {
   final isMobileVerified = false.obs;
   final isSendingOtp = false.obs;
   final isVerifyingOtp = false.obs;
-  final otpChallengeId = RxnString();
+  final mobileVerificationToken = RxnString();
+  final tokenExpiresAt = Rxn<DateTime>();
   final resendCountdown = 60.obs;
   final verifiedMobileNumber = ''.obs;
-  final enteredMobileOtp = ''.obs;
   Timer? _otpTimer;
 
   // Reference Data
@@ -335,9 +332,31 @@ class AddOutletViewModel extends GetxController {
   List<LookupItem> get monthlyPotentialList => _getSortedLookups(
     allLookups.where((item) => item.lookupType == 'MONTHLY_POTENTIAL'),
   );
-  List<LookupItem> get kycDocTypeList => _getSortedLookups(
-    allLookups.where((item) => item.lookupType == 'KYC_DOCUMENT_TYPE'),
-  );
+  List<LookupItem> get kycDocTypeList {
+    var items = allLookups
+        .where((item) => item.lookupType == 'KYC_DOCUMENT_TYPE')
+        .where((item) {
+          final lower = item.name.toLowerCase();
+          return !lower.contains('driving') && !lower.contains('voter');
+        })
+        .toList();
+
+    final hasPan = items.any((item) => item.name.toLowerCase().contains('pan'));
+    if (!hasPan) {
+      items.add(
+        LookupItem(
+          uuid: 'pan_card_doc_type',
+          name: 'PAN Card',
+          code: 'PAN',
+          lookupType: 'KYC_DOCUMENT_TYPE',
+          status: 'ACTIVE',
+          displayOrder: 2,
+        ),
+      );
+    }
+
+    return _getSortedLookups(items);
+  }
   List<LookupItem> get workshopTypeList => _getSortedLookups(
     allLookups.where((item) => item.lookupType == 'WORKSHOP_TYPE'),
   );
@@ -746,6 +765,11 @@ class AddOutletViewModel extends GetxController {
     _otpTimer?.cancel();
   }
 
+  bool isTokenExpired() {
+    if (tokenExpiresAt.value == null) return false;
+    return DateTime.now().isAfter(tokenExpiresAt.value!);
+  }
+
   Future<bool> sendMobileOtp() async {
     final mobile = mobileController.text.trim();
     if (mobile.length != 10 || !RegExp(r'^[6-9]\d{9}$').hasMatch(mobile)) {
@@ -763,28 +787,20 @@ class AddOutletViewModel extends GetxController {
 
     isSendingOtp.value = true;
     try {
-      if (useStaticOtpForTesting) {
-        // Simulated short delay for static OTP mode
-        await Future.delayed(const Duration(milliseconds: 300));
-        otpChallengeId.value = 'static_challenge_${DateTime.now().millisecondsSinceEpoch}';
-        startOtpTimer(60);
-        isSendingOtp.value = false;
-        return true;
-      }
-
-      final req = SendLoginOtpRequest(identifier: mobile);
-      final res = await _authApiService.sendLoginOtp(req);
-
-      if (res.data != null && res.data!.challengeId.isNotEmpty) {
-        otpChallengeId.value = res.data!.challengeId;
-        startOtpTimer(res.data!.resendAfterSeconds);
-        isSendingOtp.value = false;
-        return true;
-      } else {
-        throw Exception(
-          res.message.isNotEmpty ? res.message : 'Failed to send OTP',
-        );
-      }
+      final res = await _apiService.sendMobileOtp(mobile);
+      startOtpTimer(res.resendAfterSeconds);
+      isSendingOtp.value = false;
+      return true;
+    } on CustomerApiException catch (e) {
+      isSendingOtp.value = false;
+      Get.snackbar(
+        'OTP Error',
+        e.message.isNotEmpty ? e.message : 'Failed to send OTP',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade50,
+        colorText: Colors.red.shade900,
+      );
+      return false;
     } catch (e) {
       isSendingOtp.value = false;
       String err = e.toString().replaceAll('Exception: ', '');
@@ -800,6 +816,7 @@ class AddOutletViewModel extends GetxController {
   }
 
   Future<bool> verifyMobileOtp(String otp) async {
+    final mobile = mobileController.text.trim();
     if (otp.length < 5) {
       Get.snackbar(
         'Invalid OTP',
@@ -811,57 +828,33 @@ class AddOutletViewModel extends GetxController {
       return false;
     }
 
-    if (otpChallengeId.value == null || otpChallengeId.value!.isEmpty) {
+    if (isVerifyingOtp.value) return false;
+
+    isVerifyingOtp.value = true;
+    try {
+      final res = await _apiService.verifyMobileOtp(mobile, otp);
+      if (res.verificationToken.isNotEmpty) {
+        mobileVerificationToken.value = res.verificationToken;
+        tokenExpiresAt.value = res.expiresAt;
+        isMobileVerified.value = true;
+        verifiedMobileNumber.value = mobile;
+        setError('mobile', '');
+        stopOtpTimer();
+        isVerifyingOtp.value = false;
+        return true;
+      } else {
+        throw Exception('Received invalid verification token');
+      }
+    } on CustomerApiException catch (e) {
+      isVerifyingOtp.value = false;
       Get.snackbar(
-        'Session Expired',
-        'OTP session expired. Please resend OTP.',
+        'Verification Failed',
+        e.message.isNotEmpty ? e.message : 'OTP verification failed',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.red.shade50,
         colorText: Colors.red.shade900,
       );
       return false;
-    }
-
-    if (isVerifyingOtp.value) return false;
-
-    isVerifyingOtp.value = true;
-    try {
-      if (useStaticOtpForTesting) {
-        await Future.delayed(const Duration(milliseconds: 400));
-        if (otp == staticOtpCode) {
-          isMobileVerified.value = true;
-          verifiedMobileNumber.value = mobileController.text.trim();
-          enteredMobileOtp.value = otp;
-          setError('mobile', '');
-          stopOtpTimer();
-          isVerifyingOtp.value = false;
-          return true;
-        } else {
-          isVerifyingOtp.value = false;
-          Get.snackbar(
-            'Invalid OTP',
-            'Incorrect verification code. Use 11111 for testing.',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.red.shade50,
-            colorText: Colors.red.shade900,
-          );
-          return false;
-        }
-      }
-
-      final req = VerifyLoginOtpRequest(
-        challengeId: otpChallengeId.value!,
-        otp: otp,
-      );
-      await _authApiService.verifyLoginOtp(req);
-
-      isMobileVerified.value = true;
-      verifiedMobileNumber.value = mobileController.text.trim();
-      enteredMobileOtp.value = otp;
-      setError('mobile', '');
-      stopOtpTimer();
-      isVerifyingOtp.value = false;
-      return true;
     } catch (e) {
       isVerifyingOtp.value = false;
       String err = e.toString().replaceAll('Exception: ', '');
@@ -884,9 +877,10 @@ class AddOutletViewModel extends GetxController {
   void onMobileNumberChanged(String val) {
     if (isMobileVerified.value && val.trim() != verifiedMobileNumber.value) {
       isMobileVerified.value = false;
-      otpChallengeId.value = null;
+      mobileVerificationToken.value = null;
+      tokenExpiresAt.value = null;
       verifiedMobileNumber.value = '';
-      enteredMobileOtp.value = '';
+      setError('mobile', 'Mobile number changed. Please verify via OTP.');
     }
   }
 
@@ -921,10 +915,13 @@ class AddOutletViewModel extends GetxController {
         setError('mobile', 'Required');
       } else if (!RegExp(r'^[6-9]\d{9}$').hasMatch(mobile)) {
         setError('mobile', 'Enter a valid 10-digit mobile number');
-      } else if (!isMobileVerified.value) {
+      } else if (!isMobileVerified.value || mobileVerificationToken.value == null) {
         setError('mobile', 'Please verify your mobile number via OTP');
-      } else if (enteredMobileOtp.value.trim().length != 5) {
-        setError('mobile', 'A 5-digit mobile OTP is required');
+      } else if (isTokenExpired()) {
+        isMobileVerified.value = false;
+        mobileVerificationToken.value = null;
+        tokenExpiresAt.value = null;
+        setError('mobile', 'Mobile OTP verification expired. Please verify again.');
       }
 
       final wa = waController.text.trim();
@@ -1025,11 +1022,19 @@ class AddOutletViewModel extends GetxController {
       if (docno.isEmpty) {
         setError('docno', 'Required');
       } else {
-        if (kycDocTypeName.value.toLowerCase().contains('aadhaar')) {
+        final docTypeLower = kycDocTypeName.value.toLowerCase();
+        if (docTypeLower.contains('aadhaar')) {
           if (!RegExp(r'^\d{12}$').hasMatch(docno)) {
             setError(
               'docno',
               'Enter a valid document number (Aadhaar: 12 digits)',
+            );
+          }
+        } else if (docTypeLower.contains('pan')) {
+          if (!RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$', caseSensitive: false).hasMatch(docno)) {
+            setError(
+              'docno',
+              'Enter a valid PAN number (e.g. ABCDE1234F)',
             );
           }
         } else {
@@ -1091,6 +1096,27 @@ class AddOutletViewModel extends GetxController {
 
   Future<void> submitForm() async {
     if (isLoading.value) return;
+
+    // Ensure mobile verification is valid and token is active
+    if (!isMobileVerified.value || mobileVerificationToken.value == null || isTokenExpired()) {
+      if (isTokenExpired()) {
+        isMobileVerified.value = false;
+        mobileVerificationToken.value = null;
+        tokenExpiresAt.value = null;
+        setError('mobile', 'Mobile verification token expired. Please verify again.');
+      } else {
+        setError('mobile', 'Please verify your mobile number via OTP');
+      }
+      currentStep.value = 0;
+      scrollToTop();
+      Get.snackbar(
+        'Verification Required',
+        'Please verify your mobile number via OTP before submitting.',
+        backgroundColor: Colors.red.shade50,
+        colorText: Colors.red.shade900,
+      );
+      return;
+    }
 
     // Ensure we have a location
     if (lat == null || lng == null) {
@@ -1235,9 +1261,7 @@ class AddOutletViewModel extends GetxController {
         shopImageFileRef: null,
         kyc: kycList.isNotEmpty ? kycList : null,
         attachments: [],
-        mobileOtp: enteredMobileOtp.value.isNotEmpty
-            ? enteredMobileOtp.value.trim()
-            : null,
+        mobileVerificationToken: mobileVerificationToken.value,
       );
 
       final res = await _apiService.createCustomer(request,
@@ -1251,18 +1275,29 @@ class AddOutletViewModel extends GetxController {
           : "The customer";
       final customerCode = res.data?.customerCode ?? "";
 
+      // Close Preview bottom sheet if open
+      if (Get.isBottomSheetOpen == true) {
+        Get.back();
+      }
+
       // Reset form ONLY AFTER confirmed success response
       resetForm();
 
       showCustomerSuccessDialog(
-        title: 'Customer Created Successfully',
-        description: 'The customer record has been submitted for approval.',
+        title: 'Customer Created Successfully!',
+        description: 'Your customer has been submitted successfully.',
         customerName: customerName,
         customerCode: customerCode,
       );
     } on CustomerApiException catch (e) {
-      if (e.errors.any((err) => err.toLowerCase().contains('otp') || err.toLowerCase().contains('mobileotp'))) {
-        setError('mobile', 'A 5-digit mobile OTP is required');
+      if (e.errors.any((err) => err.toLowerCase().contains('otp') ||
+          err.toLowerCase().contains('token') ||
+          err.toLowerCase().contains('mobileotp') ||
+          err.toLowerCase().contains('verification'))) {
+        isMobileVerified.value = false;
+        mobileVerificationToken.value = null;
+        tokenExpiresAt.value = null;
+        setError('mobile', 'Mobile verification failed or expired. Please verify again.');
         currentStep.value = 0;
       }
       showCustomerErrorDialog(
@@ -1272,8 +1307,14 @@ class AddOutletViewModel extends GetxController {
       );
     } catch (e) {
       final errMsg = e.toString().replaceAll('Exception: ', '');
-      if (errMsg.toLowerCase().contains('otp') || errMsg.toLowerCase().contains('mobileotp')) {
-        setError('mobile', 'A 5-digit mobile OTP is required');
+      if (errMsg.toLowerCase().contains('otp') ||
+          errMsg.toLowerCase().contains('token') ||
+          errMsg.toLowerCase().contains('mobileotp') ||
+          errMsg.toLowerCase().contains('verification')) {
+        isMobileVerified.value = false;
+        mobileVerificationToken.value = null;
+        tokenExpiresAt.value = null;
+        setError('mobile', 'Mobile verification failed or expired. Please verify again.');
         currentStep.value = 0;
       }
       showCustomerErrorDialog(
@@ -1310,9 +1351,9 @@ class AddOutletViewModel extends GetxController {
     isMobileVerified.value = false;
     isSendingOtp.value = false;
     isVerifyingOtp.value = false;
-    otpChallengeId.value = null;
+    mobileVerificationToken.value = null;
+    tokenExpiresAt.value = null;
     verifiedMobileNumber.value = '';
-    enteredMobileOtp.value = '';
     _otpTimer?.cancel();
 
     // Step 1: Address
