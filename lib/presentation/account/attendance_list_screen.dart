@@ -22,7 +22,6 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
     if (Get.isRegistered<AttendanceViewModel>()) {
       viewModel = Get.find<AttendanceViewModel>();
     } else {
-      // Setup minimal DI
       final apiService = AttendanceApiService();
       final repository = AttendanceRepositoryImpl(apiService);
       viewModel = Get.put(AttendanceViewModel(repository));

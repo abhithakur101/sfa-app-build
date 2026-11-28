@@ -1,5 +1,6 @@
 import '../entities/outlet.dart';
 import '../entities/paginated_outlets.dart';
+import '../../data/models/visit_check_in_models.dart';
 
 abstract class TicketRepository {
   Future<List<Outlet>> getPlannedTickets();
@@ -9,5 +10,34 @@ abstract class TicketRepository {
     int size = 20,
     String planType = 'LOCAL',
     String? searchQuery,
+  });
+
+  Future<ValidateLocationResponse> validateCustomerLocation(
+      ValidateLocationRequest request);
+
+  Future<VisitCheckInResponse> firstTimeCustomerCheckIn({
+    required String customerId,
+    required String visitType,
+    String? visitPlanId,
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+    required String photoPath,
+    required String photoCapturedAt,
+    bool isMockLocation = false,
+    String? deviceId,
+  });
+
+  Future<VisitCheckInResponse> normalCustomerCheckIn({
+    required String customerId,
+    required String visitType,
+    String? visitPlanId,
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+    required String photoPath,
+    required String photoCapturedAt,
+    bool isMockLocation = false,
+    String? deviceId,
   });
 }

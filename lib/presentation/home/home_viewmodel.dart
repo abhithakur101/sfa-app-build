@@ -151,15 +151,35 @@ class HomeViewModel extends GetxController {
       isAttendanceLoading.value = true;
       final response = await _attendanceRepository.getTodayAttendance();
       if (response.success && response.data != null) {
-        final status = response.data!.status;
-        attendanceStatus.value = status;
-        if (status == 'MARKED' || status == 'CHECKED_IN') {
+        final rawStatus = response.data!.status.toUpperCase().trim();
+        attendanceStatus.value = rawStatus;
+
+        if (rawStatus == 'CHECKED_IN' ||
+            rawStatus == 'MARKED' ||
+            rawStatus == 'PRESENT' ||
+            rawStatus == 'OPEN' ||
+            rawStatus == 'ACTIVE' ||
+            rawStatus == 'IN_PROGRESS') {
           isDayStarted.value = true;
           presentStatus.value = 'Marked';
+        } else if (rawStatus == 'CHECKED_OUT' ||
+            rawStatus == 'COMPLETED' ||
+            rawStatus == 'CLOSED') {
+          isDayStarted.value = false;
+          presentStatus.value = 'Checked Out';
+        } else {
+          isDayStarted.value = false;
+          presentStatus.value = 'Not Marked';
         }
+      } else {
+        attendanceStatus.value = 'NOT_MARKED';
+        isDayStarted.value = false;
+        presentStatus.value = 'Not Marked';
       }
     } catch (e) {
-      // Error handling removed from debugPrint
+      attendanceStatus.value = 'NOT_MARKED';
+      isDayStarted.value = false;
+      presentStatus.value = 'Not Marked';
     } finally {
       isAttendanceLoading.value = false;
     }

@@ -3,11 +3,15 @@ import '../../domain/entities/outlet.dart';
 import '../../domain/entities/paginated_outlets.dart';
 import '../../domain/repositories/ticket_repository.dart';
 import '../datasource/remote/visit_plans_api_service.dart';
+import '../datasource/remote/visit_api_service.dart';
+import '../models/visit_check_in_models.dart';
 
 class TicketRepositoryImpl implements TicketRepository {
   final VisitPlansApiService apiService;
+  final VisitApiService visitApiService;
 
-  TicketRepositoryImpl(this.apiService);
+  TicketRepositoryImpl(this.apiService, [VisitApiService? visitApiService])
+      : visitApiService = visitApiService ?? VisitApiService();
 
   @override
   Future<List<Outlet>> getPlannedTickets() async {
@@ -40,6 +44,8 @@ class TicketRepositoryImpl implements TicketRepository {
           pinCode: '',
           photos: [],
           area: c.area,
+          latitude: c.latitude,
+          longitude: c.longitude,
         );
       }).toList();
     } catch (_) {
@@ -93,6 +99,8 @@ class TicketRepositoryImpl implements TicketRepository {
         pinCode: '',
         photos: [],
         area: c.area,
+        latitude: c.latitude,
+        longitude: c.longitude,
       );
     }).toList();
 
@@ -102,6 +110,66 @@ class TicketRepositoryImpl implements TicketRepository {
       size: response.data!.size,
       totalElements: response.data!.totalElements,
       totalPages: response.data!.totalPages,
+    );
+  }
+
+  @override
+  Future<ValidateLocationResponse> validateCustomerLocation(
+      ValidateLocationRequest request) {
+    return visitApiService.validateLocation(request);
+  }
+
+  @override
+  Future<VisitCheckInResponse> firstTimeCustomerCheckIn({
+    required String customerId,
+    required String visitType,
+    String? visitPlanId,
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+    required String photoPath,
+    required String photoCapturedAt,
+    bool isMockLocation = false,
+    String? deviceId,
+  }) {
+    return visitApiService.firstTimeCheckIn(
+      customerId: customerId,
+      visitType: visitType,
+      visitPlanId: visitPlanId,
+      latitude: latitude,
+      longitude: longitude,
+      accuracy: accuracy,
+      photoPath: photoPath,
+      photoCapturedAt: photoCapturedAt,
+      isMockLocation: isMockLocation,
+      deviceId: deviceId,
+    );
+  }
+
+  @override
+  Future<VisitCheckInResponse> normalCustomerCheckIn({
+    required String customerId,
+    required String visitType,
+    String? visitPlanId,
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+    required String photoPath,
+    required String photoCapturedAt,
+    bool isMockLocation = false,
+    String? deviceId,
+  }) {
+    return visitApiService.normalCheckIn(
+      customerId: customerId,
+      visitType: visitType,
+      visitPlanId: visitPlanId,
+      latitude: latitude,
+      longitude: longitude,
+      accuracy: accuracy,
+      photoPath: photoPath,
+      photoCapturedAt: photoCapturedAt,
+      isMockLocation: isMockLocation,
+      deviceId: deviceId,
     );
   }
 }

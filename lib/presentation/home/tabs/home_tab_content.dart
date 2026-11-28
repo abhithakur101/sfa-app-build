@@ -200,8 +200,19 @@ class _HomeTabContentState extends State<HomeTabContent>
 
   Widget _buildStartDayCard(HomeViewModel viewModel) {
     return Obx(() {
-      final status = viewModel.attendanceStatus.value;
+      final status = viewModel.attendanceStatus.value.toUpperCase().trim();
       final isLoading = viewModel.isAttendanceLoading.value;
+
+      final isCheckedOut = (status == 'CHECKED_OUT' || status == 'COMPLETED' || status == 'CLOSED');
+
+      final isCheckedIn = !isCheckedOut &&
+          (status == 'CHECKED_IN' ||
+              status == 'MARKED' ||
+              status == 'PRESENT' ||
+              status == 'OPEN' ||
+              status == 'ACTIVE' ||
+              status == 'IN_PROGRESS' ||
+              viewModel.isDayStarted.value);
 
       String title;
       String timeText = '';
@@ -210,16 +221,16 @@ class _HomeTabContentState extends State<HomeTabContent>
       VoidCallback? action;
       bool isCheckIn;
 
-      if (status == 'CHECKED_OUT') {
+      if (isCheckedOut) {
         title = 'Checked Out';
         subtitle = 'Day completed';
         buttonLabel = 'Completed';
         action = null;
         isCheckIn = false;
-      } else if (status == 'CHECKED_IN' || status == 'MARKED') {
+      } else if (isCheckedIn) {
         title = 'Checked In';
-        timeText = '09:12 AM'; // Placeholder
-        subtitle = 'Working Hours 4h 32m'; // Placeholder
+        timeText = '';
+        subtitle = 'Working hours in progress';
         buttonLabel = 'End Day';
         action = () => Get.toNamed(
           RoutesName.attendance_camera_view,
@@ -237,8 +248,8 @@ class _HomeTabContentState extends State<HomeTabContent>
         isCheckIn = true;
       }
 
-      final isCompleted = status == 'CHECKED_OUT';
-      final isStarted = status == 'CHECKED_IN' || status == 'MARKED';
+      final isCompleted = isCheckedOut;
+      final isStarted = isCheckedIn;
 
       return Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

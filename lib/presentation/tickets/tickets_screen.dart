@@ -271,40 +271,18 @@ class TicketsScreen extends StatelessWidget {
                           );
                         }
 
-                        VoidCallback? onCheckIn;
-
-                        if (index == 0) {
-                          onCheckIn = () {
-                            Get.toNamed(RoutesName.visit_check_in_view, arguments: tickets[index]);
-                          };
-                        } else if (index == 1) {
-                          onCheckIn = () {
-                            Get.bottomSheet(
-                              OutsideRadiusBottomSheet(outlet: tickets[index], isInside: false),
-                              isScrollControlled: true,
-                            );
-                          };
-                        } else if (index == 2) {
-                          onCheckIn = () {
-                            Get.bottomSheet(
-                              OutsideRadiusBottomSheet(outlet: tickets[index], isInside: true),
-                              isScrollControlled: true,
-                            );
-                          };
-                        } else {
-                          onCheckIn = () {
-                            final outlet = tickets[index];
-                            final bool hasLocation = (outlet.latitude != null &&
-                                outlet.longitude != null &&
-                                outlet.latitude != 0.0 &&
-                                outlet.longitude != 0.0);
-                            if (!hasLocation) {
-                              Get.toNamed(RoutesName.visit_check_in_view, arguments: outlet);
-                            } else {
-                              Get.toNamed(RoutesName.visit_details_view, arguments: outlet);
-                            }
-                          };
-                        }
+                        final outlet = tickets[index];
+                        final bool isPlanned = viewModel.selectedTabIndex.value == 0;
+                        final VoidCallback onCheckIn = () {
+                          Get.toNamed(
+                            RoutesName.visit_check_in_view,
+                            arguments: {
+                              'outlet': outlet,
+                              'visitType': isPlanned ? 'PLANNED' : 'UNPLANNED',
+                              'visitPlanId': isPlanned ? outlet.id : null,
+                            },
+                          );
+                        };
 
                         return TicketCard(
                           outlet: tickets[index],

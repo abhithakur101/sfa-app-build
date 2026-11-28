@@ -1,8 +1,13 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+import '../../routes/route_names.dart';
+import '../explore/widgets/shop_camera_preview_screen.dart';
 import '../tickets/widgets/app_header_bar.dart';
 import 'visit_check_in_controller.dart';
 import 'widgets/dashed_rect.dart';
+import 'widgets/outside_radius_bottom_sheet.dart';
 
 class VisitCheckInScreen extends StatelessWidget {
   const VisitCheckInScreen({super.key});
@@ -27,6 +32,10 @@ class VisitCheckInScreen extends StatelessWidget {
               child: Obx(() {
                 if (controller.state.value == CheckInState.success) {
                   return _buildSuccessState(controller);
+                }
+
+                if (controller.state.value == CheckInState.attendanceBlocked) {
+                  return _buildAttendanceBlockedState(controller);
                 }
 
                 return Stack(
@@ -62,6 +71,93 @@ class VisitCheckInScreen extends StatelessWidget {
     );
   }
 
+  // --- Attendance Blocked State View ---
+  Widget _buildAttendanceBlockedState(VisitCheckInController controller) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFCE8E6),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.person_off_outlined,
+                color: Colors.red,
+                size: 48,
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Attendance Required',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1F2937),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              controller.statusMessage.value.isNotEmpty
+                  ? controller.statusMessage.value
+                  : 'Please check in your attendance before starting a customer visit.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 14,
+                color: Color(0xFF5B6478),
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Get.toNamed(RoutesName.attendance_list_view);
+                },
+                icon: const Icon(Icons.touch_app_rounded, color: Colors.white),
+                label: const Text(
+                  'Go to Attendance Check-In',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF555ABC),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton(
+                onPressed: controller.checkAttendanceAndFetchLocation,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF1F2937),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Refresh Status',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // --- 1. Customer Info Header & Collapsible Details ---
   Widget _buildCustomerHeader(VisitCheckInController controller) {
     final outlet = controller.outlet.value;
@@ -88,7 +184,7 @@ class VisitCheckInScreen extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.white, Color(0xFFF3EEFD)],
+          colors: [Colors.white, Color(0xFFEFF6FF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -98,7 +194,6 @@ class VisitCheckInScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Store Top Row
           Row(
             children: [
               Container(
@@ -106,7 +201,7 @@ class VisitCheckInScreen extends StatelessWidget {
                 height: 46,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF9B3BEA), Color(0xFF7A1FD3)],
+                    colors: [Color(0xFF17193F), Color(0xFF555ABC)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -136,7 +231,7 @@ class VisitCheckInScreen extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF7A1FD3),
+                                color: Color(0xFF555ABC),
                               ),
                             ),
                         ],
@@ -149,7 +244,11 @@ class VisitCheckInScreen extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        _buildBadge('First visit', color: const Color(0xFF7A1FD3), bg: const Color(0xFFE8EDFD)),
+                        _buildBadge(
+                          controller.isFirstTimeCheckIn.value ? 'First visit' : 'Saved Location',
+                          color: const Color(0xFF555ABC),
+                          bg: const Color(0xFFEFF6FF),
+                        ),
                         _buildBadge('Beat: $area', color: const Color(0xFF4B5563), bg: const Color(0xFFECEEF3), isBold: false),
                       ],
                     ),
@@ -176,78 +275,18 @@ class VisitCheckInScreen extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      _buildRowItem('Zone', 'MP NAGAR ZONE II', showDivider: false),
-                      _buildRowItem('Visit date', '25 Nov 2026 · 06:12 pm'),
-                      _buildRowItem('Last order', '12 Oct · ₹18,400'),
-                      _buildRowItem('Pending collection', '₹0.0'),
-                      _buildRowItem('Open scheme', 'Buy 10 get 1'),
+                      _buildRowItem('Zone', area.toUpperCase(), showDivider: false),
+                      _buildRowItem('Visit Type', controller.visitType.value),
+                      _buildRowItem('Customer Type', outlet?.customerType ?? 'Retailer'),
+                      _buildRowItem('City', outlet?.city.isNotEmpty == true ? outlet!.city : 'Indore'),
                     ],
                   ),
-                ),
-                const SizedBox(height: 10),
-
-                // Saved Location Notice (When Expanded)
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE6E8F0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Row(
-                            children: [
-                              Icon(Icons.location_on, color: Color(0xFFD9265B), size: 16),
-                              SizedBox(width: 4),
-                              Text(
-                                'Saved outlet location',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF1F2937),
-                                ),
-                              ),
-                            ],
-                          ),
-                          _buildBadge('✓ 18 m away', color: const Color(0xFF1B6B2F), bg: const Color(0xFFE3F4E7)),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        '23.2611° N, 77.4090° E',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF5B6478)),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'You are within the allowed 100 m. Photo and location were captured on the first visit.',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF5B6478), height: 1.3),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // 3 Stats Grid (Avg L3M, MTD, Class)
-                Row(
-                  children: [
-                    Expanded(child: _buildStatBox('Avg L3M', '₹84,200')),
-                    const SizedBox(width: 8),
-                    Expanded(child: _buildStatBox('MTD', '₹12,500')),
-                    const SizedBox(width: 8),
-                    Expanded(child: _buildStatBox('Class', 'A')),
-                  ],
                 ),
               ],
             );
           }),
 
           const SizedBox(height: 10),
-          // View More / View Less Toggle Button
           Center(
             child: Obx(() {
               final expanded = controller.isHeaderExpanded.value;
@@ -258,7 +297,7 @@ class VisitCheckInScreen extends StatelessWidget {
                   height: 32,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1E8FC),
+                    color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Row(
@@ -269,13 +308,13 @@ class VisitCheckInScreen extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF7A1FD3),
+                          color: Color(0xFF555ABC),
                         ),
                       ),
                       const SizedBox(width: 4),
                       Icon(
                         expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                        color: const Color(0xFF7A1FD3),
+                        color: const Color(0xFF555ABC),
                         size: 18,
                       ),
                     ],
@@ -292,7 +331,7 @@ class VisitCheckInScreen extends StatelessWidget {
   // --- 2. Live Photo Section ---
   Widget _buildLivePhotoSection(VisitCheckInController controller) {
     final outlet = controller.outlet.value;
-    final shopName = outlet?.firmName.isNotEmpty == true ? outlet!.firmName : 'AGRAWAL AUTO SPARES';
+    final shopName = outlet?.firmName.isNotEmpty == true ? outlet!.firmName : 'Shop';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -327,7 +366,7 @@ class VisitCheckInScreen extends StatelessWidget {
                 final taken = controller.isPhotoTaken.value;
                 return taken
                     ? _buildBadge('✓ Captured', color: const Color(0xFF1B6B2F), bg: const Color(0xFFE3F4E7))
-                    : _buildBadge('Step 1 of 2', color: const Color(0xFF7A1FD3), bg: const Color(0xFFF1E8FC));
+                    : _buildBadge('Step 1 of 2', color: const Color(0xFF555ABC), bg: const Color(0xFFEFF6FF));
               }),
             ],
           ),
@@ -336,14 +375,15 @@ class VisitCheckInScreen extends StatelessWidget {
           // Photo Box / Dashed Box
           Obx(() {
             final taken = controller.isPhotoTaken.value;
+            final path = controller.capturedPhotoPath.value;
 
-            if (!taken) {
+            if (!taken || path == null) {
               return DashedRect(
                 color: const Color(0xFF555ABC).withValues(alpha: 0.4),
                 strokeWidth: 1.8,
                 gap: 6,
                 child: Container(
-                  height: 105,
+                  height: 115,
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: const Color(0xFFF4F3F9),
@@ -388,85 +428,76 @@ class VisitCheckInScreen extends StatelessWidget {
             }
 
             return Container(
-              height: 110,
+              height: 140,
               width: double.infinity,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF17193F), Color(0xFF555ABC)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF555ABC).withValues(alpha: 0.2),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
+                border: Border.all(color: const Color(0xFF555ABC), width: 1.5),
               ),
-              child: Stack(
-                children: [
-                  Center(
-                    child: Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.storefront_rounded,
-                        color: Colors.white,
-                        size: 28,
-                      ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.file(
+                      File(path),
+                      fit: BoxFit.cover,
                     ),
-                  ),
-                  Positioned(
-                    left: 10,
-                    bottom: 8,
-                    right: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF17193F).withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              shopName,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.bold,
+                    Positioned(
+                      left: 10,
+                      bottom: 8,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF17193F).withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                shopName,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'Live photo · 06:12 pm',
-                            style: TextStyle(color: Colors.white70, fontSize: 11.0, fontWeight: FontWeight.w500),
-                          ),
-                        ],
+                            const SizedBox(width: 6),
+                            const Text(
+                              'Live photo',
+                              style: TextStyle(color: Colors.white70, fontSize: 11.0, fontWeight: FontWeight.w500),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           }),
           const SizedBox(height: 12),
 
-          // Capture / Retake Button Matching Start Visit Styling
+          // Capture / Retake Button
           Obx(() {
             final taken = controller.isPhotoTaken.value;
             return InkWell(
-              onTap: taken ? controller.retakePhoto : controller.capturePhoto,
+              onTap: () async {
+                if (taken) {
+                  controller.retakePhoto();
+                } else {
+                  final String? result = await Get.to(() => const ShopCameraPreviewScreen());
+                  if (result != null && result.isNotEmpty) {
+                    controller.setCapturedPhoto(result);
+                  }
+                }
+              },
               borderRadius: BorderRadius.circular(10),
               child: Container(
                 height: 40,
@@ -523,36 +554,6 @@ class VisitCheckInScreen extends StatelessWidget {
 
   // --- 3. Location Section ---
   Widget _buildLocationSection(VisitCheckInController controller) {
-    final state = controller.state.value;
-
-    String status = 'Fetching…';
-    Color statusBgColor = const Color(0xFFE8EDFD);
-    Color statusTextColor = const Color(0xFF7A1FD3);
-
-    String lat = '—';
-    String lng = '—';
-    String acc = '—';
-
-    if (state == CheckInState.ready || state == CheckInState.loading) {
-      status = '✓ Location fixed';
-      statusBgColor = const Color(0xFFE3F4E7);
-      statusTextColor = const Color(0xFF1B6B2F);
-      lat = '23.2611° N';
-      lng = '77.4090° E';
-      acc = '±18 m';
-    } else if (state == CheckInState.errorPermissionDenied) {
-      status = 'Blocked';
-      statusBgColor = const Color(0xFFFCE8E6);
-      statusTextColor = Colors.red.shade700;
-    } else if (state == CheckInState.errorWeakGps) {
-      status = 'Weak signal';
-      statusBgColor = const Color(0xFFFEF7E0);
-      statusTextColor = Colors.orange.shade800;
-      lat = '23.2611° N';
-      lng = '77.4090° E';
-      acc = '±86 m';
-    }
-
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -575,26 +576,130 @@ class VisitCheckInScreen extends StatelessWidget {
                   color: Color(0xFF5B6478),
                 ),
               ),
-              _buildBadge(status, color: statusTextColor, bg: statusBgColor),
+              Obx(() {
+                final st = controller.state.value;
+                String status = 'Fetching…';
+                Color statusBgColor = const Color(0xFFE8EDFD);
+                Color statusTextColor = const Color(0xFF7A1FD3);
+
+                if (st == CheckInState.locationFixed || st == CheckInState.readyToCapturePhoto || st == CheckInState.submitting) {
+                  status = '✓ Location fixed';
+                  statusBgColor = const Color(0xFFE3F4E7);
+                  statusTextColor = const Color(0xFF1B6B2F);
+                } else if (st == CheckInState.outsideRadius) {
+                  status = 'Outside radius';
+                  statusBgColor = const Color(0xFFFCE8E6);
+                  statusTextColor = Colors.red.shade700;
+                } else if (st == CheckInState.errorPermissionDenied) {
+                  status = 'Blocked';
+                  statusBgColor = const Color(0xFFFCE8E6);
+                  statusTextColor = Colors.red.shade700;
+                } else if (st == CheckInState.errorWeakGps) {
+                  status = 'Weak signal';
+                  statusBgColor = const Color(0xFFFEF7E0);
+                  statusTextColor = Colors.orange.shade800;
+                }
+
+                return _buildBadge(status, color: statusTextColor, bg: statusBgColor);
+              }),
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _buildLocationGridCell('Latitude', lat)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildLocationGridCell('Longitude', lng)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildLocationGridCell(
-                  'Accuracy',
-                  acc,
-                  bgColor: const Color(0xFFEAF6EC),
-                  valColor: const Color(0xFF2E7D32),
+          Obx(() {
+            final latVal = controller.latitude.value;
+            final lngVal = controller.longitude.value;
+            final accVal = controller.accuracy.value;
+
+            final latStr = latVal != null ? '${latVal.toStringAsFixed(4)}° N' : '—';
+            final lngStr = lngVal != null ? '${lngVal.toStringAsFixed(4)}° E' : '—';
+            final accStr = accVal != null ? '±${accVal.round()} m' : '—';
+
+            final isGoodAcc = accVal != null && accVal <= 50.0;
+
+            return Row(
+              children: [
+                Expanded(child: _buildLocationGridCell('Latitude', latStr)),
+                const SizedBox(width: 8),
+                Expanded(child: _buildLocationGridCell('Longitude', lngStr)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildLocationGridCell(
+                    'Accuracy',
+                    accStr,
+                    bgColor: isGoodAcc ? const Color(0xFFEAF6EC) : const Color(0xFFFEF7E0),
+                    valColor: isGoodAcc ? const Color(0xFF2E7D32) : Colors.orange.shade900,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+          }),
+          const SizedBox(height: 10),
+
+          // Action Row / Status Notice / Refresh Location Button
+          Obx(() {
+            final st = controller.state.value;
+
+            if (st == CheckInState.outsideRadius) {
+              return Column(
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFCE8E6),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'You are ${controller.distanceM.value.round()}m away from the customer. Allowed radius: ${controller.allowedRadiusM.value.round()}m.',
+                      style: TextStyle(color: Colors.red.shade800, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 36,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Get.bottomSheet(
+                          OutsideRadiusBottomSheet(
+                            outlet: controller.outlet.value!,
+                            isInside: false,
+                            distanceM: controller.distanceM.value,
+                            allowedRadiusM: controller.allowedRadiusM.value,
+                            onRefreshLocation: controller.retryLocation,
+                          ),
+                          isScrollControlled: true,
+                        );
+                      },
+                      icon: const Icon(Icons.map_outlined, size: 16, color: Color(0xFF555ABC)),
+                      label: const Text('View Radius Map', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF555ABC))),
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            if (st == CheckInState.errorWeakGps || st == CheckInState.errorPermissionDenied || st == CheckInState.errorServer) {
+              return Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      controller.statusMessage.value,
+                      style: const TextStyle(fontSize: 11.5, color: Colors.red, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: controller.retryLocation,
+                    icon: const Icon(Icons.refresh, size: 16, color: Color(0xFF555ABC)),
+                    label: const Text('Retry', style: TextStyle(color: Color(0xFF555ABC), fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              );
+            }
+
+            return const SizedBox.shrink();
+          }),
         ],
       ),
     );
@@ -602,80 +707,88 @@ class VisitCheckInScreen extends StatelessWidget {
 
   // --- 4. Footer Action Bar ---
   Widget _buildFooterAction(VisitCheckInController controller) {
-    final state = controller.state.value;
-    final isPhotoTaken = controller.isPhotoTaken.value;
-    final isLocReady = state == CheckInState.ready || state == CheckInState.loading;
-    final isCheckedIn = state == CheckInState.success;
-    final canCheckIn = isPhotoTaken && isLocReady && !isCheckedIn;
+    return Obx(() {
+      final st = controller.state.value;
+      final isPhotoTaken = controller.isPhotoTaken.value;
+      final isSubmitting = controller.isSubmitting.value;
 
-    String footerNote = 'Photo and location are required to check in';
-    if (isCheckedIn) {
-      footerNote = 'Visit marked successfully';
-    } else if (canCheckIn) {
-      footerNote = 'All set. Tap to mark your visit';
-    }
+      final isLocOk = st == CheckInState.locationFixed ||
+          st == CheckInState.readyToCapturePhoto ||
+          st == CheckInState.submitting;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-      decoration: const BoxDecoration(
-        color: Color(0xFFF4F5F8),
-        border: Border(top: BorderSide(color: Color(0xFFE1E4EB))),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              footerNote,
-              style: const TextStyle(fontSize: 12.5, color: Color(0xFF4B5563)),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: canCheckIn ? controller.markVisit : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isCheckedIn
-                      ? const Color(0xFF2E7D32)
-                      : (canCheckIn ? const Color(0xFF7C22D6) : const Color(0xFFB4C3E3)),
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: const Color(0xFFB4C3E3),
-                  disabledForegroundColor: Colors.white,
-                  elevation: canCheckIn ? 2 : 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: isCheckedIn
-                    ? const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-                          SizedBox(width: 8),
-                          Text('✓ Visit marked', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                        ],
-                      )
-                    : const Text(
-                        'Check In / Mark Visit',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-              ),
-            ),
-          ],
+      final canCheckIn = isPhotoTaken && isLocOk && !isSubmitting;
+
+      String footerNote = 'Photo and location are required to check in';
+      if (isSubmitting) {
+        footerNote = 'Submitting visit check-in...';
+      } else if (canCheckIn) {
+        footerNote = 'All set. Tap to mark your visit';
+      } else if (!isPhotoTaken) {
+        footerNote = 'Step 1: Capture live photo of the shop';
+      }
+
+      return Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+        decoration: const BoxDecoration(
+          color: Color(0xFFF4F5F8),
+          border: Border(top: BorderSide(color: Color(0xFFE1E4EB))),
         ),
-      ),
-    );
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                footerNote,
+                style: const TextStyle(fontSize: 12.5, color: Color(0xFF4B5563)),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: canCheckIn ? controller.markVisit : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: canCheckIn ? const Color(0xFF555ABC) : const Color(0xFFB4C3E3),
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: const Color(0xFFB4C3E3),
+                    disabledForegroundColor: Colors.white,
+                    elevation: canCheckIn ? 2 : 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : const Text(
+                          'Check In / Mark Visit',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 
   // --- Success State View ---
   Widget _buildSuccessState(VisitCheckInController controller) {
     final outlet = controller.outlet.value;
     final name = outlet?.firmName.isNotEmpty == true ? outlet!.firmName : 'AGRAWAL AUTO SPARES';
+
+    final latVal = controller.latitude.value;
+    final lngVal = controller.longitude.value;
+    final accVal = controller.accuracy.value;
+    final timeStr = controller.checkInTime.value.isNotEmpty ? controller.checkInTime.value : 'Just now';
 
     return Container(
       color: Colors.white,
@@ -714,7 +827,7 @@ class VisitCheckInScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '$name · 06:12 PM',
+                '$name · $timeStr',
                 style: const TextStyle(fontSize: 15, color: Color(0xFF5B6478)),
               ),
               const SizedBox(height: 36),
@@ -725,29 +838,37 @@ class VisitCheckInScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0xFFE6E8F0)),
                 ),
-                child: const Column(
+                child: Column(
                   children: [
-                    Row(
+                    const Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('Photo', style: TextStyle(color: Color(0xFF5B6478), fontSize: 14.5)),
                         Text('Uploaded', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: Color(0xFF2E7D32))),
                       ],
                     ),
-                    SizedBox(height: 12),
+                    const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Location', style: TextStyle(color: Color(0xFF5B6478), fontSize: 14.5)),
-                        Text('23.2611° N, 77.4090° E', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: Color(0xFF1F2937))),
+                        const Text('Location', style: TextStyle(color: Color(0xFF5B6478), fontSize: 14.5)),
+                        Text(
+                          latVal != null && lngVal != null
+                              ? '${latVal.toStringAsFixed(4)}° N, ${lngVal.toStringAsFixed(4)}° E'
+                              : 'Location captured',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: Color(0xFF1F2937)),
+                        ),
                       ],
                     ),
-                    SizedBox(height: 12),
+                    const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Accuracy', style: TextStyle(color: Color(0xFF5B6478), fontSize: 14.5)),
-                        Text('±18 m', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: Color(0xFF2E7D32))),
+                        const Text('Accuracy', style: TextStyle(color: Color(0xFF5B6478), fontSize: 14.5)),
+                        Text(
+                          accVal != null ? '±${accVal.round()} m' : '±18 m',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: Color(0xFF2E7D32)),
+                        ),
                       ],
                     ),
                   ],
@@ -760,7 +881,7 @@ class VisitCheckInScreen extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: controller.finishCheckIn,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF7C22D6),
+                    backgroundColor: const Color(0xFF555ABC),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -778,7 +899,7 @@ class VisitCheckInScreen extends StatelessWidget {
     );
   }
 
-  // --- Small Helper Widgets ---
+  // --- Helpers ---
   Widget _buildBadge(String label, {required Color color, required Color bg, bool isBold = true}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -807,30 +928,15 @@ class VisitCheckInScreen extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(fontSize: 11.5, color: Color(0xFF6B7280))),
-          Text(value, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Color(0xFF1F2937))),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatBox(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE6E8F0)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Color(0xFF1F2937)),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, color: Color(0xFF5B6478)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Color(0xFF1F2937)),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -849,14 +955,20 @@ class VisitCheckInScreen extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(fontSize: 11.5, color: Color(0xFF5B6478)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 2),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.bold,
-              color: valColor ?? const Color(0xFF1F2937),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.bold,
+                color: valColor ?? const Color(0xFF1F2937),
+              ),
+              maxLines: 1,
             ),
           ),
         ],

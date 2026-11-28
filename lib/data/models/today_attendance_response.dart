@@ -18,13 +18,17 @@ class TodayAttendanceResponse {
   factory TodayAttendanceResponse.fromJson(Map<String, dynamic> json) {
     return TodayAttendanceResponse(
       success: json['success'] ?? false,
-      code: json['code'] ?? '',
-      message: json['message'] ?? '',
-      correlationId: json['correlationId'],
+      code: json['code']?.toString() ?? '',
+      message: json['message']?.toString() ?? '',
+      correlationId: json['correlationId']?.toString(),
       data: json['data'] != null
-          ? TodayAttendanceData.fromJson(json['data'])
+          ? TodayAttendanceData.fromJson(
+              json['data'] is Map<String, dynamic>
+                  ? json['data'] as Map<String, dynamic>
+                  : <String, dynamic>{},
+            )
           : null,
-      timestamp: json['timestamp'] ?? '',
+      timestamp: json['timestamp']?.toString() ?? '',
     );
   }
 }
@@ -36,8 +40,23 @@ class TodayAttendanceData {
   TodayAttendanceData({required this.status, this.attendance});
 
   factory TodayAttendanceData.fromJson(Map<String, dynamic> json) {
+    String statusStr = 'NOT_MARKED';
+
+    if (json['status'] != null && json['status'].toString().trim().isNotEmpty) {
+      statusStr = json['status'].toString().trim();
+    } else if (json['attendance'] is Map) {
+      final att = json['attendance'] as Map<String, dynamic>;
+      if (att['status'] != null && att['status'].toString().trim().isNotEmpty) {
+        statusStr = att['status'].toString().trim();
+      } else if (att['checkInAt'] != null) {
+        statusStr = att['checkOutAt'] != null ? 'CHECKED_OUT' : 'CHECKED_IN';
+      }
+    } else if (json['checkInAt'] != null) {
+      statusStr = json['checkOutAt'] != null ? 'CHECKED_OUT' : 'CHECKED_IN';
+    }
+
     return TodayAttendanceData(
-      status: json['status'] ?? 'NOT_MARKED',
+      status: statusStr,
       attendance: json['attendance'],
     );
   }

@@ -32,19 +32,10 @@ class _TicketCardState extends State<TicketCard> {
     if (widget.onCheckIn != null) {
       widget.onCheckIn!();
     } else {
-      final outlet = widget.outlet;
-      final bool hasLocation = (outlet.latitude != null &&
-          outlet.longitude != null &&
-          outlet.latitude != 0.0 &&
-          outlet.longitude != 0.0);
-
-      if (!hasLocation) {
-        // First-Time Visit (Lat/Lng Not Available): Open Visit Check-In (HTML screen design)
-        Get.toNamed(RoutesName.visit_check_in_view, arguments: outlet);
-      } else {
-        // Existing Visit (Lat/Lng Available): Open Visit Details screen
-        Get.toNamed(RoutesName.visit_details_view, arguments: outlet);
-      }
+      Get.toNamed(
+        RoutesName.visit_check_in_view,
+        arguments: widget.outlet,
+      );
     }
   }
 

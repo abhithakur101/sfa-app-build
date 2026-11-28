@@ -102,6 +102,8 @@ import 'package:flutter_practice_sr_level/data/repositories/event_repository_imp
 import 'package:flutter_practice_sr_level/data/repositories/ticket_repository_impl.dart';
 import 'package:flutter_practice_sr_level/data/datasource/remote/auth_api_service.dart';
 import 'package:flutter_practice_sr_level/data/datasource/remote/visit_plans_api_service.dart';
+import 'package:flutter_practice_sr_level/data/datasource/remote/visit_api_service.dart';
+import 'package:flutter_practice_sr_level/domain/repositories/ticket_repository.dart';
 import 'package:flutter_practice_sr_level/routes/route_names.dart';
 
 class AppRoutes {
@@ -172,8 +174,14 @@ class AppRoutes {
 
         // Tickets (Visits) Dependencies
         Get.lazyPut(() => VisitPlansApiService());
-        Get.lazyPut(() => TicketRepositoryImpl(Get.find<VisitPlansApiService>()));
-        Get.lazyPut(() => GetTicketsUseCase(Get.find<TicketRepositoryImpl>()));
+        Get.lazyPut(() => VisitApiService());
+        Get.lazyPut<TicketRepository>(
+          () => TicketRepositoryImpl(
+            Get.find<VisitPlansApiService>(),
+            Get.find<VisitApiService>(),
+          ),
+        );
+        Get.lazyPut(() => GetTicketsUseCase(Get.find<TicketRepository>()));
         Get.lazyPut(() => TicketsViewModel(Get.find<GetTicketsUseCase>()));
 
         // Add Outlet Dependencies
@@ -292,6 +300,20 @@ class AppRoutes {
       name: RoutesName.visit_check_in_view,
       page: () => const VisitCheckInScreen(),
       binding: BindingsBuilder(() {
+        if (!Get.isRegistered<VisitPlansApiService>()) {
+          Get.lazyPut(() => VisitPlansApiService());
+        }
+        if (!Get.isRegistered<VisitApiService>()) {
+          Get.lazyPut(() => VisitApiService());
+        }
+        if (!Get.isRegistered<TicketRepository>()) {
+          Get.lazyPut<TicketRepository>(
+            () => TicketRepositoryImpl(
+              Get.find<VisitPlansApiService>(),
+              Get.find<VisitApiService>(),
+            ),
+          );
+        }
         Get.lazyPut(() => VisitCheckInController());
       }),
     ),

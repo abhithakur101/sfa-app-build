@@ -1,22 +1,87 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import 'package:image/image.dart' as img;
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../../data/datasource/remote/attendance_api_service.dart';
+import '../../data/datasource/remote/visit_plans_api_service.dart';
+import '../../data/datasource/remote/visit_api_service.dart';
+import '../../data/repositories/ticket_repository_impl.dart';
+import '../../data/models/visit_check_in_models.dart';
 import '../../domain/entities/outlet.dart';
-import '../../routes/route_names.dart';
+import '../../domain/repositories/ticket_repository.dart';
 
 enum CheckInState {
   initial,
+  checkingAttendance,
+  attendanceBlocked,
   fetchingLocation,
-  ready,
-  loading,
+  validatingLocation,
+  outsideRadius,
+  locationFixed,
+  readyToCapturePhoto,
+  submitting,
   success,
   errorPermissionDenied,
   errorWeakGps,
+  errorServer,
 }
 
 class VisitCheckInController extends GetxController {
+  late final TicketRepository _ticketRepository;
+  final AttendanceApiService _attendanceApiService = AttendanceApiService();
+
+  VisitCheckInController([TicketRepository? repository]) {
+    if (repository != null) {
+      _ticketRepository = repository;
+    } else if (Get.isRegistered<TicketRepository>()) {
+      _ticketRepository = Get.find<TicketRepository>();
+    } else {
+      _ticketRepository = TicketRepositoryImpl(
+        VisitPlansApiService(),
+        VisitApiService(),
+      );
+    }
+  }
+
   final outlet = Rxn<Outlet>();
+  final visitType = 'UNPLANNED'.obs; // 'PLANNED' or 'UNPLANNED'
+  final visitPlanId = RxnString();
+
   final state = CheckInState.initial.obs;
+  final statusMessage = ''.obs;
+
+  // Photo state
   final isPhotoTaken = false.obs;
+  final capturedPhotoPath = RxnString();
+  DateTime? photoCapturedAtTime;
+  String photoCapturedAtIso = '';
+
+  // Location state
+  final latitude = RxnDouble();
+  final longitude = RxnDouble();
+  final accuracy = RxnDouble();
+  final isMockLocation = false.obs;
+
+  // Location validation API response values
+  final withinRange = true.obs;
+  final distanceM = 0.0.obs;
+  final allowedRadiusM = 100.0.obs;
+  final isFirstTimeCheckIn = false.obs;
+
+  // Success API response values
+  final visitId = ''.obs;
+  final checkInTime = ''.obs;
+  final photoUrl = ''.obs;
+
+  // Header UI state
   final isHeaderExpanded = false.obs;
+  final isSubmitting = false.obs;
 
   void toggleHeaderExpanded() {
     isHeaderExpanded.value = !isHeaderExpanded.value;
@@ -25,52 +90,357 @@ class VisitCheckInController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    if (Get.arguments is Outlet) {
-      outlet.value = Get.arguments as Outlet;
+
+    // Parse arguments
+    if (Get.arguments != null) {
+      if (Get.arguments is Outlet) {
+        outlet.value = Get.arguments as Outlet;
+      } else if (Get.arguments is Map) {
+        final map = Get.arguments as Map;
+        if (map['outlet'] is Outlet) {
+          outlet.value = map['outlet'] as Outlet;
+        }
+        if (map['visitType'] != null) {
+          visitType.value = map['visitType'].toString();
+        }
+        if (map['visitPlanId'] != null) {
+          visitPlanId.value = map['visitPlanId'].toString();
+        }
+      }
+    }
+
+    checkAttendanceAndFetchLocation();
+  }
+
+  /// 1. Attendance Pre-Check Rule
+  Future<bool> verifyAttendance() async {
+    try {
+      state.value = CheckInState.checkingAttendance;
+      final todayAtt = await _attendanceApiService.getTodayAttendance();
+
+      if (!todayAtt.success || todayAtt.data == null) {
+        state.value = CheckInState.attendanceBlocked;
+        statusMessage.value = 'Please check in your attendance before starting a customer visit.';
+        return false;
+      }
+
+      final status = todayAtt.data!.status;
+      if (status != 'CHECKED_IN') {
+        state.value = CheckInState.attendanceBlocked;
+        if (status == 'OLD_OPEN' || status == 'OPEN_PAST') {
+          statusMessage.value = 'Please complete your previous day\'s attendance by checking out first.';
+        } else {
+          statusMessage.value = 'Please check in your attendance before starting a customer visit.';
+        }
+        return false;
+      }
+
+      return true;
+    } catch (e) {
+      // If error occurs, fallback check
+      if (kDebugMode) {
+        print("Attendance pre-check note: $e");
+      }
+      return true;
     }
   }
 
-  void capturePhoto() {
-    isPhotoTaken.value = true;
-    if (state.value == CheckInState.initial) {
-      _fetchLocation();
+  Future<void> checkAttendanceAndFetchLocation() async {
+    final passedAttendance = await verifyAttendance();
+    if (!passedAttendance) return;
+
+    await fetchGPSLocationAndValidate();
+  }
+
+  /// 2. Fetch Fresh GPS Location & Check Accuracy
+  Future<void> fetchGPSLocationAndValidate() async {
+    state.value = CheckInState.fetchingLocation;
+    statusMessage.value = 'Fetching fresh GPS coordinates...';
+
+    try {
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          state.value = CheckInState.errorPermissionDenied;
+          statusMessage.value = 'Location permission denied. Please grant location access.';
+          return;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        state.value = CheckInState.errorPermissionDenied;
+        statusMessage.value = 'Location permission is permanently denied. Enable it in device settings.';
+        return;
+      }
+
+      final bool isGpsEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!isGpsEnabled) {
+        state.value = CheckInState.errorWeakGps;
+        statusMessage.value = 'GPS is disabled. Please turn on location services on your device.';
+        return;
+      }
+
+      final Position position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+
+      latitude.value = position.latitude;
+      longitude.value = position.longitude;
+      accuracy.value = position.accuracy;
+      isMockLocation.value = position.isMocked;
+
+      // Accuracy check (must be <= 50 metres)
+      if (position.accuracy > 50.0) {
+        state.value = CheckInState.errorWeakGps;
+        statusMessage.value = 'GPS accuracy is ${position.accuracy.round()}m. Accuracy of 50m or better is required.';
+        return;
+      }
+
+      final out = outlet.value;
+      // If customer has no coordinates saved, use First-Time Check-In directly
+      final bool hasSavedCoords = (out != null &&
+          out.latitude != null &&
+          out.longitude != null &&
+          out.latitude != 0.0 &&
+          out.longitude != 0.0);
+
+      if (!hasSavedCoords) {
+        isFirstTimeCheckIn.value = true;
+        withinRange.value = true;
+        distanceM.value = 0.0;
+        allowedRadiusM.value = 100.0;
+        state.value = CheckInState.locationFixed;
+        statusMessage.value = 'Location fixed (First visit for customer).';
+      } else {
+        isFirstTimeCheckIn.value = false;
+        await _validateLocationWithServer();
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error fetching location: $e");
+      }
+      state.value = CheckInState.errorWeakGps;
+      statusMessage.value = 'Failed to fetch location. Please ensure GPS is enabled and try again.';
     }
+  }
+
+  /// 3. Call Validate Location API (API 1)
+  Future<void> _validateLocationWithServer() async {
+    final customerId = outlet.value?.id;
+    if (customerId == null || customerId.isEmpty) {
+      state.value = CheckInState.locationFixed;
+      return;
+    }
+
+    state.value = CheckInState.validatingLocation;
+    statusMessage.value = 'Validating location with server...';
+
+    try {
+      final req = ValidateLocationRequest(
+        customerId: customerId,
+        latitude: latitude.value ?? 0.0,
+        longitude: longitude.value ?? 0.0,
+        accuracy: accuracy.value ?? 0.0,
+        isMockLocation: isMockLocation.value,
+      );
+
+      final res = await _ticketRepository.validateCustomerLocation(req);
+
+      if (res.data != null) {
+        withinRange.value = res.data!.withinRange;
+        distanceM.value = res.data!.distanceM;
+        allowedRadiusM.value = res.data!.allowedRadiusM;
+
+        if (!withinRange.value) {
+          state.value = CheckInState.outsideRadius;
+          statusMessage.value = res.data!.message ?? 'You are outside the allowed radius.';
+        } else {
+          state.value = CheckInState.locationFixed;
+          statusMessage.value = 'Location fixed. You are within range.';
+        }
+      }
+    } catch (e) {
+      if (e is VisitApiException) {
+        if (e.code == '404' || e.code == 'CUSTOMER_LOCATION_NOT_FOUND') {
+          // Switch to first time check in flow
+          isFirstTimeCheckIn.value = true;
+          withinRange.value = true;
+          distanceM.value = 0.0;
+          allowedRadiusM.value = 100.0;
+          state.value = CheckInState.locationFixed;
+          statusMessage.value = 'Customer has no saved location. Using First-Time Check-In.';
+          return;
+        } else if (e.code == 'DAY_CHECKIN_REQUIRED') {
+          state.value = CheckInState.attendanceBlocked;
+          statusMessage.value = e.message;
+          return;
+        }
+      }
+      state.value = CheckInState.errorServer;
+      statusMessage.value = e.toString().replaceAll('Exception: ', '');
+    }
+  }
+
+  void retryLocation() {
+    fetchGPSLocationAndValidate();
+  }
+
+  /// 4. Live Photo Capture Handling
+  void setCapturedPhoto(String rawPath) async {
+    final file = File(rawPath);
+    if (!await file.exists()) return;
+
+    final int bytes = await file.length();
+    String finalPath = rawPath;
+
+    // Compress image if file size > 5 MB
+    if (bytes > 5 * 1024 * 1024) {
+      try {
+        final imageBytes = await file.readAsBytes();
+        final decoded = img.decodeImage(imageBytes);
+        if (decoded != null) {
+          final compressed = img.encodeJpg(decoded, quality: 80);
+          final tempDir = await getTemporaryDirectory();
+          final targetFile = File('${tempDir.path}/shop_compressed_${DateTime.now().millisecondsSinceEpoch}.jpg');
+          await targetFile.writeAsBytes(compressed);
+          finalPath = targetFile.path;
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          print("Compression error: $e");
+        }
+      }
+    }
+
+    capturedPhotoPath.value = finalPath;
+    photoCapturedAtTime = DateTime.now();
+
+    // ISO 8601 string with +05:30 timezone offset
+    final now = photoCapturedAtTime!;
+    final offsetHours = now.timeZoneOffset.inHours.toString().padLeft(2, '0');
+    final offsetMins = (now.timeZoneOffset.inMinutes % 60).toString().padLeft(2, '0');
+    final sign = now.timeZoneOffset.isNegative ? '-' : '+';
+    final tzString = "$sign$offsetHours:$offsetMins";
+
+    final baseIso = DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(now);
+    photoCapturedAtIso = "$baseIso$tzString";
+
+    isPhotoTaken.value = true;
   }
 
   void retakePhoto() {
     isPhotoTaken.value = false;
-    state.value = CheckInState.initial;
+    capturedPhotoPath.value = null;
+    photoCapturedAtTime = null;
+    photoCapturedAtIso = '';
   }
 
-  Future<void> _fetchLocation() async {
-    state.value = CheckInState.fetchingLocation;
-    await Future.delayed(const Duration(seconds: 1));
-    state.value = CheckInState.ready;
-  }
-
-  void simulatePermissionDenied() {
-    state.value = CheckInState.errorPermissionDenied;
-  }
-
-  void simulateWeakGps() {
-    state.value = CheckInState.errorWeakGps;
-  }
-
-  void retryLocation() {
-    _fetchLocation();
-  }
-
+  /// 5. Submit Check-In (API 2 or API 3)
   Future<void> markVisit() async {
-    if (state.value != CheckInState.ready) return;
-    
-    state.value = CheckInState.loading;
-    await Future.delayed(const Duration(seconds: 2));
-    state.value = CheckInState.success;
+    if (isSubmitting.value) return;
+    if (!isPhotoTaken.value || capturedPhotoPath.value == null) {
+      Get.snackbar('Photo Required', 'Please capture a live photo of the shop before checking in.');
+      return;
+    }
+
+    // Verify photo timestamp freshness (< 60 seconds)
+    if (photoCapturedAtTime != null) {
+      final diff = DateTime.now().difference(photoCapturedAtTime!);
+      if (diff.inSeconds > 60 || diff.inSeconds < -5) {
+        Get.snackbar('Photo Expired', 'Photo timestamp is older than 60 seconds. Please retake photo.');
+        retakePhoto();
+        return;
+      }
+    }
+
+    final customerId = outlet.value?.id;
+    if (customerId == null || customerId.isEmpty) {
+      Get.snackbar('Error', 'Invalid customer identifier.');
+      return;
+    }
+
+    isSubmitting.value = true;
+    state.value = CheckInState.submitting;
+
+    try {
+      VisitCheckInResponse response;
+
+      if (isFirstTimeCheckIn.value) {
+        response = await _ticketRepository.firstTimeCustomerCheckIn(
+          customerId: customerId,
+          visitType: visitType.value,
+          visitPlanId: visitType.value == 'PLANNED' ? visitPlanId.value : null,
+          latitude: latitude.value ?? 0.0,
+          longitude: longitude.value ?? 0.0,
+          accuracy: accuracy.value ?? 0.0,
+          photoPath: capturedPhotoPath.value!,
+          photoCapturedAt: photoCapturedAtIso,
+          isMockLocation: isMockLocation.value,
+        );
+      } else {
+        response = await _ticketRepository.normalCustomerCheckIn(
+          customerId: customerId,
+          visitType: visitType.value,
+          visitPlanId: visitType.value == 'PLANNED' ? visitPlanId.value : null,
+          latitude: latitude.value ?? 0.0,
+          longitude: longitude.value ?? 0.0,
+          accuracy: accuracy.value ?? 0.0,
+          photoPath: capturedPhotoPath.value!,
+          photoCapturedAt: photoCapturedAtIso,
+          isMockLocation: isMockLocation.value,
+        );
+      }
+
+      if (response.data != null) {
+        visitId.value = response.data!.visitId;
+        checkInTime.value = response.data!.formattedLocalCheckInTime;
+        photoUrl.value = response.data!.photoUrl;
+        distanceM.value = response.data!.distanceM;
+        allowedRadiusM.value = response.data!.allowedRadiusM;
+      }
+
+      state.value = CheckInState.success;
+      Get.snackbar('Success', 'Visit marked successfully!');
+    } catch (e) {
+      if (e is VisitApiException) {
+        if (e.code == 'CUSTOMER_LOCATION_ALREADY_EXISTS') {
+          // Switch to normal location validation flow
+          isFirstTimeCheckIn.value = false;
+          isSubmitting.value = false;
+          await _validateLocationWithServer();
+          return;
+        } else if (e.code == 'OUT_OF_RADIUS') {
+          withinRange.value = false;
+          if (e.distanceM != null) distanceM.value = e.distanceM!;
+          if (e.allowedRadiusM != null) allowedRadiusM.value = e.allowedRadiusM!;
+          state.value = CheckInState.outsideRadius;
+          statusMessage.value = e.message;
+          isSubmitting.value = false;
+          return;
+        } else if (e.code == 'DAY_CHECKIN_REQUIRED') {
+          state.value = CheckInState.attendanceBlocked;
+          statusMessage.value = e.message;
+          isSubmitting.value = false;
+          return;
+        }
+
+        Get.snackbar('Check-In Failed', e.message);
+      } else {
+        Get.snackbar('Check-In Failed', e.toString().replaceAll('Exception: ', ''));
+      }
+      state.value = CheckInState.locationFixed;
+    } finally {
+      isSubmitting.value = false;
+    }
   }
 
   void finishCheckIn() {
     if (outlet.value != null) {
-      Get.offNamed(RoutesName.visit_details_view, arguments: outlet.value);
+      Get.offNamed('/visit_details_view', arguments: outlet.value);
     } else {
       Get.back();
     }

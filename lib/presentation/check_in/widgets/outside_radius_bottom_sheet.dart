@@ -7,15 +7,26 @@ import 'radius_map_visualizer.dart';
 class OutsideRadiusBottomSheet extends StatelessWidget {
   final Outlet outlet;
   final bool isInside;
+  final double distanceM;
+  final double allowedRadiusM;
+  final VoidCallback? onRefreshLocation;
+  final VoidCallback? onContinueCheckIn;
 
   const OutsideRadiusBottomSheet({
-    super.key, 
+    super.key,
     required this.outlet,
     this.isInside = false,
+    this.distanceM = 350.0,
+    this.allowedRadiusM = 100.0,
+    this.onRefreshLocation,
+    this.onContinueCheckIn,
   });
 
   @override
   Widget build(BuildContext context) {
+    final distInt = distanceM.round();
+    final radInt = allowedRadiusM.round();
+
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -41,9 +52,9 @@ class OutsideRadiusBottomSheet extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                isInside 
-                  ? 'You are close enough to the customer. You can continue with check-in.' 
-                  : 'Move closer to the customer\'s shop before checking in, then refresh your location.',
+                isInside
+                    ? 'You are close enough to the customer. You can continue with check-in.'
+                    : 'Move closer to the customer\'s shop before checking in, then refresh your location.',
                 style: const TextStyle(
                   fontSize: 14,
                   color: AppColors.textSecondary,
@@ -51,10 +62,10 @@ class OutsideRadiusBottomSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              // Simple visualization of distance
+              // Visualization of distance
               RadiusMapVisualizer(
                 isInside: isInside,
-                distanceText: isInside ? '64 m' : '350 m',
+                distanceText: '$distInt m',
               ),
               const SizedBox(height: 12),
               Row(
@@ -84,18 +95,20 @@ class OutsideRadiusBottomSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isInside ? 'You are 64 m from the customer.' : 'You are 350 m away from the customer.',
+                      isInside
+                          ? 'You are $distInt m from the customer.'
+                          : 'You are $distInt m away from the customer.',
                       style: TextStyle(
-                        fontSize: 14, 
-                        color: isInside ? Colors.green.shade800 : Colors.red.shade800, 
-                        fontWeight: FontWeight.bold
+                        fontSize: 14,
+                        color: isInside ? Colors.green.shade800 : Colors.red.shade800,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Required radius: 100 m.',
+                      'Required radius: $radInt m.',
                       style: TextStyle(
-                        fontSize: 14, 
+                        fontSize: 14,
                         color: isInside ? Colors.green.shade800 : Colors.red.shade800,
                       ),
                     ),
@@ -109,6 +122,11 @@ class OutsideRadiusBottomSheet extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: () {
                     Get.back();
+                    if (isInside) {
+                      if (onContinueCheckIn != null) onContinueCheckIn!();
+                    } else {
+                      if (onRefreshLocation != null) onRefreshLocation!();
+                    }
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryPurple,
