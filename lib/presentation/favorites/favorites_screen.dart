@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../domain/entities/outlet.dart';
 import '../../routes/route_names.dart';
 import 'favorites_viewmodel.dart';
 
@@ -161,6 +162,34 @@ class FavoritesScreen extends StatelessWidget {
                   end: Alignment.bottomRight,
                 ),
                 onTap: () => Get.toNamed(RoutesName.help_support_view),
+              ),
+              _buildRowItem(
+                icon: Icons.preview_rounded,
+                title: 'Visit Details Preview',
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF17193F), Color(0xFF555ABC)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                onTap: () {
+                  final mockOutlet = Outlet(
+                    id: 'KAH00441700011',
+                    firmName: 'MANAV MEWA BANDI',
+                    firstName: 'Suresh',
+                    lastName: 'K K',
+                    customerType: 'Retailer',
+                    mobileNumber: '9847973183',
+                    email: 'manav@mewabandi.com',
+                    address: '1ST CROSS A BLOCK, KAH00441700011',
+                    state: 'Karnataka',
+                    district: 'Bengaluru',
+                    city: '1ST CROSS A BLOCK',
+                    pinCode: '560001',
+                    photos: [],
+                    area: 'A BLOCK',
+                  );
+                  Get.toNamed(RoutesName.visit_details_view, arguments: mockOutlet);
+                },
               ),
             ]),
 

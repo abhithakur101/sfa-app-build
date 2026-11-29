@@ -154,8 +154,7 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
   Widget _buildAttendanceCard(AttendanceRecord record) {
     final statusColor = record.isPresent ? Colors.green : Colors.red;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+    return Container(margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),

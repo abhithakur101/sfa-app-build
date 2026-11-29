@@ -26,6 +26,10 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
     mobileController = TextEditingController(text: viewModel.savedMobile);
     passwordController = TextEditingController(text: viewModel.savedPassword);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      viewModel.loadSavedCredentials(mobileController, passwordController);
+    });
   }
 
   @override

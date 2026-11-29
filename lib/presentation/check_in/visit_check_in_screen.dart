@@ -4,9 +4,7 @@ import 'package:get/get.dart';
 
 import '../../routes/route_names.dart';
 import '../explore/widgets/shop_camera_preview_screen.dart';
-import '../tickets/widgets/app_header_bar.dart';
 import 'visit_check_in_controller.dart';
-import 'widgets/dashed_rect.dart';
 import 'widgets/outside_radius_bottom_sheet.dart';
 
 class VisitCheckInScreen extends StatelessWidget {
@@ -21,11 +19,8 @@ class VisitCheckInScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            // Top Header Bar reusing shared AppHeaderBar
-            AppHeaderBar(
-              title: 'Visit Check-In',
-              onBackPressed: () => Get.back(),
-            ),
+            // Integrated Live Photo Top Screen Header
+            _buildLivePhotoTopHeader(controller),
 
             // Body Content
             Expanded(
@@ -46,11 +41,9 @@ class VisitCheckInScreen extends StatelessWidget {
                           child: ListView(
                             padding: const EdgeInsets.all(16),
                             children: [
-                              _buildCustomerHeader(controller),
-                              const SizedBox(height: 14),
-                              _buildLivePhotoSection(controller),
-                              const SizedBox(height: 14),
                               _buildLocationSection(controller),
+                              const SizedBox(height: 14),
+                              _buildDistributorInfoCard(controller),
                               const SizedBox(height: 110), // Spacing for sticky bottom footer
                             ],
                           ),
@@ -158,268 +151,176 @@ class VisitCheckInScreen extends StatelessWidget {
     );
   }
 
-  // --- 1. Customer Info Header & Collapsible Details ---
-  Widget _buildCustomerHeader(VisitCheckInController controller) {
+  // --- Integrated Live Photo Top Screen Header ---
+  Widget _buildLivePhotoTopHeader(VisitCheckInController controller) {
     final outlet = controller.outlet.value;
-    final name = (outlet?.firmName.isNotEmpty == true)
+    final shopName = outlet?.firmName.isNotEmpty == true
         ? outlet!.firmName
         : ((outlet?.firstName.isNotEmpty == true)
             ? '${outlet!.firstName} ${outlet.lastName}'.trim()
-            : 'AGRAWAL AUTO SPARES');
+            : 'Shop');
 
-    String customerId = '';
-    if (outlet?.mobileNumber.isNotEmpty == true && outlet!.mobileNumber != 'Not Available') {
-      customerId = outlet.mobileNumber;
-    } else if (outlet?.id?.isNotEmpty == true && outlet!.id != 'Not Available') {
-      customerId = outlet.id!;
-    } else {
-      customerId = 'CUS000023';
-    }
-
-    final area = (outlet?.area?.isNotEmpty == true)
-        ? outlet!.area!
-        : ((outlet?.city.isNotEmpty == true) ? outlet!.city : 'Vijay Nagar');
+    const primaryPurple = Color(0xFF555ABC);
+    const primaryDarkBlue = Color(0xFF17193F);
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Colors.white, Color(0xFFEFF6FF)],
+          colors: [primaryDarkBlue, primaryPurple],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE6E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF17193F), Color(0xFF555ABC)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.storefront_outlined, color: Colors.white, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: name,
-                            style: const TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1F2937),
-                            ),
-                          ),
-                          if (customerId.isNotEmpty)
-                            TextSpan(
-                              text: ' (ID: $customerId)',
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF555ABC),
-                              ),
-                            ),
-                        ],
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _buildBadge(
-                          controller.isFirstTimeCheckIn.value ? 'First visit' : 'Saved Location',
-                          color: const Color(0xFF555ABC),
-                          bg: const Color(0xFFEFF6FF),
-                        ),
-                        _buildBadge('Beat: $area', color: const Color(0xFF4B5563), bg: const Color(0xFFECEEF3), isBold: false),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          // Collapsible Details
-          Obx(() {
-            if (!controller.isHeaderExpanded.value) return const SizedBox.shrink();
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE6E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildRowItem('Zone', area.toUpperCase(), showDivider: false),
-                      _buildRowItem('Visit Type', controller.visitType.value),
-                      _buildRowItem('Customer Type', outlet?.customerType ?? 'Retailer'),
-                      _buildRowItem('City', outlet?.city.isNotEmpty == true ? outlet!.city : 'Indore'),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          }),
-
-          const SizedBox(height: 10),
-          Center(
-            child: Obx(() {
-              final expanded = controller.isHeaderExpanded.value;
-              return InkWell(
-                onTap: controller.toggleHeaderExpanded,
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        expanded ? 'View less' : 'View more',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF555ABC),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                        color: const Color(0xFF555ABC),
-                        size: 18,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- 2. Live Photo Section ---
-  Widget _buildLivePhotoSection(VisitCheckInController controller) {
-    final outlet = controller.outlet.value;
-    final shopName = outlet?.firmName.isNotEmpty == true ? outlet!.firmName : 'Shop';
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE6E8F0)),
-        boxShadow: const [
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
+        ),
+        boxShadow: [
           BoxShadow(
-            color: Color.fromRGBO(106, 63, 214, 0.04),
-            blurRadius: 10,
-            offset: Offset(0, 4),
+            color: primaryPurple.withValues(alpha: 0.25),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'LIVE PHOTO',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.8,
-                  color: Color(0xFF5B6478),
+          // Top Navigation Bar: Back Button, Title & Step Badge
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Row(
+              children: [
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  onPressed: () => Get.back(),
                 ),
-              ),
-              Obx(() {
-                final taken = controller.isPhotoTaken.value;
-                return taken
-                    ? _buildBadge('✓ Captured', color: const Color(0xFF1B6B2F), bg: const Color(0xFFE3F4E7))
-                    : _buildBadge('Step 1 of 2', color: const Color(0xFF555ABC), bg: const Color(0xFFEFF6FF));
-              }),
-            ],
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Visit In Progress',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      shadows: [
+                        Shadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 1)),
+                      ],
+                    ),
+                  ),
+                ),
+                Obx(() {
+                  final taken = controller.isPhotoTaken.value;
+                  return taken
+                      ? _buildBadge('✓ Captured', color: const Color(0xFF1B6B2F), bg: const Color(0xFFE3F4E7))
+                      : _buildBadge('Step 1 of 2', color: primaryPurple, bg: Colors.white);
+                }),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-          // Photo Box / Dashed Box
+          // Integrated Live Photo Capture / Edge-To-Edge Preview Panel
           Obx(() {
             final taken = controller.isPhotoTaken.value;
             final path = controller.capturedPhotoPath.value;
 
             if (!taken || path == null) {
-              return DashedRect(
-                color: const Color(0xFF555ABC).withValues(alpha: 0.4),
-                strokeWidth: 1.8,
-                gap: 6,
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: Container(
-                  height: 115,
-                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF4F3F9),
-                    borderRadius: BorderRadius.circular(16),
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEFF6FF),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.camera_alt_outlined,
-                          color: Color(0xFF555ABC),
-                          size: 20,
+                          color: Colors.white,
+                          size: 22,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Capture a live photo of the shop',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF17193F)),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Capture Live Shop Photo',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Icon(Icons.lock_outline, size: 11, color: Colors.white70),
+                                SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    'Gallery uploads are not allowed',
+                                    style: TextStyle(fontSize: 11.5, color: Colors.white70),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 3),
-                      const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.lock_outline, size: 12, color: Color(0xFF6B6F93)),
-                          SizedBox(width: 4),
-                          Text(
-                            'Gallery uploads are not allowed',
-                            style: TextStyle(fontSize: 11.5, color: Color(0xFF6B6F93)),
+                      const SizedBox(width: 10),
+
+                      // Camera Icon Button (No "Capture Photo" text)
+                      InkWell(
+                        onTap: () async {
+                          final String? result = await Get.to(() => const ShopCameraPreviewScreen());
+                          if (result != null && result.isNotEmpty) {
+                            controller.setCapturedPhoto(result);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(14),
+                        child: Tooltip(
+                          message: 'Capture Live Photo',
+                          child: Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.2),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt_rounded,
+                              color: primaryPurple,
+                              size: 23,
+                            ),
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
@@ -427,123 +328,118 @@ class VisitCheckInScreen extends StatelessWidget {
               );
             }
 
+            // Captured Photo Preview spanning full left, right, and bottom edges of header
             return Container(
-              height: 140,
+              height: 155,
               width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF555ABC), width: 1.5),
+              decoration: const BoxDecoration(
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(24),
+                  bottomRight: Radius.circular(24),
+                ),
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.file(
-                      File(path),
-                      fit: BoxFit.cover,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.file(
+                    File(path),
+                    fit: BoxFit.cover,
+                  ),
+                  // Bottom Overlay with Shop Name & Live photo label
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.transparent,
+                            primaryDarkBlue.withValues(alpha: 0.9),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              shopName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                shadows: [
+                                  Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 1)),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Text(
+                              'Live photo',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.0,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    Positioned(
-                      left: 10,
-                      bottom: 8,
-                      right: 10,
+                  ),
+                  // Retake Option Button Top Right
+                  Positioned(
+                    top: 8,
+                    right: 12,
+                    child: InkWell(
+                      onTap: controller.retakePhoto,
+                      borderRadius: BorderRadius.circular(20),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF17193F).withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                shopName,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                          color: primaryDarkBlue.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white54, width: 1),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
                             ),
-                            const SizedBox(width: 6),
-                            const Text(
-                              'Live photo',
-                              style: TextStyle(color: Colors.white70, fontSize: 11.0, fontWeight: FontWeight.w500),
+                          ],
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.refresh_rounded, color: Colors.white, size: 14),
+                            SizedBox(width: 4),
+                            Text(
+                              'Retake',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            );
-          }),
-          const SizedBox(height: 12),
-
-          // Capture / Retake Button
-          Obx(() {
-            final taken = controller.isPhotoTaken.value;
-            return InkWell(
-              onTap: () async {
-                if (taken) {
-                  controller.retakePhoto();
-                } else {
-                  final String? result = await Get.to(() => const ShopCameraPreviewScreen());
-                  if (result != null && result.isNotEmpty) {
-                    controller.setCapturedPhoto(result);
-                  }
-                }
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                height: 40,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF17193F), Color(0xFF555ABC)],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
                   ),
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF555ABC).withValues(alpha: 0.25),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(3.5),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        taken ? Icons.refresh_rounded : Icons.camera_alt_rounded,
-                        color: const Color(0xFF555ABC),
-                        size: 13,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      taken ? 'Retake Photo' : 'Capture Photo',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
             );
           }),
@@ -552,7 +448,7 @@ class VisitCheckInScreen extends StatelessWidget {
     );
   }
 
-  // --- 3. Location Section ---
+  // --- Location Section ---
   Widget _buildLocationSection(VisitCheckInController controller) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -705,7 +601,169 @@ class VisitCheckInScreen extends StatelessWidget {
     );
   }
 
-  // --- 4. Footer Action Bar ---
+  // --- Distributor Info Card ---
+  Widget _buildDistributorInfoCard(VisitCheckInController controller) {
+    const primaryBlue = Color(0xFF555ABC);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE6E8F0)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(106, 63, 214, 0.04),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Distributor info',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF17193F),
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          // Detail Rows with subtle dividers
+          _buildDistributorRowItem('Credit limit', '₹10,00,000'),
+          _buildDistributorRowItem('Outstanding', '₹2,45,000'),
+          _buildDistributorRowItem('Last billing', '18 Oct · ₹3.1L'),
+          _buildDistributorRowItem('Stock days', '14', showDivider: false),
+
+          const SizedBox(height: 10),
+
+          // Bottom 3 Metric Columns inside a clean rounded panel
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF6F8FD),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0), width: 0.8),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    children: const [
+                      Text(
+                        '₹950000',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: primaryBlue,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Avg L3M',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF5B6478),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(height: 24, width: 1, color: const Color(0xFFCBD5E1)),
+                Expanded(
+                  child: Column(
+                    children: const [
+                      Text(
+                        '₹310000',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: primaryBlue,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'MTD',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF5B6478),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(height: 24, width: 1, color: const Color(0xFFCBD5E1)),
+                Expanded(
+                  child: Column(
+                    children: const [
+                      Text(
+                        'APlus',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: primaryBlue,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Class',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF5B6478),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDistributorRowItem(String label, String value, {bool showDivider = true}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      decoration: showDivider
+          ? const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: Color(0xFFEEF0F5), width: 1),
+              ),
+            )
+          : null,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF4B5563),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF17193F),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Footer Action Bar ---
   Widget _buildFooterAction(VisitCheckInController controller) {
     return Obx(() {
       final st = controller.state.value;
@@ -914,31 +972,6 @@ class VisitCheckInScreen extends StatelessWidget {
           fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
           color: color,
         ),
-      ),
-    );
-  }
-
-  Widget _buildRowItem(String label, String value, {bool showDivider = true}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      decoration: showDivider
-          ? const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFE6E8F0))))
-          : null,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 11.5, color: Color(0xFF6B7280))),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Color(0xFF1F2937)),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
       ),
     );
   }

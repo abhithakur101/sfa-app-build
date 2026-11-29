@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../domain/usecases/login_usecase.dart';
 import '../../routes/route_names.dart';
 import '../../core/utils/shared_prefs_manager.dart';
+import '../../core/utils/secure_storage_manager.dart';
 
 class LoginViewModel extends GetxController {
   final LoginUseCase loginUseCase;
@@ -20,9 +21,25 @@ class LoginViewModel extends GetxController {
   void onInit() {
     super.onInit();
     rememberMe.value = SharedPrefsManager.isRememberMeEnabled();
+  }
+
+  Future<void> loadSavedCredentials(
+    TextEditingController mobileCtrl,
+    TextEditingController passwordCtrl,
+  ) async {
+    rememberMe.value = SharedPrefsManager.isRememberMeEnabled();
     if (rememberMe.value) {
-      savedMobile = SharedPrefsManager.getSavedUsername() ?? '';
-      savedPassword = SharedPrefsManager.getSavedPassword() ?? '';
+      final mobile = await SecureStorageManager.getSavedMobile();
+      final password = await SecureStorageManager.getSavedPassword();
+
+      if (mobile != null && mobile.isNotEmpty) {
+        savedMobile = mobile;
+        mobileCtrl.text = mobile;
+      }
+      if (password != null && password.isNotEmpty) {
+        savedPassword = password;
+        passwordCtrl.text = password;
+      }
     }
   }
 
@@ -56,15 +73,15 @@ class LoginViewModel extends GetxController {
     try {
       final user = await loginUseCase.execute(cleanMobile, password);
 
-      // Save or clear credentials based on Remember Me setting
+      // Save or clear credentials securely based on Remember Me setting
       await SharedPrefsManager.setRememberMe(rememberMe.value);
       if (rememberMe.value) {
-        await SharedPrefsManager.saveCredentials(cleanMobile, password);
+        await SecureStorageManager.saveCredentials(cleanMobile, password);
       } else {
-        await SharedPrefsManager.clearCredentials();
+        await SecureStorageManager.clearCredentials();
       }
 
-      // Save access token and user session details securely
+      // Save access token and user session details
       await SharedPrefsManager.saveSessionData(
         token: user.accessToken,
         tokenType: user.tokenType,

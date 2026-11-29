@@ -61,11 +61,7 @@ class FavoritesViewModel extends GetxController {
   }
 
   Future<void> logout() async {
-    final bool wasOnboardingComplete = SharedPrefsManager.isOnboardingComplete();
-    await SharedPrefsManager.clear();
-    if (wasOnboardingComplete) {
-      await SharedPrefsManager.setOnboardingComplete(true);
-    }
+    await SharedPrefsManager.clearSession();
     Get.offAllNamed(RoutesName.login_view);
   }
 }
