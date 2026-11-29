@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../core/colors/app_colors.dart';
 import 'create_tour_plan_viewmodel.dart';
 
 class CreateTourPlanBottomSheet extends StatelessWidget {
   const CreateTourPlanBottomSheet({super.key});
+
+  static const Color primaryBlue = Color(0xFF555ABC);
+  static const Color primaryDarkBlue = Color(0xFF17193F);
+  static const Color primaryLightBlue = Color(0xFFEFF6FF);
+  static const Color cardBorderColor = Color(0xFFE6E8F0);
+  static const Color secondaryTextColor = Color(0xFF5B6478);
 
   @override
   Widget build(BuildContext context) {
     final viewModel = Get.find<CreateTourPlanViewModel>();
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
+          topLeft: Radius.circular(22),
+          topRight: Radius.circular(22),
         ),
       ),
       child: SingleChildScrollView(
@@ -30,7 +35,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: cardBorderColor,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -41,33 +46,39 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             const Text(
               'Create Tour Plan',
               style: TextStyle(
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+                color: primaryDarkBlue,
               ),
             ),
             const SizedBox(height: 12),
 
-            // Tabs
-            Obx(
-              () => Row(
-                children: [
-                  Expanded(
-                    child: _buildTabItem(
-                      title: 'Local',
-                      isSelected: viewModel.selectedTabIndex.value == 0,
-                      onTap: () => viewModel.setTab(0),
+            // Tabs Switcher
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Obx(
+                () => Row(
+                  children: [
+                    Expanded(
+                      child: _buildTabItem(
+                        title: 'Local',
+                        isSelected: viewModel.selectedTabIndex.value == 0,
+                        onTap: () => viewModel.setTab(0),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildTabItem(
-                      title: 'Outstation',
-                      isSelected: viewModel.selectedTabIndex.value == 1,
-                      onTap: () => viewModel.setTab(1),
+                    Expanded(
+                      child: _buildTabItem(
+                        title: 'Outstation',
+                        isSelected: viewModel.selectedTabIndex.value == 1,
+                        onTap: () => viewModel.setTab(1),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -86,7 +97,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: Text('—', style: TextStyle(color: Colors.grey)),
+                  child: Text('—', style: TextStyle(color: secondaryTextColor, fontWeight: FontWeight.bold)),
                 ),
                 Expanded(
                   child: Obx(
@@ -120,13 +131,13 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.bold,
-                            color: Colors.grey,
+                            color: primaryDarkBlue,
                           ),
                         ),
                         const SizedBox(height: 5),
                         _buildInputField(
                           hint: 'Tap to select cities...',
-                          icon: Icons.keyboard_arrow_down,
+                          icon: Icons.keyboard_arrow_down_rounded,
                           onTap: () {
                             // Logic for city selection
                           },
@@ -140,25 +151,24 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             // Create Plan Button
             SizedBox(
               width: double.infinity,
-              height: 42,
+              height: 48,
               child: ElevatedButton(
                 onPressed: () => viewModel.createPlan(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryPurple,
+                  backgroundColor: primaryBlue,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
                   elevation: 0,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text(
                   'Create Plan',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
           ],
         ),
       ),
@@ -172,22 +182,20 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        height: 40,
-        alignment: Alignment.center,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.sfaBlue : Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? AppColors.sfaBlue : Colors.grey.shade300,
-          ),
+          color: isSelected ? primaryDarkBlue : Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
         ),
+        alignment: Alignment.center,
         child: Text(
           title,
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.grey.shade600,
-            fontWeight: FontWeight.bold,
-            fontSize: 13.5,
+            color: isSelected ? Colors.white : secondaryTextColor,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            fontSize: 12.5,
           ),
         ),
       ),
@@ -204,11 +212,11 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.grey.shade300),
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: cardBorderColor),
         ),
         child: Row(
           crossAxisAlignment: maxLines > 1
@@ -224,19 +232,22 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                             hint.contains('date') ||
                                 hint.contains('select') ||
                                 hint.contains('purpose')
-                            ? Colors.grey.shade600
-                            : AppColors.textPrimary,
+                            ? secondaryTextColor
+                            : primaryDarkBlue,
                         fontSize: 13,
+                        fontWeight: hint.contains('date') || hint.contains('select')
+                            ? FontWeight.normal
+                            : FontWeight.w500,
                       ),
                     )
                   : TextField(
                       maxLines: maxLines,
                       onChanged: onChanged,
-                      style: const TextStyle(fontSize: 13),
+                      style: const TextStyle(fontSize: 13, color: primaryDarkBlue),
                       decoration: InputDecoration(
                         hintText: hint,
-                        hintStyle: TextStyle(
-                          color: Colors.grey.shade600,
+                        hintStyle: const TextStyle(
+                          color: secondaryTextColor,
                           fontSize: 13,
                         ),
                         border: InputBorder.none,
@@ -247,7 +258,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             ),
             if (icon != null) ...[
               const SizedBox(width: 6),
-              Icon(icon, size: 16, color: Colors.grey.shade500),
+              Icon(icon, size: 18, color: primaryBlue),
             ],
           ],
         ),

@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import '../../core/colors/app_colors.dart';
 import '../../data/models/product_catalog_response.dart';
 import 'product_catalogue_viewmodel.dart';
 
 class ProductCatalogueScreen extends StatelessWidget {
   const ProductCatalogueScreen({super.key});
+
+  static const Color primaryBlue = Color(0xFF555ABC);
+  static const Color primaryDarkBlue = Color(0xFF17193F);
+  static const Color primaryLightBlue = Color(0xFFEFF6FF);
+  static const Color cardBorderColor = Color(0xFFE6E8F0);
+  static const Color secondaryTextColor = Color(0xFF5B6478);
+  static const Color pageBgColor = Color(0xFFF4F3F9);
 
   @override
   Widget build(BuildContext context) {
@@ -18,201 +24,230 @@ class ProductCatalogueScreen extends StatelessWidget {
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.black, size: 20),
-          onPressed: () => Get.back(),
-        ),
-        title: const Text(
-          'Product Catalog',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1.0),
-          child: Container(color: AppColors.sfaBlue, height: 2.0),
-        ),
-      ),
-      body: Column(
-        children: [
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+      backgroundColor: pageBgColor,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // 1. Top Screen Header Bar
+            _buildTopHeader(),
+
+            // 2. Search Bar Field
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: cardBorderColor),
+                ),
+                child: TextField(
+                  onChanged: viewModel.updateSearch,
+                  style: const TextStyle(fontSize: 13.5, color: primaryDarkBlue),
+                  decoration: const InputDecoration(
+                    hintText: 'Search by name or code...',
+                    hintStyle: TextStyle(
+                      color: secondaryTextColor,
+                      fontSize: 13.5,
+                    ),
+                    prefixIcon: Icon(Icons.search_rounded, color: primaryBlue, size: 20),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 10),
                   ),
-                ],
-              ),
-              child: TextField(
-                onChanged: viewModel.updateSearch,
-                decoration: InputDecoration(
-                  hintText: 'Search by name or code...',
-                  hintStyle: TextStyle(
-                    color: Colors.grey.shade400,
-                    fontSize: 16,
-                  ),
-                  prefixIcon: Icon(Icons.search, color: Colors.grey.shade600),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 15),
                 ),
               ),
             ),
+
+            // 3. Product List Area
+            Expanded(
+              child: Obx(() {
+                if (viewModel.isLoading.value) {
+                  return const Center(child: CircularProgressIndicator(color: primaryBlue));
+                }
+
+                if (viewModel.errorMessage.value.isNotEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          color: Colors.red,
+                          size: 40,
+                        ),
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                          child: Text(
+                            viewModel.errorMessage.value,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.red, fontSize: 13),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () => viewModel.fetchProducts(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryBlue,
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                final products = viewModel.filteredProducts;
+
+                if (products.isEmpty) {
+                  return const Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.inventory_2_outlined,
+                          color: secondaryTextColor,
+                          size: 56,
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'No Products Found',
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: primaryDarkBlue,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: viewModel.refreshProducts,
+                  color: primaryBlue,
+                  child: ListView.builder(
+                    controller: viewModel.scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                    padding: const EdgeInsets.all(14),
+                    itemCount:
+                        products.length +
+                        (viewModel.isFetchingMore.value ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == products.length) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12.0),
+                          child: Center(child: CircularProgressIndicator(color: primaryBlue)),
+                        );
+                      }
+
+                      final product = products[index];
+                      return _buildProductCard(product, currencyFormatter);
+                    },
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- 1. Top Screen Header Bar ---
+  Widget _buildTopHeader() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [primaryDarkBlue, primaryBlue],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: () => Get.back(),
+            child: const Icon(
+              Icons.chevron_left_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
           ),
-
-          // Product List
+          const SizedBox(width: 8),
           Expanded(
-            child: Obx(() {
-              if (viewModel.isLoading.value) {
-                return const Center(child: CircularProgressIndicator());
-              }
-
-              if (viewModel.errorMessage.value.isNotEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        color: Colors.red,
-                        size: 48,
-                      ),
-                      const SizedBox(height: 16),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                        child: Text(
-                          viewModel.errorMessage.value,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () => viewModel.fetchProducts(),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.sfaBlue,
-                        ),
-                        child: const Text(
-                          'Retry',
-                          style: TextStyle(color: Colors.white),
-                        ),
-                      ),
-                    ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Text(
+                  'Product Catalog',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
                   ),
-                );
-              }
-
-              final products = viewModel.filteredProducts;
-
-              if (products.isEmpty) {
-                return const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.inventory_2_outlined,
-                        color: Colors.grey,
-                        size: 64,
-                      ),
-                      SizedBox(height: 16),
-                      Text(
-                        'No Products Found',
-                        style: TextStyle(
-                          fontSize: 18,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }
-
-              return RefreshIndicator(
-                onRefresh: viewModel.refreshProducts,
-                child: ListView.builder(
-                  controller: viewModel.scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(
-                    left: 16,
-                    right: 16,
-                    bottom: 20,
-                  ),
-                  itemCount:
-                      products.length +
-                      (viewModel.isFetchingMore.value ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == products.length) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16.0),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
-
-                    final product = products[index];
-                    return _buildProductCard(product, currencyFormatter);
-                  },
                 ),
-              );
-            }),
+                SizedBox(height: 1),
+                Text(
+                  'Browse products, rates, and stock',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
+  // --- 2. Product Card ---
   Widget _buildProductCard(
     ProductItemModel product,
     NumberFormat currencyFormatter,
   ) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200, width: 1),
-        boxShadow: [
+        border: Border.all(color: cardBorderColor),
+        boxShadow: const [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
+            color: Color.fromRGBO(106, 63, 214, 0.04),
+            blurRadius: 10,
+            offset: Offset(0, 4),
           ),
         ],
       ),
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.all(12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Icon Box
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.sfaLightBlue,
-                    borderRadius: BorderRadius.circular(8),
+                    color: primaryLightBlue,
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
                     Icons.inventory_2_outlined,
-                    color: AppColors.sfaBlue,
-                    size: 24,
+                    color: primaryBlue,
+                    size: 20,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 // Title and Code
                 Expanded(
                   child: Column(
@@ -221,24 +256,24 @@ class ProductCatalogueScreen extends StatelessWidget {
                       Text(
                         product.name,
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
-                          height: 1.3,
+                          color: primaryDarkBlue,
+                          height: 1.25,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
                             child: Text(
                               product.code,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.grey.shade600,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: secondaryTextColor,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -246,23 +281,21 @@ class ProductCatalogueScreen extends StatelessWidget {
                           ),
                           if (product.brandName.isNotEmpty)
                             Container(
-                              margin: const EdgeInsets.only(left: 8),
+                              margin: const EdgeInsets.only(left: 6),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                horizontal: 7,
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.sfaLightBlue.withValues(
-                                  alpha: 0.5,
-                                ),
-                                borderRadius: BorderRadius.circular(4),
+                                color: primaryLightBlue,
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 product.brandName,
                                 style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.sfaBlue,
-                                  fontWeight: FontWeight.w500,
+                                  fontSize: 10.5,
+                                  color: primaryBlue,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                             ),
@@ -275,13 +308,14 @@ class ProductCatalogueScreen extends StatelessWidget {
             ),
           ),
 
-          // Detail Section
+          // Metric Details Section Container
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
             decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
-              borderRadius: BorderRadius.circular(12),
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: cardBorderColor),
             ),
             child: Row(
               children: [
@@ -310,7 +344,7 @@ class ProductCatalogueScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
         ],
       ),
     );
@@ -325,26 +359,26 @@ class ProductCatalogueScreen extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            padding: const EdgeInsets.symmetric(horizontal: 2.0),
             child: Text(
               value,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: isSecondary ? 13 : 14,
+                fontSize: isSecondary ? 12.5 : 13.5,
                 fontWeight: isSecondary ? FontWeight.normal : FontWeight.bold,
                 color: isSecondary
-                    ? Colors.grey.shade600
-                    : AppColors.textPrimary,
+                    ? secondaryTextColor
+                    : primaryDarkBlue,
                 decoration: isSecondary ? TextDecoration.lineThrough : null,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 1),
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+            style: const TextStyle(fontSize: 10.5, color: secondaryTextColor),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -354,6 +388,6 @@ class ProductCatalogueScreen extends StatelessWidget {
   }
 
   Widget _buildVerticalDivider() {
-    return Container(height: 24, width: 1, color: Colors.grey.shade300);
+    return Container(height: 20, width: 1, color: const Color(0xFFEEF0F5));
   }
 }
