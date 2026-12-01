@@ -1,0 +1,155 @@
+import 'dart:convert';
+
+class OrderSuppliersResponse {
+  final bool success;
+  final String? message;
+  final String? code;
+  final OrderSuppliersData? data;
+
+  OrderSuppliersResponse({
+    required this.success,
+    this.message,
+    this.code,
+    this.data,
+  });
+
+  factory OrderSuppliersResponse.fromJson(Map<String, dynamic> json) {
+    return OrderSuppliersResponse(
+      success: json['success'] ?? true,
+      message: json['message']?.toString(),
+      code: json['code']?.toString(),
+      data: json['data'] != null ? OrderSuppliersData.fromJson(json['data']) : null,
+    );
+  }
+}
+
+class OrderSuppliersData {
+  final List<DistributorItem> content;
+  final int page;
+  final int size;
+  final int totalElements;
+  final int totalPages;
+
+  OrderSuppliersData({
+    required this.content,
+    this.page = 0,
+    this.size = 20,
+    this.totalElements = 0,
+    this.totalPages = 0,
+  });
+
+  factory OrderSuppliersData.fromJson(Map<String, dynamic> json) {
+    var rawList = json['content'];
+    List<DistributorItem> items = [];
+    if (rawList is List) {
+      items = rawList.map((i) => DistributorItem.fromJson(i)).toList();
+    }
+    return OrderSuppliersData(
+      content: items,
+      page: (json['page'] as num?)?.toInt() ?? 0,
+      size: (json['size'] as num?)?.toInt() ?? 20,
+      totalElements: (json['totalElements'] as num?)?.toInt() ?? items.length,
+      totalPages: (json['totalPages'] as num?)?.toInt() ?? 1,
+    );
+  }
+}
+
+class DistributorItem {
+  final String distributorUuid;
+  final String? distributorCode;
+  final String name;
+  final DistributorAddress? address;
+  final String? mobile;
+  final String? status;
+  final DefaultBranchInfo? defaultBranch;
+  final CreditInfo? credit;
+  final bool regionMatch;
+
+  DistributorItem({
+    required this.distributorUuid,
+    this.distributorCode,
+    required this.name,
+    this.address,
+    this.mobile,
+    this.status,
+    this.defaultBranch,
+    this.credit,
+    this.regionMatch = true,
+  });
+
+  factory DistributorItem.fromJson(Map<String, dynamic> json) {
+    return DistributorItem(
+      distributorUuid: json['distributorUuid']?.toString() ?? json['id']?.toString() ?? '',
+      distributorCode: json['distributorCode']?.toString(),
+      name: json['name']?.toString() ?? 'Supplier',
+      address: json['address'] != null ? DistributorAddress.fromJson(json['address']) : null,
+      mobile: json['mobile']?.toString(),
+      status: json['status']?.toString() ?? 'ACTIVE',
+      defaultBranch: json['defaultBranch'] != null
+          ? DefaultBranchInfo.fromJson(json['defaultBranch'])
+          : null,
+      credit: json['credit'] != null ? CreditInfo.fromJson(json['credit']) : null,
+      regionMatch: json['regionMatch'] as bool? ?? true,
+    );
+  }
+}
+
+class DistributorAddress {
+  final String? line1;
+  final String? postalCode;
+
+  DistributorAddress({
+    this.line1,
+    this.postalCode,
+  });
+
+  factory DistributorAddress.fromJson(Map<String, dynamic> json) {
+    return DistributorAddress(
+      line1: json['line1']?.toString(),
+      postalCode: json['postalCode']?.toString(),
+    );
+  }
+}
+
+class DefaultBranchInfo {
+  final String branchUuid;
+  final String? branchCode;
+  final String name;
+
+  DefaultBranchInfo({
+    required this.branchUuid,
+    this.branchCode,
+    required this.name,
+  });
+
+  factory DefaultBranchInfo.fromJson(Map<String, dynamic> json) {
+    return DefaultBranchInfo(
+      branchUuid: json['branchUuid']?.toString() ?? '',
+      branchCode: json['branchCode']?.toString(),
+      name: json['name']?.toString() ?? 'Main Branch',
+    );
+  }
+}
+
+class CreditInfo {
+  final bool? allowed;
+  final dynamic limit;
+  final int? days;
+  final dynamic available;
+
+  CreditInfo({
+    this.allowed,
+    this.limit,
+    this.days,
+    this.available,
+  });
+
+  factory CreditInfo.fromJson(Map<String, dynamic> json) {
+    return CreditInfo(
+      allowed: json['allowed'] as bool?,
+      limit: json['limit'],
+      days: (json['days'] as num?)?.toInt(),
+      available: json['available'],
+    );
+  }
+}
