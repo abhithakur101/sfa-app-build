@@ -133,7 +133,7 @@ class OtpVerificationScreen extends StatelessWidget {
                                   ),
                                   const Center(
                                     child: Text(
-                                      'Lets Verify your OTP',
+                                      "Let's Verify Your OTP",
                                       style: TextStyle(
                                         fontSize: 20,
                                         fontWeight: FontWeight.bold,
@@ -153,7 +153,7 @@ class OtpVerificationScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 12),
                               const Text(
-                                'we send a 5 digit code to device it will\nautomatically verify once entered',
+                                'We sent a 6-digit code to your device. It will\nautomatically verify once entered',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 12,
@@ -163,19 +163,21 @@ class OtpVerificationScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 32),
                               _buildOtpInput(viewModel),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 28),
+                              _buildVerifyButton(viewModel),
+                              const SizedBox(height: 16),
                               Obx(() {
                                 final resendSec =
                                     viewModel.resendCountdown.value;
                                 return TextButton(
                                   onPressed:
                                       resendSec > 0 || viewModel.isLoading.value
-                                      ? null
-                                      : viewModel.resendOtp,
+                                          ? null
+                                          : viewModel.resendOtp,
                                   child: Text(
                                     resendSec > 0
                                         ? 'Resend in ${resendSec}s'
-                                        : 'Resend',
+                                        : 'Resend OTP',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
@@ -214,12 +216,12 @@ class OtpVerificationScreen extends StatelessWidget {
   Widget _buildOtpInput(OtpVerificationViewModel viewModel) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(5, (index) {
+      children: List.generate(6, (index) {
         return SizedBox(
-          width: 50,
-          height: 55,
+          width: 44,
+          height: 54,
           child: KeyboardListener(
-            focusNode: FocusNode(), // Temporary focus node for keyboard events
+            focusNode: FocusNode(),
             onKeyEvent: (KeyEvent event) {
               if (event is KeyDownEvent &&
                   event.logicalKey == LogicalKeyboardKey.backspace &&
@@ -235,7 +237,7 @@ class OtpVerificationScreen extends StatelessWidget {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               style: const TextStyle(
-                fontSize: 24,
+                fontSize: 22,
                 color: Color(0xFF6B21A8),
                 fontWeight: FontWeight.bold,
               ),
@@ -260,13 +262,14 @@ class OtpVerificationScreen extends StatelessWidget {
               ),
               onChanged: (value) {
                 if (value.length > 1) {
-                  // Handle Paste
-                  for (int i = 0; i < value.length && (index + i) < 5; i++) {
-                    viewModel.otpControllers[index + i].text = value[i];
+                  // Handle Paste for multi-digit input
+                  final cleanDigits = value.replaceAll(RegExp(r'\D'), '');
+                  for (int i = 0; i < cleanDigits.length && (index + i) < 6; i++) {
+                    viewModel.otpControllers[index + i].text = cleanDigits[i];
                   }
-                  int nextFocus = index + value.length;
-                  if (nextFocus > 4) {
-                    viewModel.otpFocusNodes[4].unfocus();
+                  int nextFocus = index + cleanDigits.length;
+                  if (nextFocus >= 6) {
+                    viewModel.otpFocusNodes[5].unfocus();
                     viewModel.verifyOtp();
                   } else {
                     viewModel.otpFocusNodes[nextFocus].requestFocus();
@@ -274,7 +277,7 @@ class OtpVerificationScreen extends StatelessWidget {
                   return;
                 }
                 if (value.isNotEmpty) {
-                  if (index < 4) {
+                  if (index < 5) {
                     viewModel.otpFocusNodes[index + 1].requestFocus();
                   } else {
                     viewModel.otpFocusNodes[index].unfocus();
@@ -287,5 +290,43 @@ class OtpVerificationScreen extends StatelessWidget {
         );
       }),
     );
+  }
+
+  Widget _buildVerifyButton(OtpVerificationViewModel viewModel) {
+    return Obx(() {
+      final isLoading = viewModel.isLoading.value;
+      return SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: ElevatedButton(
+          onPressed: isLoading ? null : viewModel.verifyOtp,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF6B21A8),
+            foregroundColor: Colors.white,
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(30),
+            ),
+          ),
+          child: isLoading
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
+                )
+              : const Text(
+                  'VERIFY',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+        ),
+      );
+    });
   }
 }

@@ -1,10 +1,11 @@
+import 'package:flutter_practice_sr_level/data/datasource/remote/visit_api_service.dart';
+import 'package:flutter_practice_sr_level/data/datasource/remote/visit_plans_api_service.dart';
+import 'package:flutter_practice_sr_level/data/models/visit_check_in_models.dart';
+import 'package:flutter_practice_sr_level/data/models/active_visit_response.dart';
+import 'package:flutter_practice_sr_level/domain/entities/outlet.dart';
+import 'package:flutter_practice_sr_level/domain/entities/paginated_outlets.dart';
+import 'package:flutter_practice_sr_level/domain/repositories/ticket_repository.dart';
 import 'package:intl/intl.dart';
-import '../../domain/entities/outlet.dart';
-import '../../domain/entities/paginated_outlets.dart';
-import '../../domain/repositories/ticket_repository.dart';
-import '../datasource/remote/visit_plans_api_service.dart';
-import '../datasource/remote/visit_api_service.dart';
-import '../models/visit_check_in_models.dart';
 
 class TicketRepositoryImpl implements TicketRepository {
   final VisitPlansApiService apiService;
@@ -12,6 +13,11 @@ class TicketRepositoryImpl implements TicketRepository {
 
   TicketRepositoryImpl(this.apiService, [VisitApiService? visitApiService])
       : visitApiService = visitApiService ?? VisitApiService();
+
+  @override
+  Future<ActiveVisitResponse> getActiveVisit() {
+    return visitApiService.getActiveVisit();
+  }
 
   @override
   Future<List<Outlet>> getPlannedTickets() async {
@@ -170,6 +176,29 @@ class TicketRepositoryImpl implements TicketRepository {
       photoCapturedAt: photoCapturedAt,
       isMockLocation: isMockLocation,
       deviceId: deviceId,
+    );
+  }
+
+  @override
+  Future<VisitCheckOutResponse> checkOutVisit({
+    required String visitId,
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+    required String capturedAt,
+    required List<String> photoPaths,
+    bool isMockLocation = false,
+    String? notes,
+  }) {
+    return visitApiService.checkOutVisit(
+      visitId: visitId,
+      latitude: latitude,
+      longitude: longitude,
+      accuracy: accuracy,
+      capturedAt: capturedAt,
+      photoPaths: photoPaths,
+      isMockLocation: isMockLocation,
+      notes: notes,
     );
   }
 }

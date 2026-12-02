@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'dart:async';
 import 'package:flutter_practice_sr_level/domain/usecases/forgot_password_usecase.dart';
+import 'package:flutter_practice_sr_level/domain/usecases/send_login_otp_usecase.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/verify_otp_usecase.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/update_password_usecase.dart';
 import 'package:flutter_practice_sr_level/routes/route_names.dart';
@@ -9,11 +10,13 @@ import 'package:flutter_practice_sr_level/presentation/otp_verification/otp_veri
 
 class ForgotPasswordViewModel extends GetxController {
   final ForgotPasswordUseCase forgotPasswordUseCase;
+  final SendLoginOtpUseCase sendLoginOtpUseCase;
   final VerifyOtpUseCase verifyOtpUseCase;
   final UpdatePasswordUseCase updatePasswordUseCase;
 
   ForgotPasswordViewModel({
     required this.forgotPasswordUseCase,
+    required this.sendLoginOtpUseCase,
     required this.verifyOtpUseCase,
     required this.updatePasswordUseCase,
   });
@@ -71,8 +74,10 @@ class ForgotPasswordViewModel extends GetxController {
     }
   }
 
-  // Step 1 Action
+  // Step 1 Action - Send OTP via POST /api/v1/auth/sfa/login-otp/send
   Future<void> sendOtp() async {
+    if (isLoading.value) return;
+
     final phone = phoneController.text.trim();
 
     // Reset errors
@@ -88,16 +93,17 @@ class ForgotPasswordViewModel extends GetxController {
 
     isLoading.value = true;
     try {
-      final data = await forgotPasswordUseCase.execute(phone);
+      final data = await sendLoginOtpUseCase.execute(phone);
 
       isLoading.value = false;
-      // Navigate to reusable OTP screen
+      // Navigate to OTP verification screen with challenge details
       Get.toNamed(
         RoutesName.otp_view,
         arguments: {
           'flowType': OtpFlowType.forgotPassword,
           'identifier': phone,
-          'maskedIdentifier': data.maskedIdentifier,
+          'maskedIdentifier': phone,
+          'challengeId': data.challengeId,
           'otpExpiresInSeconds': data.otpExpiresInSeconds,
           'resendAfterSeconds': data.resendAfterSeconds,
         },

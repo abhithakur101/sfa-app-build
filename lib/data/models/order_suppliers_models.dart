@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 class OrderSuppliersResponse {
   final bool success;
   final String? message;
@@ -14,11 +12,25 @@ class OrderSuppliersResponse {
   });
 
   factory OrderSuppliersResponse.fromJson(Map<String, dynamic> json) {
+    OrderSuppliersData? parsedData;
+    if (json['data'] != null) {
+      if (json['data'] is Map<String, dynamic>) {
+        parsedData = OrderSuppliersData.fromJson(json['data'] as Map<String, dynamic>);
+      } else if (json['data'] is List) {
+        final list = (json['data'] as List)
+            .map((i) => DistributorItem.fromJson(i))
+            .toList();
+        parsedData = OrderSuppliersData(content: list, totalElements: list.length);
+      }
+    } else if (json['content'] != null || json['suppliers'] != null) {
+      parsedData = OrderSuppliersData.fromJson(json);
+    }
+
     return OrderSuppliersResponse(
-      success: json['success'] ?? true,
+      success: json['success'] as bool? ?? true,
       message: json['message']?.toString(),
       code: json['code']?.toString(),
-      data: json['data'] != null ? OrderSuppliersData.fromJson(json['data']) : null,
+      data: parsedData,
     );
   }
 }
@@ -39,7 +51,7 @@ class OrderSuppliersData {
   });
 
   factory OrderSuppliersData.fromJson(Map<String, dynamic> json) {
-    var rawList = json['content'];
+    var rawList = json['content'] ?? json['suppliers'] ?? json['distributors'] ?? json['items'];
     List<DistributorItem> items = [];
     if (rawList is List) {
       items = rawList.map((i) => DistributorItem.fromJson(i)).toList();

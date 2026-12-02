@@ -25,6 +25,14 @@ class AuthenticatedNetworkImage extends StatelessWidget {
       return _buildError();
     }
 
+    String fullUrl = imageUrl;
+    if (!fullUrl.startsWith('http://') && !fullUrl.startsWith('https://')) {
+      if (!fullUrl.startsWith('/')) {
+        fullUrl = '/$fullUrl';
+      }
+      fullUrl = 'https://api-staging.rahulpatel.online$fullUrl';
+    }
+
     final token = SharedPrefsManager.getToken();
     final headers = <String, String>{
       'Accept': 'image/*,application/json',
@@ -32,7 +40,7 @@ class AuthenticatedNetworkImage extends StatelessWidget {
     };
 
     return Image.network(
-      imageUrl,
+      fullUrl,
       width: width,
       height: height,
       fit: fit,

@@ -1,10 +1,19 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../domain/entities/outlet.dart';
+import '../../data/models/active_visit_response.dart';
 import '../../routes/route_names.dart';
+import '../../core/widgets/authenticated_network_image.dart';
+import '../explore/widgets/shop_camera_preview_screen.dart';
+import '../dashboard/dashboard_viewmodel.dart';
+import 'visit_details_viewmodel.dart';
 
 class SuggestedOrderItem {
   final int id;
@@ -53,7 +62,34 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    _initializeTimerFromCheckInTime();
     _startTimer();
+  }
+
+  void _initializeTimerFromCheckInTime() {
+    final args = Get.arguments;
+    String? checkInTimeStr;
+    if (args is Map) {
+      if (args['activeVisit'] != null) {
+        final active = args['activeVisit'];
+        if (active is ActiveVisitInfo) {
+          checkInTimeStr = active.checkInTime;
+        } else if (active is Map && active['checkInTime'] != null) {
+          checkInTimeStr = active['checkInTime'].toString();
+        }
+      } else if (args['checkInTime'] != null) {
+        checkInTimeStr = args['checkInTime'].toString();
+      }
+    }
+    if (checkInTimeStr != null && checkInTimeStr.isNotEmpty) {
+      try {
+        final checkInDate = DateTime.parse(checkInTimeStr);
+        final diff = DateTime.now().difference(checkInDate).inSeconds;
+        if (diff > 0) {
+          _secondsElapsed = diff;
+        }
+      } catch (_) {}
+    }
   }
 
   void _startTimer() {
@@ -92,68 +128,140 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
     return '₹${NumberFormat('#,##,###', 'en_IN').format(amount)}';
   }
 
+  void _handleBackToHome(BuildContext context) {
+    if (Get.isRegistered<DashboardViewModel>()) {
+      Get.find<DashboardViewModel>().changeTabIndex(0);
+    }
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop('NAVIGATE_TO_HOME');
+    } else {
+      Get.back(result: 'NAVIGATE_TO_HOME');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final Outlet? outlet = Get.arguments as Outlet?;
-    final String firmName = outlet?.firmName.isNotEmpty == true
-        ? outlet!.firmName
-        : (outlet != null
-            ? '${outlet.firstName} ${outlet.lastName}'.trim()
-            : 'MANAV MEWA BANDI');
+    final VisitDetailsViewModel viewModel = Get.isRegistered<VisitDetailsViewModel>()
+        ? Get.find<VisitDetailsViewModel>()
+        : Get.put(VisitDetailsViewModel());
 
-    final String subDetails = outlet != null
-        ? '${outlet.area?.isNotEmpty == true ? outlet.area : (outlet.city.isNotEmpty == true ? outlet.city : '1ST CROSS A BLOCK')} · ${outlet.id?.isNotEmpty == true ? outlet.id : 'KAH00441700011'}'
-        : '1ST CROSS A BLOCK · KAH00441700011';
+    final Outlet? outlet = Get.arguments is Outlet ? Get.arguments as Outlet? : null;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF4F3F9),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 1. Top Screen Header Bar
-            _buildTopHeader(),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _handleBackToHome(context);
+        }
+      },
+      child: Obx(() {
+        final apiData = viewModel.visitDetailsData.value;
+        final cust = apiData?.customerDetails;
 
-            // 2. Main Body Content
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                child: Column(
-                  children: [
-                    // Outlet Info Card
-                    _buildOutletHeaderCard(firmName, subDetails),
-                    const SizedBox(height: 10),
+        final String firmName = cust?.customerName?.isNotEmpty == true
+            ? cust!.customerName!
+            : (outlet?.firmName.isNotEmpty == true
+                ? outlet!.firmName
+                : (outlet != null
+                    ? '${outlet.firstName} ${outlet.lastName}'.trim()
+                    : 'MANAV MEWA BANDI'));
 
-                    // Segmented Tab Switcher (Overview vs Needs)
-                    _buildTabSwitcher(),
-                    const SizedBox(height: 10),
+        final String subDetails = (cust?.address?.isNotEmpty == true || cust?.customerCode?.isNotEmpty == true)
+            ? '${cust?.address ?? (outlet?.area ?? '1ST CROSS A BLOCK')} · ${cust?.customerCode ?? (outlet?.id ?? 'KAH00441700011')}'
+            : (outlet != null
+                ? '${outlet.area?.isNotEmpty == true ? outlet.area : (outlet.city.isNotEmpty == true ? outlet.city : '1ST CROSS A BLOCK')} · ${outlet.id?.isNotEmpty == true ? outlet.id : 'KAH00441700011'}'
+                : '1ST CROSS A BLOCK · KAH00441700011');
 
-                    // Tab Content
-                    Expanded(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _selectedTab == 0
-                              ? _buildOverviewTab(outlet)
-                              : _buildNeedsTab(outlet),
+        return Scaffold(
+          backgroundColor: const Color(0xFFF4F3F9),
+          body: SafeArea(
+            child: Column(
+              children: [
+                // 1. Top Screen Header Bar
+                _buildTopHeader(context),
+
+              if (viewModel.isLoading.value)
+                const LinearProgressIndicator(
+                  minHeight: 3,
+                  backgroundColor: Color(0xFFEFF6FF),
+                  valueColor: AlwaysStoppedAnimation<Color>(primaryBlue),
+                ),
+
+              // 2. Main Body Content
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                  child: viewModel.errorMessage.value != null && apiData == null
+                      ? Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: cardBorderColor),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 40),
+                                const SizedBox(height: 12),
+                                Text(
+                                  viewModel.errorMessage.value!,
+                                  style: const TextStyle(fontSize: 13, color: secondaryTextColor),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 16),
+                                ElevatedButton.icon(
+                                  onPressed: () => viewModel.retry(),
+                                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                                  label: const Text('Retry'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: primaryBlue,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            // Outlet Info Card
+                            _buildOutletHeaderCard(firmName, subDetails, cust?.shopPhotoUrl),
+                            const SizedBox(height: 10),
+
+                            // Segmented Tab Switcher (Overview vs Needs)
+                            _buildTabSwitcher(),
+                            const SizedBox(height: 10),
+
+                            // Tab Content
+                            Expanded(
+                              child: SingleChildScrollView(
+                                physics: const BouncingScrollPhysics(),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _selectedTab == 0
+                                      ? _buildOverviewTab(outlet, viewModel)
+                                      : _buildNeedsTab(outlet, viewModel),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
-            ),
 
-            // 3. Bottom Action Footer Bar
-            _buildBottomFooterBar(outlet),
-          ],
+              // 3. Bottom Action Footer Bar
+              _buildBottomFooterBar(outlet, viewModel),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    }));
   }
 
   // --- 1. Top Screen Header Bar ---
-  Widget _buildTopHeader() {
+  Widget _buildTopHeader(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -166,7 +274,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
       child: Row(
         children: [
           InkWell(
-            onTap: () => Get.back(),
+            onTap: () => _handleBackToHome(context),
             child: const Icon(
               Icons.chevron_left_rounded,
               color: Colors.white,
@@ -205,7 +313,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   }
 
   // --- 2. Outlet Header Card ---
-  Widget _buildOutletHeaderCard(String firmName, String subDetails) {
+  Widget _buildOutletHeaderCard(String firmName, String subDetails, [String? shopPhotoUrl]) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -222,21 +330,36 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
       ),
       child: Row(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [primaryDarkBlue, primaryBlue],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [primaryDarkBlue, primaryBlue],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(12),
               ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.storefront_outlined,
-              color: Colors.white,
-              size: 22,
+              child: (shopPhotoUrl != null && shopPhotoUrl.isNotEmpty)
+                  ? AuthenticatedNetworkImage(
+                      imageUrl: shopPhotoUrl,
+                      width: 42,
+                      height: 42,
+                      fit: BoxFit.cover,
+                      errorWidget: const Icon(
+                        Icons.storefront_outlined,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.storefront_outlined,
+                      color: Colors.white,
+                      size: 22,
+                    ),
             ),
           ),
           const SizedBox(width: 10),
@@ -381,17 +504,91 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   }
 
   // --- TAB 0: OVERVIEW TAB CONTENT ---
-  Widget _buildOverviewTab(Outlet? outlet) {
+  Widget _buildOverviewTab(Outlet? outlet, [VisitDetailsViewModel? viewModel]) {
+    final apiData = viewModel?.visitDetailsData.value;
+    final customer = apiData?.customerDetails;
+    final sales = apiData?.salesSummary;
+    final lastVisit = apiData?.lastVisit;
+    final financial = apiData?.financialSummary;
+
+    // Avg L3M
+    String avgL3m = '₹2,00,560';
+    if (sales?.avgL3mMonthlyValue != null) {
+      final val = num.tryParse(sales!.avgL3mMonthlyValue.toString());
+      if (val != null) avgL3m = '₹${NumberFormat('#,##,###', 'en_IN').format(val)}';
+    }
+
+    // MTD
+    String mtd = '₹0';
+    if (sales?.mtdValue != null) {
+      final val = num.tryParse(sales!.mtdValue.toString());
+      if (val != null) mtd = '₹${NumberFormat('#,##,###', 'en_IN').format(val)}';
+    }
+
+    // Class
+    String custClass = 'APlus';
+    if (customer?.customerClass != null && customer!.customerClass!.isNotEmpty) {
+      custClass = customer.customerClass!;
+    }
+
+    // Retailer type pill
+    String retailerType = outlet?.customerType ?? 'Retailer';
+    if (customer?.customerTypeName != null && customer!.customerTypeName!.isNotEmpty) {
+      retailerType = customer.customerTypeName!;
+    }
+
+    // Outlet type
+    String outletType = 'Kirana / Auto spares';
+    if (customer?.channel != null && customer!.channel!.isNotEmpty) {
+      outletType = customer.channel!;
+    }
+
+    // Last order
+    String lastOrderStr = '12 Oct · ₹18,400';
+    if (sales?.lastOrder != null) {
+      final date = sales!.lastOrder!['date']?.toString() ?? '12 Oct';
+      final val = sales.lastOrder!['value'] != null ? '₹${sales.lastOrder!['value']}' : '₹18,400';
+      lastOrderStr = '$date · $val';
+    }
+
+    // Pending collection
+    String pendingCollection = '₹0.0';
+    if (financial?.outstanding != null) {
+      final val = num.tryParse(financial!.outstanding.toString());
+      if (val != null) pendingCollection = '₹${NumberFormat('#,##,###', 'en_IN').format(val)}';
+    }
+
+    // Open scheme
+    String openScheme = 'Buy 10 get 1';
+
+    // Last visit
+    String lastVisitDate = '12 Oct · by Rohit';
+    if (lastVisit?.date != null) {
+      final date = lastVisit!.date!;
+      final exec = lastVisit.executiveName != null ? ' · by ${lastVisit.executiveName}' : '';
+      lastVisitDate = '$date$exec';
+    }
+
+    String lastVisitOutcome = 'Order ₹18,400';
+    if (lastVisit?.outcome != null) {
+      lastVisitOutcome = lastVisit!.outcome!;
+    }
+
+    String lastVisitNote = 'Asked for faster delivery';
+    if (lastVisit?.note != null) {
+      lastVisitNote = lastVisit!.note!;
+    }
+
     return Column(
       children: [
         // 3 Top Stats Cards
         Row(
           children: [
-            Expanded(child: _buildMetricCard('Avg L3M', '₹2,00,560')),
+            Expanded(child: _buildMetricCard('Avg L3M', avgL3m)),
             const SizedBox(width: 8),
-            Expanded(child: _buildMetricCard('MTD', '₹0')),
+            Expanded(child: _buildMetricCard('MTD', mtd)),
             const SizedBox(width: 8),
-            Expanded(child: _buildMetricCard('Class', 'APlus')),
+            Expanded(child: _buildMetricCard('Class', custClass)),
           ],
         ),
         const SizedBox(height: 10),
@@ -428,17 +625,17 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                     ),
                   ),
                   _buildPillBadge(
-                    outlet?.customerType ?? 'Retailer',
+                    retailerType,
                     color: primaryBlue,
                     bg: primaryLightBlue,
                   ),
                 ],
               ),
               const SizedBox(height: 6),
-              _buildInfoRow('Outlet type', 'Kirana / Auto spares'),
-              _buildInfoRow('Last order', '12 Oct · ₹18,400'),
-              _buildInfoRow('Pending collection', '₹0.0'),
-              _buildInfoRow('Open scheme', 'Buy 10 get 1', isLast: true),
+              _buildInfoRow('Outlet type', outletType),
+              _buildInfoRow('Last order', lastOrderStr),
+              _buildInfoRow('Pending collection', pendingCollection),
+              _buildInfoRow('Open scheme', openScheme, isLast: true),
             ],
           ),
         ),
@@ -483,9 +680,9 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              _buildInfoRow('Date', '12 Oct · by Rohit'),
-              _buildInfoRow('Outcome', 'Order ₹18,400'),
-              _buildInfoRow('Note', 'Asked for faster delivery', isLast: true),
+              _buildInfoRow('Date', lastVisitDate),
+              _buildInfoRow('Outcome', lastVisitOutcome),
+              _buildInfoRow('Note', lastVisitNote, isLast: true),
             ],
           ),
         ),
@@ -494,7 +691,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   }
 
   // --- TAB 1: NEEDS TAB CONTENT (DHRUVA AI) ---
-  Widget _buildNeedsTab(Outlet? outlet) {
+  Widget _buildNeedsTab(Outlet? outlet, [VisitDetailsViewModel? viewModel]) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -677,7 +874,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   }
 
   // --- 4. Bottom Action Footer Bar ---
-  Widget _buildBottomFooterBar(Outlet? outlet) {
+  Widget _buildBottomFooterBar(Outlet? outlet, VisitDetailsViewModel viewModel) {
     final hasCart = _addedItemIds.isNotEmpty;
 
     return Container(
@@ -756,54 +953,599 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Check Out Button
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: () => _handleCheckOut(),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryBlue,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
+          // Dynamic Check-Out Button or Visit Completed Banner
+          Obx(() {
+            final isCompleted = viewModel.isVisitCompleted.value ||
+                viewModel.visitDetailsData.value?.visitDetails?.status?.toUpperCase() == 'COMPLETED';
+
+            if (isCompleted) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDFF4E9),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFB8E6CE)),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.check_circle_rounded, color: Color(0xFF15774A), size: 20),
+                    SizedBox(width: 8),
+                    Text(
+                      'Visit Completed',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF15774A),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () => _openCheckOutBottomSheet(viewModel, outlet),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryBlue,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Check out',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-              child: const Text(
-                'Check out',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
+            );
+          }),
         ],
       ),
     );
   }
 
-  void _handleCheckOut() {
+  void _openCheckOutBottomSheet(VisitDetailsViewModel viewModel, Outlet? outlet) {
+    final notesController = TextEditingController();
+    final RxList<String> selectedPhotos = <String>[].obs;
+    final RxnString locationStatus = RxnString('Fetching GPS location...');
+    final RxBool isFetchingLocation = false.obs;
+
+    Future<void> fetchLocation() async {
+      isFetchingLocation.value = true;
+      locationStatus.value = 'Acquiring high-accuracy GPS...';
+      try {
+        bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        if (!serviceEnabled) {
+          locationStatus.value = 'GPS is disabled. Please enable location.';
+          isFetchingLocation.value = false;
+          return;
+        }
+
+        LocationPermission permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+          if (permission == LocationPermission.denied) {
+            locationStatus.value = 'Location permission denied.';
+            isFetchingLocation.value = false;
+            return;
+          }
+        }
+
+        if (permission == LocationPermission.deniedForever) {
+          locationStatus.value = 'Location permission permanently denied.';
+          isFetchingLocation.value = false;
+          return;
+        }
+
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 12),
+          ),
+        );
+
+        if (pos.accuracy > 50.0) {
+          locationStatus.value =
+              'Lat: ${pos.latitude.toStringAsFixed(5)}, Lng: ${pos.longitude.toStringAsFixed(5)} (Accuracy low: ±${pos.accuracy.toStringAsFixed(1)}m. Needs <=50m)';
+        } else {
+          locationStatus.value =
+              'Lat: ${pos.latitude.toStringAsFixed(5)}, Lng: ${pos.longitude.toStringAsFixed(5)} (±${pos.accuracy.toStringAsFixed(1)}m ✓)';
+        }
+      } catch (e) {
+        locationStatus.value = 'Error fetching GPS: ${e.toString()}';
+      } finally {
+        isFetchingLocation.value = false;
+      }
+    }
+
+    // Auto-fetch location on open
+    fetchLocation();
+
+    // Photo Capture helper
+    Future<void> pickOrCapturePhoto(String source) async {
+      if (selectedPhotos.length >= 3) {
+        Get.snackbar(
+          'Photo Limit Reached',
+          'Maximum 3 photos allowed for check-out.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade800,
+          colorText: Colors.white,
+        );
+        return;
+      }
+
+      String? photoPath;
+
+      if (source == 'CAMERA') {
+        var status = await Permission.camera.status;
+        if (status.isDenied) {
+          status = await Permission.camera.request();
+        }
+        if (status.isGranted) {
+          photoPath = await Get.to(() => const ShopCameraPreviewScreen());
+        } else {
+          Get.snackbar('Permission Denied', 'Camera permission is required to capture photos.');
+          return;
+        }
+      } else {
+        final files = await FilePicker.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['jpg', 'jpeg', 'png'],
+        );
+        if (files.isNotEmpty) {
+          photoPath = files.first.path;
+        }
+      }
+
+      if (photoPath != null && photoPath.isNotEmpty) {
+        final file = File(photoPath);
+        if (!file.existsSync()) {
+          Get.snackbar('Invalid File', 'Captured file does not exist.');
+          return;
+        }
+
+        // Validate File Extension (.jpg, .jpeg, .png)
+        final ext = photoPath.split('.').last.toLowerCase();
+        if (ext != 'jpg' && ext != 'jpeg' && ext != 'png') {
+          Get.snackbar('Unsupported Format', 'Please select JPEG or PNG images only.');
+          return;
+        }
+
+        // Validate File Size (<= 5 MB)
+        final bytes = await file.length();
+        if (bytes > 5 * 1024 * 1024) {
+          Get.snackbar(
+            'File Too Large',
+            'Image size (${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB) exceeds 5 MB limit.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.red.shade800,
+            colorText: Colors.white,
+          );
+          return;
+        }
+
+        selectedPhotos.add(photoPath);
+      }
+    }
+
+    Get.bottomSheet(
+      isScrollControlled: true,
+      Container(
+        constraints: BoxConstraints(maxHeight: Get.height * 0.88),
+        padding: const EdgeInsets.all(20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Complete Visit Check-Out',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: primaryDarkBlue,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Capture photos and location to finish visit',
+                        style: TextStyle(fontSize: 12, color: secondaryTextColor),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: secondaryTextColor),
+                    onPressed: () => Get.back(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // 1. GPS Location Card
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: primaryLightBlue,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFB4C3E3)),
+                ),
+                child: Obx(() => Row(
+                  children: [
+                    const Icon(Icons.my_location_rounded, color: primaryBlue, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'GPS Location',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primaryDarkBlue),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            locationStatus.value ?? 'Location unavailable',
+                            style: const TextStyle(fontSize: 11.5, color: primaryDarkBlue),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: isFetchingLocation.value
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: primaryBlue))
+                          : const Icon(Icons.refresh_rounded, color: primaryBlue, size: 20),
+                      onPressed: isFetchingLocation.value ? null : () => fetchLocation(),
+                    ),
+                  ],
+                )),
+              ),
+              const SizedBox(height: 16),
+
+              // 2. Photos Section (1 to 3 images required)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Visit Photos * (1 to 3 required)',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: primaryDarkBlue,
+                    ),
+                  ),
+                  Obx(() => Text(
+                    '${selectedPhotos.length} / 3',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: selectedPhotos.isEmpty ? Colors.red : primaryBlue,
+                    ),
+                  )),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // Photos Grid / Row
+              Obx(() => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    ...List.generate(selectedPhotos.length, (index) {
+                      final photoPath = selectedPhotos[index];
+                      return Stack(
+                        children: [
+                          Container(
+                            width: 80,
+                            height: 80,
+                            margin: const EdgeInsets.only(right: 10),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: cardBorderColor),
+                              image: DecorationImage(
+                                image: FileImage(File(photoPath)),
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 2,
+                            right: 12,
+                            child: InkWell(
+                              onTap: () => selectedPhotos.removeAt(index),
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xB3000000),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
+
+                    if (selectedPhotos.length < 3)
+                      Container(
+                        width: 80,
+                        height: 80,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: cardBorderColor, style: BorderStyle.solid),
+                        ),
+                        child: InkWell(
+                          onTap: () {
+                            Get.bottomSheet(
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                                ),
+                                 child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ListTile(
+                                      leading: const Icon(Icons.camera_alt_outlined, color: primaryBlue),
+                                      title: const Text('Capture with Camera', style: TextStyle(fontWeight: FontWeight.bold)),
+                                      onTap: () {
+                                        Get.back();
+                                        pickOrCapturePhoto('CAMERA');
+                                      },
+                                    ),
+                                    ListTile(
+                                      leading: const Icon(Icons.photo_library_outlined, color: primaryBlue),
+                                      title: const Text('Pick from Gallery', style: TextStyle(fontWeight: FontWeight.bold)),
+                                      onTap: () {
+                                        Get.back();
+                                        pickOrCapturePhoto('GALLERY');
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(12),
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_a_photo_outlined, color: primaryBlue, size: 24),
+                              SizedBox(height: 4),
+                              Text('Add Photo', style: TextStyle(fontSize: 10, color: secondaryTextColor, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              )),
+              const SizedBox(height: 16),
+
+              // 3. Optional Notes Field (Max 500 chars)
+              const Text(
+                'Visit Notes (Optional, max 500 chars)',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: primaryDarkBlue,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: notesController,
+                maxLength: 500,
+                maxLines: 3,
+                style: const TextStyle(fontSize: 13, color: primaryDarkBlue),
+                decoration: InputDecoration(
+                  hintText: 'Enter any discussion notes, stock observations, or follow-up items...',
+                  hintStyle: const TextStyle(fontSize: 12, color: secondaryTextColor),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: cardBorderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: cardBorderColor),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: primaryBlue, width: 1.5),
+                  ),
+                  contentPadding: const EdgeInsets.all(12),
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Error display if any
+              Obx(() => viewModel.checkOutError.value != null
+                  ? Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFBE3E3),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline_rounded, color: Color(0xFFB42F2F), size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              viewModel.checkOutError.value!,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFFB42F2F)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox.shrink()),
+
+              // Submit Button
+              Obx(() => SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: viewModel.isCheckingOut.value
+                      ? null
+                      : () async {
+                          if (selectedPhotos.isEmpty) {
+                            Get.snackbar(
+                              'Photo Required',
+                              'Please select or capture at least 1 visit photo.',
+                              snackPosition: SnackPosition.BOTTOM,
+                              backgroundColor: Colors.red.shade800,
+                              colorText: Colors.white,
+                            );
+                            return;
+                          }
+
+                          if (selectedPhotos.length > 3) {
+                            Get.snackbar(
+                              'Maximum 3 Photos',
+                              'Maximum 3 photos allowed.',
+                              snackPosition: SnackPosition.BOTTOM,
+                              backgroundColor: Colors.red.shade800,
+                              colorText: Colors.white,
+                            );
+                            return;
+                          }
+
+                          final success = await viewModel.performCheckOut(
+                            photoPaths: selectedPhotos.toList(),
+                            notes: notesController.text,
+                          );
+
+                          if (success) {
+                            Get.back(); // close bottom sheet
+                            _showVisitCompletedDialog(viewModel);
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: primaryBlue.withValues(alpha: 0.6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: viewModel.isCheckingOut.value
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text(
+                          'Submit Check-Out',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                        ),
+                ),
+              )),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showVisitCompletedDialog(VisitDetailsViewModel viewModel) {
+    final data = viewModel.checkOutResponse.value;
+    final checkOutTime = data?.formattedLocalCheckOutTime ?? DateFormat('hh:mm a').format(DateTime.now());
+    final duration = data?.formattedDuration ?? '0 secs';
+
     Get.dialog(
-      AlertDialog(
-        title: const Text('Complete Visit Check-Out'),
-        content: const Text('Are you sure you want to end and check out from this visit?'),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Cancel'),
+      Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDFF4E9),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.check_circle_rounded, color: Color(0xFF15774A), size: 40),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Visit Completed!',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: primaryDarkBlue),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Your customer visit has been successfully checked out and recorded.',
+                style: TextStyle(fontSize: 12.5, color: secondaryTextColor),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 18),
+
+              // Summary Info Container
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: cardBorderColor),
+                ),
+                child: Column(
+                  children: [
+                    _buildInfoRow('Check-Out Time', checkOutTime),
+                    _buildInfoRow('Visit Duration', duration),
+                    _buildInfoRow('Status', 'COMPLETED', isLast: true),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Get.back(); // close dialog
+                    if (Get.isRegistered<DashboardViewModel>()) {
+                      Get.find<DashboardViewModel>().changeTabIndex(0);
+                    }
+                    if (Get.currentRoute == RoutesName.visit_details_view) {
+                      Get.back(result: 'CHECK_OUT_SUCCESS');
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Done', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
-              Get.back(); // close dialog
-              Get.offAllNamed(RoutesName.daily_visit_plans_view);
-              Get.snackbar('Visit Ended', 'Visit checked out successfully!');
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: primaryBlue),
-            child: const Text('Check Out', style: TextStyle(color: Colors.white)),
-          ),
-        ],
+        ),
       ),
     );
   }

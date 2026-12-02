@@ -1,10 +1,17 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../domain/entities/outlet.dart';
-import '../../routes/route_names.dart';
+import '../../data/datasource/remote/visit_api_service.dart';
+import '../../data/datasource/remote/visit_plans_api_service.dart';
+import '../../data/datasource/remote/product_api_service.dart';
+import '../../data/models/order_suppliers_models.dart';
+import '../../data/models/product_catalog_response.dart';
+import '../../data/models/place_order_models.dart';
+import '../../data/models/visit_plan_customers_response.dart';
 
 // --- Data Models for Order Flow ---
 class UnitOfMeasure {
@@ -35,9 +42,11 @@ class SchemeOffer {
 }
 
 class TakeOrderProduct {
-  final int id;
+  final String id; // Product UUID from API
+  final String code; // SKU / Product Code
   final String name;
   final String brand;
+  final String category;
   final String baseUom;
   final int mrp;
   final int ptr;
@@ -48,8 +57,10 @@ class TakeOrderProduct {
 
   TakeOrderProduct({
     required this.id,
+    required this.code,
     required this.name,
     required this.brand,
+    required this.category,
     required this.baseUom,
     required this.mrp,
     required this.ptr,
@@ -58,6 +69,32 @@ class TakeOrderProduct {
     required this.stock,
     required this.uoms,
   });
+
+  factory TakeOrderProduct.fromApiModel(ProductItemModel m) {
+    final baseUomStr = (m.size != null && m.size!.trim().isNotEmpty) ? m.size!.trim() : 'Pcs';
+    final sellingPriceVal = m.rate.round();
+    final mrpVal = m.mrp > 0 ? m.mrp.round() : (sellingPriceVal > 0 ? (sellingPriceVal * 1.2).round() : 100);
+    final ptrVal = sellingPriceVal;
+
+    return TakeOrderProduct(
+      id: m.productUuid,
+      code: m.code,
+      name: m.name,
+      brand: m.brandName.isNotEmpty ? m.brandName : 'General',
+      category: m.categoryName.isNotEmpty ? m.categoryName : 'General',
+      baseUom: baseUomStr,
+      mrp: mrpVal,
+      ptr: ptrVal,
+      sellingPrice: sellingPriceVal,
+      scheme: null,
+      stock: m.sfaCatalogReady ? 100 : 0,
+      uoms: [
+        UnitOfMeasure(name: baseUomStr, multiplier: 1),
+        UnitOfMeasure(name: 'Box', multiplier: 10),
+        UnitOfMeasure(name: 'Case', multiplier: 50),
+      ],
+    );
+  }
 }
 
 class SupplierOption {
@@ -122,11 +159,301 @@ class _OrderScreenState extends State<OrderScreen> {
   String _selectedCategoryFilter = 'All';
   String _searchQuery = '';
 
-  // Quantities stored in base UOM units for each product ID
-  final Map<int, int> _quantities = {};
+  // Customer API & Selection state
+  final VisitPlansApiService _visitPlansApiService = VisitPlansApiService();
+  List<VisitPlanCustomer> _customerList = [];
+  bool _isLoadingCustomerList = false;
+  VisitPlanCustomer? _selectedCustomer;
 
-  // Selected UOM index for each product ID
-  final Map<int, int> _selectedUomIndices = {};
+  // Supplier API state
+  final VisitApiService _visitApiService = VisitApiService();
+  List<DistributorItem> _apiSuppliers = [];
+  bool _isLoadingSuppliers = false;
+  String? activeDistributorUuid;
+  String? activeBranchUuid;
+  String? get currentDistributorUuid => activeDistributorUuid;
+  String? get currentBranchUuid => activeBranchUuid;
+  String? _supplierErrorMessage;
+  String? _activeCustomerUuid;
+
+  // Product Catalog API state
+  final ProductApiService _productApiService = ProductApiService();
+  List<TakeOrderProduct> _apiProducts = [];
+  bool _isLoadingProducts = false;
+  String? _productErrorMessage;
+
+  // Order Submission & Idempotency State
+  bool _isSubmittingOrder = false;
+  String? _orderSubmitError;
+  String? _persistedSfaReference;
+  String? _persistedClientCreatedAt;
+
+  String? _extractCustomerUuid(dynamic args) {
+    if (args == null) return null;
+    if (args is Outlet) {
+      if (args.id != null && args.id!.isNotEmpty) return args.id;
+      if (args.mobileNumber.isNotEmpty) return args.mobileNumber;
+    }
+    if (args is String) return args;
+    if (args is Map) {
+      if (args['customerUuid'] != null && args['customerUuid'].toString().isNotEmpty) {
+        return args['customerUuid'].toString();
+      }
+      if (args['customerId'] != null && args['customerId'].toString().isNotEmpty) {
+        return args['customerId'].toString();
+      }
+      if (args['id'] != null && args['id'].toString().isNotEmpty) {
+        return args['id'].toString();
+      }
+      if (args['uuid'] != null && args['uuid'].toString().isNotEmpty) {
+        return args['uuid'].toString();
+      }
+      if (args['outlet'] is Outlet) {
+        final out = args['outlet'] as Outlet;
+        if (out.id != null && out.id!.isNotEmpty) return out.id;
+      }
+    }
+    return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _activeCustomerUuid = _extractCustomerUuid(Get.arguments);
+    _loadCustomerListAndSuppliers();
+    _fetchProducts();
+  }
+
+  Future<void> _fetchProducts() async {
+    setState(() {
+      _isLoadingProducts = true;
+      _productErrorMessage = null;
+    });
+    try {
+      final res = await _productApiService.getProducts(
+        page: 0,
+        size: 100,
+      );
+      if (res.data != null && res.data!.content.isNotEmpty) {
+        setState(() {
+          _apiProducts = res.data!.content
+              .map((m) => TakeOrderProduct.fromApiModel(m))
+              .toList();
+        });
+      } else {
+        setState(() {
+          _apiProducts = [];
+          _productErrorMessage = 'No products available in the catalog.';
+        });
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error fetching product catalog: $e");
+      }
+      setState(() {
+        _productErrorMessage = e.toString().replaceAll('Exception: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => _isLoadingProducts = false);
+    }
+  }
+
+  Future<void> _loadCustomerListAndSuppliers() async {
+    setState(() => _isLoadingCustomerList = true);
+    try {
+      final res = await _visitPlansApiService.getCustomers(
+        planType: 'LOCAL',
+        page: 0,
+        size: 50,
+      );
+
+      if (res.data != null && res.data!.content.isNotEmpty) {
+        _customerList = res.data!.content;
+
+        if (_activeCustomerUuid != null && _activeCustomerUuid!.isNotEmpty) {
+          final matched = _customerList.firstWhereOrNull(
+            (c) => c.uuid == _activeCustomerUuid || c.customerCode == _activeCustomerUuid,
+          );
+          if (matched != null) {
+            _selectedCustomer = matched;
+            _activeCustomerUuid = matched.uuid;
+          } else {
+            final Outlet? out = Get.arguments is Outlet ? Get.arguments as Outlet? : null;
+            _selectedCustomer = VisitPlanCustomer(
+              uuid: _activeCustomerUuid!,
+              shopName: out?.firmName ?? 'Selected Customer',
+              customerCode: out?.mobileNumber ?? '',
+            );
+          }
+        } else {
+          _selectedCustomer = _customerList.first;
+          _activeCustomerUuid = _selectedCustomer!.uuid;
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error loading customer list: $e");
+      }
+    } finally {
+      if (mounted) setState(() => _isLoadingCustomerList = false);
+    }
+
+    if (_activeCustomerUuid != null && _activeCustomerUuid!.isNotEmpty) {
+      _fetchSuppliers(_activeCustomerUuid!);
+    } else {
+      setState(() {
+        _supplierErrorMessage = 'Please select a customer to view suppliers.';
+      });
+    }
+  }
+
+  void _showCustomerPickerBottomSheet() {
+    Get.bottomSheet(
+      Container(
+        constraints: BoxConstraints(maxHeight: Get.height * 0.7),
+        padding: const EdgeInsets.all(18),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Select Customer',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: primaryDarkBlue,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Choose a customer from your customers list',
+              style: TextStyle(fontSize: 12, color: secondaryTextColor),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _customerList.length,
+                itemBuilder: (context, index) {
+                  final cust = _customerList[index];
+                  final isSelected = _selectedCustomer?.uuid == cust.uuid;
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected ? primaryLightBlue : Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected ? primaryBlue : cardBorderColor,
+                      ),
+                    ),
+                    child: ListTile(
+                      dense: true,
+                      title: Text(
+                        cust.shopName ?? 'Selected Customer',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: primaryDarkBlue,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Code: ${cust.customerCode ?? 'N/A'} · ${cust.area ?? cust.city ?? ''}',
+                        style: const TextStyle(fontSize: 11, color: secondaryTextColor),
+                      ),
+                      trailing: isSelected
+                          ? const Icon(Icons.check_circle_rounded, color: primaryBlue)
+                          : null,
+                      onTap: () {
+                        setState(() {
+                          _selectedCustomer = cust;
+                          _activeCustomerUuid = cust.uuid;
+                        });
+                        Get.back();
+                        if (_activeCustomerUuid != null && _activeCustomerUuid!.isNotEmpty) {
+                          _fetchSuppliers(_activeCustomerUuid!);
+                        }
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _fetchSuppliers(String customerUuid, [String? query]) async {
+    if (customerUuid.isEmpty) {
+      setState(() {
+        _supplierErrorMessage = 'Customer UUID is missing.';
+        _isLoadingSuppliers = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoadingSuppliers = true;
+      _supplierErrorMessage = null;
+    });
+    try {
+      final res = await _visitApiService.getOrderSuppliers(
+        customerUuid: customerUuid,
+        q: query,
+        page: 0,
+        size: 50,
+      );
+      if (res.success && res.data != null) {
+        final activeItems = res.data!.content
+            .where((s) => s.status == null || s.status!.toUpperCase() == 'ACTIVE')
+            .toList();
+
+        setState(() {
+          _apiSuppliers = activeItems;
+          if (_apiSuppliers.isNotEmpty) {
+            final firstValidIndex = _apiSuppliers.indexWhere((s) => s.defaultBranch != null);
+            if (firstValidIndex != -1) {
+              _selectedSupplierIndex = firstValidIndex;
+              activeDistributorUuid = _apiSuppliers[firstValidIndex].distributorUuid;
+              activeBranchUuid = _apiSuppliers[firstValidIndex].defaultBranch?.branchUuid;
+            } else {
+              _selectedSupplierIndex = 0;
+              activeDistributorUuid = _apiSuppliers[0].distributorUuid;
+              activeBranchUuid = _apiSuppliers[0].defaultBranch?.branchUuid;
+            }
+          } else {
+            activeDistributorUuid = null;
+            activeBranchUuid = null;
+          }
+        });
+      } else {
+        setState(() {
+          _supplierErrorMessage = res.message ?? 'Failed to load suppliers.';
+        });
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error fetching suppliers: $e");
+      }
+      setState(() {
+        _supplierErrorMessage = 'Network error loading suppliers.';
+      });
+    } finally {
+      if (mounted) setState(() => _isLoadingSuppliers = false);
+    }
+  }
+
+  // Quantities stored in base UOM units for each product UUID string
+  final Map<String, int> _quantities = {};
+
+  // Selected UOM index for each product UUID string
+  final Map<String, int> _selectedUomIndices = {};
 
   // Order result state for confirmation overlay
   Map<String, dynamic>? _placedOrderResult;
@@ -168,9 +495,11 @@ class _OrderScreenState extends State<OrderScreen> {
 
   final List<TakeOrderProduct> _products = [
     TakeOrderProduct(
-      id: 0,
+      id: '0',
+      code: 'ENG-01',
       name: 'Engine Oil 1L',
       brand: 'Castrol',
+      category: 'Lubricants',
       baseUom: 'Ltr',
       mrp: 420,
       ptr: 350,
@@ -183,9 +512,11 @@ class _OrderScreenState extends State<OrderScreen> {
       ],
     ),
     TakeOrderProduct(
-      id: 1,
+      id: '1',
+      code: 'ENG-04',
       name: 'Engine Oil 4L',
       brand: 'Castrol',
+      category: 'Lubricants',
       baseUom: 'Can',
       mrp: 1650,
       ptr: 1380,
@@ -196,99 +527,6 @@ class _OrderScreenState extends State<OrderScreen> {
         UnitOfMeasure(name: 'Can', multiplier: 1),
         UnitOfMeasure(name: 'Box', multiplier: 4),
         UnitOfMeasure(name: 'Case', multiplier: 12),
-      ],
-    ),
-    TakeOrderProduct(
-      id: 2,
-      name: 'Brake Pad Set',
-      brand: 'Bosch',
-      baseUom: 'Set',
-      mrp: 780,
-      ptr: 640,
-      sellingPrice: 540,
-      scheme: SchemeOffer(type: 'f', reqQty: 6, freeOrDiscountVal: 1),
-      stock: 0, // Out of stock
-      uoms: [
-        UnitOfMeasure(name: 'Set', multiplier: 1),
-        UnitOfMeasure(name: 'Box', multiplier: 6),
-      ],
-    ),
-    TakeOrderProduct(
-      id: 3,
-      name: 'Air Filter',
-      brand: 'Bosch',
-      baseUom: 'Pcs',
-      mrp: 310,
-      ptr: 250,
-      sellingPrice: 210,
-      scheme: null,
-      stock: 25,
-      uoms: [
-        UnitOfMeasure(name: 'Pcs', multiplier: 1),
-        UnitOfMeasure(name: 'Box', multiplier: 10),
-        UnitOfMeasure(name: 'Case', multiplier: 50),
-      ],
-    ),
-    TakeOrderProduct(
-      id: 4,
-      name: 'Spark Plug',
-      brand: 'NGK',
-      baseUom: 'Pcs',
-      mrp: 180,
-      ptr: 140,
-      sellingPrice: 118,
-      scheme: SchemeOffer(type: 'd', reqQty: 20, freeOrDiscountVal: 8),
-      stock: 150,
-      uoms: [
-        UnitOfMeasure(name: 'Pcs', multiplier: 1),
-        UnitOfMeasure(name: 'Box', multiplier: 10),
-        UnitOfMeasure(name: 'Case', multiplier: 100),
-      ],
-    ),
-    TakeOrderProduct(
-      id: 5,
-      name: 'Coolant 1L',
-      brand: 'Gulf',
-      baseUom: 'Ltr',
-      mrp: 260,
-      ptr: 205,
-      sellingPrice: 175,
-      scheme: SchemeOffer(type: 'f', reqQty: 12, freeOrDiscountVal: 2),
-      stock: 0,
-      uoms: [
-        UnitOfMeasure(name: 'Ltr', multiplier: 1),
-        UnitOfMeasure(name: 'Box', multiplier: 12),
-      ],
-    ),
-    TakeOrderProduct(
-      id: 6,
-      name: 'Gear Oil 500ml',
-      brand: 'Gulf',
-      baseUom: 'Btl',
-      mrp: 190,
-      ptr: 150,
-      sellingPrice: 128,
-      scheme: null,
-      stock: 64,
-      uoms: [
-        UnitOfMeasure(name: 'Btl', multiplier: 1),
-        UnitOfMeasure(name: 'Box', multiplier: 12),
-        UnitOfMeasure(name: 'Case', multiplier: 48),
-      ],
-    ),
-    TakeOrderProduct(
-      id: 7,
-      name: 'Chain Lube',
-      brand: 'Motul',
-      baseUom: 'Btl',
-      mrp: 350,
-      ptr: 285,
-      sellingPrice: 245,
-      scheme: SchemeOffer(type: 'd', reqQty: 10, freeOrDiscountVal: 6),
-      stock: 18,
-      uoms: [
-        UnitOfMeasure(name: 'Btl', multiplier: 1),
-        UnitOfMeasure(name: 'Box', multiplier: 6),
       ],
     ),
   ];
@@ -333,9 +571,13 @@ class _OrderScreenState extends State<OrderScreen> {
     List<String> freeRewards = [];
     List<String> discountSavings = [];
 
-    _quantities.forEach((productId, baseQty) {
+    final activeProducts = _apiProducts.isNotEmpty ? _apiProducts : _products;
+
+    _quantities.forEach((productUuid, baseQty) {
       if (baseQty <= 0) return;
-      final product = _products.firstWhere((p) => p.id == productId);
+      final product = activeProducts.firstWhereOrNull((p) => p.id == productUuid);
+      if (product == null) return;
+
       itemTypesCount++;
       totalBaseUnits += baseQty;
 
@@ -507,27 +749,134 @@ class _OrderScreenState extends State<OrderScreen> {
     );
   }
 
-  void _submitOrder() {
+  // Submit Order invoking Place Order API (POST /api/v1/sfa/orders)
+  Future<void> _submitOrder() async {
     final calc = _calculateTotals();
-    final now = DateTime.now();
-    final randomSuffix = (1000 + Random().nextInt(9000)).toString();
-    final orderRef = 'ORD-${DateFormat('yyMMdd').format(now)}-$randomSuffix';
+    if (calc.totalBaseUnits <= 0) {
+      Get.snackbar(
+        'Empty Cart',
+        'Please select at least 1 item to submit an order.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
 
-    final supplier = _suppliers[_selectedSupplierIndex];
-    final address = _addresses[_selectedAddressIndex];
+    if (_activeCustomerUuid == null || _activeCustomerUuid!.isEmpty) {
+      Get.snackbar(
+        'Customer Required',
+        'Customer context is missing. Please select a customer.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    if (activeDistributorUuid == null || activeDistributorUuid!.isEmpty) {
+      Get.snackbar(
+        'Distributor Required',
+        'Distributor UUID is missing. Please select an active supplier.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    if (activeBranchUuid == null || activeBranchUuid!.isEmpty) {
+      Get.snackbar(
+        'Branch Required',
+        'Default branch UUID is missing for the selected supplier.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
 
     setState(() {
-      _placedOrderResult = {
-        'ref': orderRef,
-        'net': calc.net,
-        'discount': calc.discount,
-        'supplier': supplier.name,
-        'address': '${address.type} · ${address.address}',
-        'freeRewards': calc.freeRewards,
-        'discountSavings': calc.discountSavings,
-      };
-      _currentStep = 3; // Confirmation
+      _isSubmittingOrder = true;
+      _orderSubmitError = null;
     });
+
+    final now = DateTime.now();
+
+    // Generate sfaReference & clientCreatedAt ONCE and reuse during retries for idempotency
+    _persistedSfaReference ??= 'SFA-${DateFormat('yyyyMMdd').format(now)}-${(1000 + Random().nextInt(9000))}';
+    _persistedClientCreatedAt ??= now.toUtc().toIso8601String();
+
+    final List<OrderItemRequest> orderItems = [];
+
+    _quantities.forEach((productUuid, baseQty) {
+      if (baseQty > 0) {
+        orderItems.add(OrderItemRequest(
+          productUuid: productUuid,
+          quantity: baseQty,
+        ));
+      }
+    });
+
+    final request = PlaceOrderRequest(
+      sfaReference: _persistedSfaReference!,
+      clientCreatedAt: _persistedClientCreatedAt!,
+      customerUuid: _activeCustomerUuid!,
+      distributorUuid: activeDistributorUuid!,
+      branchUuid: activeBranchUuid!,
+      items: orderItems,
+    );
+
+    try {
+      final response = await _productApiService.placeOrder(request);
+
+      String supplierName = _suppliers[_selectedSupplierIndex].name;
+      if (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length) {
+        supplierName = _apiSuppliers[_selectedSupplierIndex].name;
+      }
+      final address = _addresses[_selectedAddressIndex];
+
+      final data = response.data;
+      final orderNo = data?.orderNumber ?? data?.orderUuid ?? _persistedSfaReference!;
+      final netVal = data?.totalAmount ?? calc.net;
+      final isReplayed = data?.replayed ?? false;
+
+      setState(() {
+        _placedOrderResult = {
+          'orderUuid': data?.orderUuid ?? '',
+          'orderNumber': orderNo,
+          'sfaReference': _persistedSfaReference,
+          'status': data?.status ?? 'PENDING',
+          'net': netVal,
+          'discount': calc.discount,
+          'supplier': supplierName,
+          'distributorUuid': activeDistributorUuid,
+          'branchUuid': activeBranchUuid,
+          'address': '${address.type} · ${address.address}',
+          'freeRewards': calc.freeRewards,
+          'discountSavings': calc.discountSavings,
+          'replayed': isReplayed,
+        };
+        _currentStep = 3; // Step 3: Confirmation
+      });
+
+      // Clear cart only after confirmed successful order creation
+      _quantities.clear();
+      _selectedUomIndices.clear();
+      _persistedSfaReference = null;
+      _persistedClientCreatedAt = null;
+
+      if (isReplayed) {
+        Get.snackbar(
+          'Order Processed Previously',
+          'This order reference was already processed ($orderNo).',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.amber.shade800,
+          colorText: Colors.white,
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Order submission error: $e");
+      }
+      setState(() {
+        _orderSubmitError = e.toString().replaceAll('Exception: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => _isSubmittingOrder = false);
+    }
   }
 
   @override
@@ -617,7 +966,7 @@ class _OrderScreenState extends State<OrderScreen> {
     }
 
     if (_currentStep == 0) {
-      return _buildSupplierAndAddressStep();
+      return _buildSupplierAndAddressStep(outlet);
     } else if (_currentStep == 1) {
       return _buildProductCatalogStep();
     } else {
@@ -626,80 +975,270 @@ class _OrderScreenState extends State<OrderScreen> {
   }
 
   // --- STEP 0: SUPPLIER & SHIPPING ADDRESS SELECTION ---
-  Widget _buildSupplierAndAddressStep() {
+  Widget _buildSupplierAndAddressStep(Outlet? outlet) {
+    final useApi = _apiSuppliers.isNotEmpty;
+    final int count = useApi ? _apiSuppliers.length : _suppliers.length;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       physics: const BouncingScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '1 · Select supplier',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: primaryDarkBlue,
+          // Customer Selection Header Card
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Customer',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: primaryDarkBlue,
+                ),
+              ),
+              if (_isLoadingCustomerList)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: primaryBlue),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: cardBorderColor),
+            ),
+            child: InkWell(
+              onTap: _customerList.isNotEmpty ? () => _showCustomerPickerBottomSheet() : null,
+              borderRadius: BorderRadius.circular(14),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: primaryLightBlue,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.storefront_outlined, color: primaryBlue, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _selectedCustomer?.shopName ?? (outlet?.firmName.isNotEmpty == true ? outlet!.firmName : 'Select Customer'),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: primaryDarkBlue,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _activeCustomerUuid != null && _activeCustomerUuid!.isNotEmpty
+                              ? 'ID: $_activeCustomerUuid'
+                              : 'Tap to pick customer',
+                          style: const TextStyle(fontSize: 11, color: secondaryTextColor),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.keyboard_arrow_down_rounded, color: primaryDarkBlue),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 10),
-          ...List.generate(_suppliers.length, (index) {
-            final sup = _suppliers[index];
-            final isSelected = _selectedSupplierIndex == index;
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: isSelected ? primaryLightBlue : Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isSelected ? primaryBlue : cardBorderColor,
-                  width: isSelected ? 2 : 1,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                '1 · Select supplier',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: primaryDarkBlue,
                 ),
               ),
-              child: InkWell(
-                onTap: () => setState(() => _selectedSupplierIndex = index),
+              if (_isLoadingSuppliers)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: primaryBlue),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          if (_supplierErrorMessage != null && _apiSuppliers.isEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: isSelected ? primaryBlue.withValues(alpha: 0.15) : const Color(0xFFF3F5FA),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.factory_outlined, color: primaryDarkBlue, size: 22),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              sup.name,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.bold,
-                                color: primaryDarkBlue,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${sup.location} · ${sup.creditInfo}',
-                              style: const TextStyle(fontSize: 11.5, color: secondaryTextColor),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (isSelected)
-                        const Icon(Icons.check_circle_rounded, color: primaryBlue, size: 20),
-                    ],
+                border: Border.all(color: cardBorderColor),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    _supplierErrorMessage!,
+                    style: const TextStyle(fontSize: 13, color: secondaryTextColor),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      if (_activeCustomerUuid != null) {
+                        _fetchSuppliers(_activeCustomerUuid!);
+                      }
+                    },
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Retry'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryBlue,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (!_isLoadingSuppliers && _apiSuppliers.isEmpty && _activeCustomerUuid != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cardBorderColor),
+              ),
+              child: const Text(
+                'No active suppliers found for this customer.',
+                style: TextStyle(fontSize: 13, color: secondaryTextColor),
+                textAlign: TextAlign.center,
+              ),
+            )
+          else
+            ...List.generate(count, (index) {
+              final isSelected = _selectedSupplierIndex == index;
+              String name;
+              String info;
+              bool isDisabled = false;
+
+              if (useApi) {
+                final apiSup = _apiSuppliers[index];
+                name = apiSup.name;
+                isDisabled = apiSup.defaultBranch == null;
+                final loc = apiSup.address?.line1 ?? (apiSup.distributorCode ?? 'Branch');
+                final cred = apiSup.credit?.available != null
+                    ? 'Credit ₹${apiSup.credit!.available} available'
+                    : (apiSup.credit?.limit != null
+                        ? 'Credit limit ₹${apiSup.credit!.limit}'
+                        : 'Credit available');
+                info = '$loc · $cred';
+              } else {
+                final staticSup = _suppliers[index];
+                name = staticSup.name;
+                info = '${staticSup.location} · ${staticSup.creditInfo}';
+              }
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: isDisabled
+                      ? Colors.grey.shade100
+                      : (isSelected ? primaryLightBlue : Colors.white),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isDisabled
+                        ? Colors.grey.shade300
+                        : (isSelected ? primaryBlue : cardBorderColor),
+                    width: isSelected && !isDisabled ? 2 : 1,
                   ),
                 ),
-              ),
-            );
-          }),
+                child: InkWell(
+                  onTap: isDisabled
+                      ? () {
+                          Get.snackbar(
+                            'Supplier Disabled',
+                            'This supplier has no default branch configured.',
+                            snackPosition: SnackPosition.BOTTOM,
+                          );
+                        }
+                      : () {
+                          setState(() {
+                            _selectedSupplierIndex = index;
+                            if (useApi) {
+                              activeDistributorUuid = _apiSuppliers[index].distributorUuid;
+                              activeBranchUuid = _apiSuppliers[index].defaultBranch?.branchUuid;
+                            }
+                          });
+                        },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isDisabled
+                                ? Colors.grey.shade200
+                                : (isSelected
+                                    ? primaryBlue.withValues(alpha: 0.15)
+                                    : const Color(0xFFF3F5FA)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.factory_outlined,
+                            color: isDisabled ? Colors.grey : primaryDarkBlue,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDisabled ? Colors.grey : primaryDarkBlue,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                info,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDisabled ? Colors.grey.shade500 : secondaryTextColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isSelected && !isDisabled)
+                          const Icon(Icons.check_circle_rounded, color: primaryBlue, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
 
           const SizedBox(height: 16),
           const Text(
@@ -779,7 +1318,31 @@ class _OrderScreenState extends State<OrderScreen> {
             width: double.infinity,
             height: 48,
             child: ElevatedButton(
-              onPressed: () => setState(() => _currentStep = 1),
+              onPressed: () {
+                if (_apiSuppliers.isNotEmpty) {
+                  if (_selectedSupplierIndex >= _apiSuppliers.length) {
+                    Get.snackbar(
+                      'Supplier Required',
+                      'Please select a supplier to proceed.',
+                      snackPosition: SnackPosition.BOTTOM,
+                    );
+                    return;
+                  }
+                  final selectedSup = _apiSuppliers[_selectedSupplierIndex];
+                  if (selectedSup.defaultBranch == null) {
+                    Get.snackbar(
+                      'Supplier Disabled',
+                      'Selected supplier has no default branch. Please choose another supplier.',
+                      snackPosition: SnackPosition.BOTTOM,
+                    );
+                    return;
+                  }
+                }
+                if (kDebugMode) {
+                  print("Selected supplier dist: $activeDistributorUuid, branch: $activeBranchUuid");
+                }
+                setState(() => _currentStep = 1);
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryBlue,
                 foregroundColor: Colors.white,
@@ -798,16 +1361,81 @@ class _OrderScreenState extends State<OrderScreen> {
 
   // --- STEP 1: PRODUCT CATALOG STEP ---
   Widget _buildProductCatalogStep() {
+    if (_isLoadingProducts) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(color: primaryBlue),
+            SizedBox(height: 16),
+            Text(
+              'Loading Product Catalog...',
+              style: TextStyle(fontSize: 14, color: secondaryTextColor, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_productErrorMessage != null && _apiProducts.isEmpty) {
+      return Center(
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          margin: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: cardBorderColor),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 40),
+              const SizedBox(height: 12),
+              Text(
+                _productErrorMessage!,
+                style: const TextStyle(fontSize: 13, color: secondaryTextColor),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: _fetchProducts,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryBlue,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final sup = _suppliers[_selectedSupplierIndex];
     final adr = _addresses[_selectedAddressIndex];
     final calc = _calculateTotals();
 
-    final categories = ['All', 'Non zero', 'Zero', 'Scheme', 'Castrol', 'Bosch', 'NGK', 'Gulf', 'Motul'];
+    final activeProducts = _apiProducts.isNotEmpty ? _apiProducts : _products;
 
-    final filteredProducts = _products.where((p) {
-      final matchesSearch = p.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          p.brand.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          p.mrp.toString().contains(_searchQuery);
+    // Dynamically build category filter chips from API products
+    final Set<String> categoriesSet = {'All', 'Non zero', 'Zero', 'Scheme'};
+    for (var p in activeProducts) {
+      if (p.brand.isNotEmpty && p.brand != 'General') categoriesSet.add(p.brand);
+      if (p.category.isNotEmpty && p.category != 'General') categoriesSet.add(p.category);
+    }
+    final categories = categoriesSet.toList();
+
+    final filteredProducts = activeProducts.where((p) {
+      final query = _searchQuery.toLowerCase().trim();
+      final matchesSearch = query.isEmpty ||
+          p.name.toLowerCase().contains(query) ||
+          p.brand.toLowerCase().contains(query) ||
+          p.code.toLowerCase().contains(query) ||
+          p.category.toLowerCase().contains(query) ||
+          p.mrp.toString().contains(query);
 
       if (!matchesSearch) return false;
 
@@ -815,123 +1443,127 @@ class _OrderScreenState extends State<OrderScreen> {
       if (_selectedCategoryFilter == 'Non zero') return p.stock > 0;
       if (_selectedCategoryFilter == 'Zero') return p.stock == 0;
       if (_selectedCategoryFilter == 'Scheme') return p.scheme != null;
-      return p.brand == _selectedCategoryFilter;
+      return p.brand == _selectedCategoryFilter || p.category == _selectedCategoryFilter;
     }).toList();
 
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(14),
-            physics: const BouncingScrollPhysics(),
-            children: [
-              // Supplier Summary Card
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: cardBorderColor),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.factory_outlined, color: primaryBlue, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            sup.name,
-                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: primaryDarkBlue),
-                          ),
-                          Text(
-                            'Ship to: ${adr.type}',
-                            style: const TextStyle(fontSize: 11, color: secondaryTextColor),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => _currentStep = 0),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: const Text('Change', style: TextStyle(color: primaryBlue, fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              // Search Bar Field
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: cardBorderColor),
-                ),
-                child: TextField(
-                  onChanged: (val) => setState(() => _searchQuery = val),
-                  decoration: const InputDecoration(
-                    hintText: 'Search product name, brand or MRP',
-                    hintStyle: TextStyle(fontSize: 13, color: secondaryTextColor),
-                    prefixIcon: Icon(Icons.search_rounded, color: secondaryTextColor, size: 20),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
+          child: RefreshIndicator(
+            onRefresh: _fetchProducts,
+            color: primaryBlue,
+            child: ListView(
+              padding: const EdgeInsets.all(14),
+              physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+              children: [
+                // Supplier Summary Card
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: cardBorderColor),
                   ),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              // Category Filter Chips
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: categories.map((cat) {
-                    final isSelected = _selectedCategoryFilter == cat;
-                    return Container(
-                      margin: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(cat),
-                        selected: isSelected,
-                        onSelected: (selected) {
-                          if (selected) {
-                            setState(() => _selectedCategoryFilter = cat);
-                          }
-                        },
-                        selectedColor: primaryDarkBlue,
-                        backgroundColor: Colors.white,
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          color: isSelected ? Colors.white : primaryDarkBlue,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          side: BorderSide(color: isSelected ? primaryDarkBlue : cardBorderColor),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.factory_outlined, color: primaryBlue, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              sup.name,
+                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: primaryDarkBlue),
+                            ),
+                            Text(
+                              'Ship to: ${adr.type}',
+                              style: const TextStyle(fontSize: 11, color: secondaryTextColor),
+                            ),
+                          ],
                         ),
                       ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Products Cards List
-              ...filteredProducts.map((product) => _buildProductCard(product)),
-
-              if (filteredProducts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(24.0),
-                  child: Center(
-                    child: Text('No products match your criteria.', style: TextStyle(color: secondaryTextColor)),
+                      TextButton(
+                        onPressed: () => setState(() => _currentStep = 0),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Change', style: TextStyle(color: primaryBlue, fontSize: 12, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
                   ),
                 ),
-            ],
+                const SizedBox(height: 10),
+
+                // Search Bar Field
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: cardBorderColor),
+                  ),
+                  child: TextField(
+                    onChanged: (val) => setState(() => _searchQuery = val),
+                    decoration: const InputDecoration(
+                      hintText: 'Search product name, SKU code or MRP',
+                      hintStyle: TextStyle(fontSize: 13, color: secondaryTextColor),
+                      prefixIcon: Icon(Icons.search_rounded, color: secondaryTextColor, size: 20),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Category Filter Chips
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: categories.map((cat) {
+                      final isSelected = _selectedCategoryFilter == cat;
+                      return Container(
+                        margin: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(cat),
+                          selected: isSelected,
+                          onSelected: (selected) {
+                            if (selected) {
+                              setState(() => _selectedCategoryFilter = cat);
+                            }
+                          },
+                          selectedColor: primaryDarkBlue,
+                          backgroundColor: Colors.white,
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            color: isSelected ? Colors.white : primaryDarkBlue,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            side: BorderSide(color: isSelected ? primaryDarkBlue : cardBorderColor),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Products Cards List
+                ...filteredProducts.map((product) => _buildProductCard(product)),
+
+                if (filteredProducts.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24.0),
+                    child: Center(
+                      child: Text('No products match your criteria.', style: TextStyle(color: secondaryTextColor)),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
 
@@ -1010,7 +1642,7 @@ class _OrderScreenState extends State<OrderScreen> {
                       style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: primaryDarkBlue),
                     ),
                     Text(
-                      '${product.brand} · UOM ${product.baseUom}',
+                      '${product.brand} · Code: ${product.code} · UOM ${product.baseUom}',
                       style: const TextStyle(fontSize: 11.5, color: secondaryTextColor),
                     ),
                   ],
@@ -1192,6 +1824,7 @@ class _OrderScreenState extends State<OrderScreen> {
     final adr = _addresses[_selectedAddressIndex];
     final calc = _calculateTotals();
 
+    final activeProducts = _apiProducts.isNotEmpty ? _apiProducts : _products;
     final selectedProductIds = _quantities.keys.where((id) => (_quantities[id] ?? 0) > 0).toList();
 
     return Column(
@@ -1220,7 +1853,8 @@ class _OrderScreenState extends State<OrderScreen> {
 
               // Selected Items
               ...selectedProductIds.map((id) {
-                final product = _products.firstWhere((p) => p.id == id);
+                final product = activeProducts.firstWhereOrNull((p) => p.id == id);
+                if (product == null) return const SizedBox.shrink();
                 final baseQty = _quantities[id] ?? 0;
                 final selectedUom = _getSelectedUom(product);
                 final multiplier = selectedUom.multiplier;
@@ -1339,17 +1973,56 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
 
               const SizedBox(height: 16),
+
+              // Error banner display if submission failed
+              if (_orderSubmitError != null) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFBE3E3),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFF87171)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline_rounded, color: Color(0xFFB42F2F), size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _orderSubmitError!,
+                          style: const TextStyle(fontSize: 12.5, color: Color(0xFFB42F2F)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              // Submit Order Button
               SizedBox(
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: calc.totalBaseUnits > 0 ? () => _submitOrder() : null,
+                  onPressed: (_isSubmittingOrder || calc.totalBaseUnits <= 0)
+                      ? null
+                      : () => _submitOrder(),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryBlue,
                     foregroundColor: Colors.white,
+                    disabledBackgroundColor: primaryBlue.withValues(alpha: 0.6),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('Submit order', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                  child: _isSubmittingOrder
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text(
+                          _orderSubmitError != null ? 'Retry submit order' : 'Submit order',
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                        ),
                 ),
               ),
             ],
@@ -1403,9 +2076,10 @@ class _OrderScreenState extends State<OrderScreen> {
     final res = _placedOrderResult!;
     final double netVal = res['net'] as double;
     final double discountVal = res['discount'] as double;
-    final String orderRef = res['ref'] as String;
+    final String orderNo = res['orderNumber'] as String? ?? res['ref'] as String;
+    final String statusStr = res['status'] as String? ?? 'PENDING';
+    final bool isReplayed = res['replayed'] as bool? ?? false;
     final List<String> freeRewards = List<String>.from(res['freeRewards'] ?? []);
-    final List<String> discountSavings = List<String>.from(res['discountSavings'] ?? []);
 
     final bool hasSavings = (discountVal > 0) || freeRewards.isNotEmpty;
 
@@ -1435,14 +2109,28 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                hasSavings ? 'Congratulations!' : 'Order placed',
+                hasSavings ? 'Congratulations!' : 'Order Placed Successfully',
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: primaryDarkBlue),
               ),
               const SizedBox(height: 4),
               Text(
-                hasSavings ? 'You unlocked scheme benefits on this order' : 'Sent to ${res['supplier']}',
+                hasSavings ? 'You unlocked scheme benefits on this order' : 'Order $orderNo sent to ${res['supplier']}',
                 style: const TextStyle(fontSize: 12.5, color: secondaryTextColor),
               ),
+              if (isReplayed) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF4D6),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'Replayed Order (Idempotency Handled)',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF8A5D00)),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
 
               if (hasSavings) ...[
@@ -1493,9 +2181,11 @@ class _OrderScreenState extends State<OrderScreen> {
                 ),
                 child: Column(
                   children: [
-                    _buildPreviewKvRow('Order reference', orderRef),
-                    _buildPreviewKvRow('Net value', _formatDoubleCurrency(netVal)),
-                    _buildPreviewKvRow('Status', 'Submitted', valColor: const Color(0xFF15774A), isLast: true),
+                    _buildPreviewKvRow('Order number', orderNo),
+                    if (res['sfaReference'] != null)
+                      _buildPreviewKvRow('SFA reference', res['sfaReference'].toString()),
+                    _buildPreviewKvRow('Total amount', _formatDoubleCurrency(netVal)),
+                    _buildPreviewKvRow('Status', statusStr.toUpperCase(), valColor: const Color(0xFF15774A), isLast: true),
                   ],
                 ),
               ),

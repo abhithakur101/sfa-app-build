@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'dart:async';
 import 'package:flutter_practice_sr_level/domain/usecases/verify_otp_usecase.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/verify_login_otp_usecase.dart';
+import 'package:flutter_practice_sr_level/domain/usecases/send_login_otp_usecase.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/forgot_password_usecase.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/login_usecase.dart';
 import 'package:flutter_practice_sr_level/routes/route_names.dart';
@@ -14,12 +15,14 @@ enum OtpFlowType { forgotPassword, login }
 class OtpVerificationViewModel extends GetxController {
   final VerifyOtpUseCase verifyOtpUseCase;
   final VerifyLoginOtpUseCase verifyLoginOtpUseCase;
+  final SendLoginOtpUseCase sendLoginOtpUseCase;
   final ForgotPasswordUseCase forgotPasswordUseCase;
   final LoginUseCase loginUseCase;
 
   OtpVerificationViewModel({
     required this.verifyOtpUseCase,
     required this.verifyLoginOtpUseCase,
+    required this.sendLoginOtpUseCase,
     required this.forgotPasswordUseCase,
     required this.loginUseCase,
   });
@@ -27,12 +30,12 @@ class OtpVerificationViewModel extends GetxController {
   late OtpFlowType flowType;
   late String identifier;
   late String maskedIdentifier;
-  late String tenantCode; // Optional, used for legacy resend if needed
+  late String tenantCode; // Optional
   User? loginUser; // Store user data passed from login screen
   String? challengeId;
 
-  final otpControllers = List.generate(5, (index) => TextEditingController());
-  final otpFocusNodes = List.generate(5, (index) => FocusNode());
+  final otpControllers = List.generate(6, (index) => TextEditingController());
+  final otpFocusNodes = List.generate(6, (index) => FocusNode());
 
   final isLoading = false.obs;
   final expiryCountdown = 60.obs;
@@ -73,12 +76,15 @@ class OtpVerificationViewModel extends GetxController {
     });
   }
 
+  // Triggered on Verify Button tap or completing 6-digit OTP entry
   Future<void> verifyOtp() async {
+    if (isLoading.value) return;
+
     String otp = otpControllers.map((c) => c.text).join();
-    if (otp.length < 5) {
+    if (otp.length < 6) {
       Get.snackbar(
         "Error",
-        "Please enter the full 5-digit code",
+        "Please enter the full 6-digit code",
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.red.shade50,
         colorText: Colors.red.shade900,
@@ -88,20 +94,8 @@ class OtpVerificationViewModel extends GetxController {
 
     isLoading.value = true;
     try {
-      if (flowType == OtpFlowType.forgotPassword) {
-        final data = await verifyOtpUseCase.execute(identifier, otp);
-        isLoading.value = false;
-        Get.toNamed(
-          RoutesName.reset_password_view,
-          arguments: {'identifier': identifier, 'resetToken': data.resetToken},
-        );
-      } else {
-        if (challengeId == null || challengeId!.isEmpty) {
-          throw Exception(
-            "Challenge session expired or missing. Please try again.",
-          );
-        }
-        // Verify Login OTP using challengeId
+      if (challengeId != null && challengeId!.isNotEmpty) {
+        // Verify OTP via POST /api/v1/auth/sfa/login-otp/verify
         final user = await verifyLoginOtpUseCase.execute(challengeId!, otp);
 
         // Save Session & User Data
@@ -124,7 +118,30 @@ class OtpVerificationViewModel extends GetxController {
         );
 
         isLoading.value = false;
-        Get.offAllNamed(RoutesName.dashboard_view);
+
+        if (flowType == OtpFlowType.forgotPassword || user.mustChangePassword) {
+          Get.toNamed(
+            RoutesName.reset_password_view,
+            arguments: {
+              'identifier': identifier,
+              'resetToken': user.accessToken,
+            },
+          );
+        } else {
+          Get.offAllNamed(RoutesName.dashboard_view);
+        }
+      } else if (flowType == OtpFlowType.forgotPassword) {
+        // Fallback for legacy verification if challengeId is missing
+        final data = await verifyOtpUseCase.execute(identifier, otp);
+        isLoading.value = false;
+        Get.toNamed(
+          RoutesName.reset_password_view,
+          arguments: {'identifier': identifier, 'resetToken': data.resetToken},
+        );
+      } else {
+        throw Exception(
+          "Challenge session expired or missing. Please try again.",
+        );
       }
     } catch (e) {
       isLoading.value = false;
@@ -142,12 +159,23 @@ class OtpVerificationViewModel extends GetxController {
     }
   }
 
+  // Resend OTP via POST /api/v1/auth/sfa/login-otp/send
   Future<void> resendOtp() async {
     if (resendCountdown.value > 0 || isLoading.value) return;
 
     isLoading.value = true;
     try {
-      final data = await forgotPasswordUseCase.execute(identifier);
+      final data = await sendLoginOtpUseCase.execute(identifier);
+      challengeId = data.challengeId;
+
+      // Clear existing input fields
+      for (var c in otpControllers) {
+        c.clear();
+      }
+      if (otpFocusNodes.isNotEmpty) {
+        otpFocusNodes[0].requestFocus();
+      }
+
       _startTimer(data.otpExpiresInSeconds, data.resendAfterSeconds);
 
       isLoading.value = false;
@@ -164,7 +192,13 @@ class OtpVerificationViewModel extends GetxController {
       if (errorMsg.startsWith("Exception: ")) {
         errorMsg = errorMsg.substring(11);
       }
-      Get.snackbar("Error", errorMsg, snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        "Error",
+        errorMsg,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade50,
+        colorText: Colors.red.shade900,
+      );
     }
   }
 

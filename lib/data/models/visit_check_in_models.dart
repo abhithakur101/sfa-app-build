@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+export 'visit_check_out_models.dart';
 
 /// Request body for POST /api/v1/sfa/visits/validate-location
 class ValidateLocationRequest {
@@ -27,37 +28,7 @@ class ValidateLocationRequest {
   }
 }
 
-/// Data payload for Validate Location response
-class ValidateLocationData {
-  final bool withinRange;
-  final double distanceM;
-  final double allowedRadiusM;
-  final double? customerLatitude;
-  final double? customerLongitude;
-  final String? message;
-
-  ValidateLocationData({
-    required this.withinRange,
-    required this.distanceM,
-    required this.allowedRadiusM,
-    this.customerLatitude,
-    this.customerLongitude,
-    this.message,
-  });
-
-  factory ValidateLocationData.fromJson(Map<String, dynamic> json) {
-    return ValidateLocationData(
-      withinRange: json['withinRange'] is bool ? json['withinRange'] as bool : false,
-      distanceM: (json['distanceM'] as num?)?.toDouble() ?? 0.0,
-      allowedRadiusM: (json['allowedRadiusM'] as num?)?.toDouble() ?? 100.0,
-      customerLatitude: (json['customerLatitude'] as num?)?.toDouble(),
-      customerLongitude: (json['customerLongitude'] as num?)?.toDouble(),
-      message: json['message']?.toString(),
-    );
-  }
-}
-
-/// Full response model for Validate Location API
+/// Response model for POST /api/v1/sfa/visits/validate-location
 class ValidateLocationResponse {
   final bool success;
   final String code;
@@ -84,43 +55,55 @@ class ValidateLocationResponse {
   }
 }
 
+class ValidateLocationData {
+  final bool withinRange;
+  final double distanceM;
+  final double allowedRadiusM;
+
+  ValidateLocationData({
+    required this.withinRange,
+    required this.distanceM,
+    required this.allowedRadiusM,
+  });
+
+  factory ValidateLocationData.fromJson(Map<String, dynamic> json) {
+    return ValidateLocationData(
+      withinRange: json['withinRange'] as bool? ?? false,
+      distanceM: (json['distanceM'] as num?)?.toDouble() ?? 0.0,
+      allowedRadiusM: (json['allowedRadiusM'] as num?)?.toDouble() ?? 100.0,
+    );
+  }
+}
+
 /// Common payload for Check-In responses
 class VisitCheckInData {
   final String visitId;
-  final String customerId;
+  final String status;
   final String checkInTime; // UTC timestamp string
+  final int durationSeconds;
   final double distanceM;
   final double allowedRadiusM;
   final String photoUrl;
-  final bool? customerLocationSaved;
-  final double? latitude;
-  final double? longitude;
 
   VisitCheckInData({
     required this.visitId,
-    required this.customerId,
+    required this.status,
     required this.checkInTime,
+    required this.durationSeconds,
     required this.distanceM,
     required this.allowedRadiusM,
     required this.photoUrl,
-    this.customerLocationSaved,
-    this.latitude,
-    this.longitude,
   });
 
   factory VisitCheckInData.fromJson(Map<String, dynamic> json) {
     return VisitCheckInData(
       visitId: json['visitId']?.toString() ?? '',
-      customerId: json['customerId']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'ACTIVE',
       checkInTime: json['checkInTime']?.toString() ?? '',
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
       distanceM: (json['distanceM'] as num?)?.toDouble() ?? 0.0,
       allowedRadiusM: (json['allowedRadiusM'] as num?)?.toDouble() ?? 100.0,
       photoUrl: json['photoUrl']?.toString() ?? '',
-      customerLocationSaved: json['customerLocationSaved'] is bool
-          ? json['customerLocationSaved'] as bool
-          : null,
-      latitude: (json['latitude'] as num?)?.toDouble(),
-      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 

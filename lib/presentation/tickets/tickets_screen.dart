@@ -5,7 +5,6 @@ import '../dashboard/dashboard_viewmodel.dart';
 import 'tickets_viewmodel.dart';
 import 'widgets/ticket_card.dart';
 import 'widgets/empty_state_widget.dart';
-import '../check_in/widgets/outside_radius_bottom_sheet.dart';
 
 import 'widgets/app_header_bar.dart';
 
@@ -22,10 +21,10 @@ class TicketsScreen extends StatelessWidget {
   static const Color bgColor = Color(0xFFF4F3F9);
 
   void _handleBackNavigation(BuildContext context) {
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    } else if (Get.isRegistered<DashboardViewModel>()) {
+    if (Get.isRegistered<DashboardViewModel>()) {
       Get.find<DashboardViewModel>().changeTabIndex(0);
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
     } else {
       Get.back();
     }
@@ -201,31 +200,153 @@ class TicketsScreen extends StatelessWidget {
               // 6. Content Cards List Area
               Expanded(
                 child: Obx(() {
-                  if (viewModel.state.value == TicketsState.loading) {
+                  if (viewModel.isCheckingActiveVisit.value ||
+                      viewModel.state.value == TicketsState.loading) {
                     return const Center(
-                      child: CircularProgressIndicator(color: blueColor),
-                    );
-                  }
-
-                  if(viewModel.state.value == TicketsState.error) {
-                    return Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text(
-                            'Failed to load visit data',
-                            style: TextStyle(color: slateColor, fontSize: 14, fontWeight: FontWeight.w600),
-                          ),
-                          const SizedBox(height: 12),
-                          ElevatedButton(
-                            onPressed: viewModel.fetchTickets,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: blueColor,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          CircularProgressIndicator(color: blueColor),
+                          SizedBox(height: 16),
+                          Text(
+                            'Checking active visit status...',
+                            style: TextStyle(
+                              color: slateColor,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w500,
                             ),
-                            child: const Text('Retry', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                           ),
                         ],
+                      ),
+                    );
+                  }
+
+                  if (viewModel.state.value == TicketsState.error) {
+                    final errText = viewModel.activeVisitErrorMessage.value ??
+                        'Failed to load visit data';
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24.0),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              color: Colors.redAccent,
+                              size: 44,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              errText,
+                              style: const TextStyle(
+                                color: inkColor,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: viewModel.fetchTickets,
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Retry'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: blueColor,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  if (viewModel.hasActiveVisit.value &&
+                      viewModel.activeVisit.value != null) {
+                    final active = viewModel.activeVisit.value!;
+                    return Center(
+                      child: Container(
+                        margin: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: lineColor),
+                          boxShadow: [
+                            BoxShadow(
+                              color: blueColor.withValues(alpha: 0.08),
+                              blurRadius: 16,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: const BoxDecoration(
+                                color: blue50Color,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.storefront_rounded,
+                                color: blueColor,
+                                size: 36,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Active Visit In Progress',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: inkColor,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              active.customerName ?? 'Customer Visit',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: blueColor,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 44,
+                              child: ElevatedButton(
+                                onPressed: () {
+                                  viewModel.fetchTickets();
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: blueColor,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Resume Visit',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   }

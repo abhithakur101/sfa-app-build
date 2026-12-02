@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../data/models/active_visit_response.dart';
 import '../../domain/entities/outlet.dart';
 import '../../domain/usecases/get_tickets_usecase.dart';
+import '../../routes/route_names.dart';
+import '../dashboard/dashboard_viewmodel.dart';
 
 enum TicketsState { loading, success, error }
 
@@ -25,6 +28,12 @@ class TicketsViewModel extends GetxController {
   
   final state = TicketsState.loading.obs;
   bool _hasFetched = false;
+
+  // Active Visit States
+  final isCheckingActiveVisit = false.obs;
+  final hasActiveVisit = false.obs;
+  final activeVisit = Rxn<ActiveVisitInfo>();
+  final activeVisitErrorMessage = RxnString();
 
   // Pagination for unplanned tickets
   int _currentPage = 0;
@@ -52,8 +61,6 @@ class TicketsViewModel extends GetxController {
         }
       }
     });
-
-    fetchTickets();
   }
 
   @override
@@ -64,7 +71,7 @@ class TicketsViewModel extends GetxController {
   }
 
   void fetchTicketsIfNotFetched() {
-    if (!_hasFetched) {
+    if (!_hasFetched || hasActiveVisit.value) {
       fetchTickets();
     }
   }
@@ -72,11 +79,34 @@ class TicketsViewModel extends GetxController {
   Future<void> fetchTickets() async {
     _hasFetched = true;
     state.value = TicketsState.loading;
-    plannedTickets.clear();
-    unplannedTickets.clear();
-    _allUnplannedTickets.clear();
+    isCheckingActiveVisit.value = true;
+    activeVisitErrorMessage.value = null;
 
     try {
+      // 1. Call Active Visit API automatically when employee opens Visit module
+      final activeRes = await getTicketsUseCase.executeActiveVisit();
+
+      if (activeRes.hasActiveVisit && activeRes.activeVisit != null) {
+        hasActiveVisit.value = true;
+        activeVisit.value = activeRes.activeVisit;
+        isCheckingActiveVisit.value = false;
+        state.value = TicketsState.success;
+
+        // Automatically navigate directly to Visit In Progress screen
+        _navigateToActiveVisit(activeRes.activeVisit!);
+        return;
+      }
+
+      // No Active Visit
+      hasActiveVisit.value = false;
+      activeVisit.value = null;
+      isCheckingActiveVisit.value = false;
+
+      // 2. Fetch Planned & Unplanned lists
+      plannedTickets.clear();
+      unplannedTickets.clear();
+      _allUnplannedTickets.clear();
+
       _currentPage = 0;
       _hasMore = true;
       final dateStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
@@ -98,12 +128,63 @@ class TicketsViewModel extends GetxController {
       _applyFilterAndSearch();
       state.value = TicketsState.success;
     } catch (e) {
+      isCheckingActiveVisit.value = false;
+      activeVisitErrorMessage.value = 'Failed to check active visit status. Please try again.';
       state.value = TicketsState.error;
     }
   }
 
+  void _navigateToActiveVisit(ActiveVisitInfo active) {
+    final visitId = active.visitId ?? '';
+    if (visitId.isEmpty) return;
+
+    final outlet = Outlet(
+      id: active.customerUuid ?? visitId,
+      firstName: active.customerName ?? 'Active Customer',
+      firmName: active.customerName ?? 'Active Customer',
+      customerType: active.visitType ?? 'PLANNED',
+      lastName: '',
+      mobileNumber: '',
+      email: '',
+      address: '',
+      state: '',
+      district: '',
+      city: '',
+      pinCode: '',
+      photos: [],
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (Get.currentRoute == RoutesName.visit_details_view) {
+        return;
+      }
+
+      final navResult = await Get.toNamed(
+        RoutesName.visit_details_view,
+        arguments: {
+          'visitId': visitId,
+          'activeVisit': active,
+          'outlet': outlet,
+        },
+      );
+
+      if (navResult == 'CHECK_OUT_SUCCESS') {
+        hasActiveVisit.value = false;
+        activeVisit.value = null;
+        if (Get.isRegistered<DashboardViewModel>()) {
+          Get.find<DashboardViewModel>().changeTabIndex(0);
+        }
+      } else {
+        // Navigated back via app/hardware back button
+        if (Get.isRegistered<DashboardViewModel>()) {
+          Get.find<DashboardViewModel>().changeTabIndex(0);
+        }
+      }
+    });
+  }
+
   Future<void> loadMoreUnplannedTickets() async {
-    if (isLoadingMore.value || !_hasMore) return;
+    if (isLoadingMore.value || !_hasMore || hasActiveVisit.value) return;
 
     isLoadingMore.value = true;
     _currentPage++;

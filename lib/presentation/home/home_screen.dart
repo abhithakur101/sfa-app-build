@@ -156,14 +156,36 @@ class HomeScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Obx(
-                            () => Text(
-                              'Today – ${viewModel.currentDate.value}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.white.withValues(alpha: 0.90),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
+                            () {
+                              final desig = viewModel.designation.value;
+                              final code = viewModel.employeeCode.value;
+                              final empInfo = desig.isNotEmpty
+                                  ? (code.isNotEmpty ? '$desig · $code' : desig)
+                                  : '';
+
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (empInfo.isNotEmpty)
+                                    Text(
+                                      empInfo,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.white.withValues(alpha: 0.85),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  Text(
+                                    'Today – ${viewModel.currentDate.value}',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: Colors.white.withValues(alpha: 0.90),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -218,20 +240,22 @@ class HomeScreen extends StatelessWidget {
                       color: Colors.black.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.wb_sunny_outlined, color: Colors.yellow, size: 12),
-                        SizedBox(width: 4),
-                        Text(
-                          '28°C Vijay Nagar',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
+                    child: Obx(
+                      () => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.wb_sunny_outlined, color: Colors.yellow, size: 12),
+                          const SizedBox(width: 4),
+                          Text(
+                            '28°C ${viewModel.beatName.value.isNotEmpty ? viewModel.beatName.value : "Vijay Nagar"}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

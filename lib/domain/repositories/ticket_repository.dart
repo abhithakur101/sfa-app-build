@@ -1,9 +1,13 @@
+import 'package:flutter_practice_sr_level/data/models/visit_check_in_models.dart';
+import 'package:flutter_practice_sr_level/data/models/active_visit_response.dart';
 import '../entities/outlet.dart';
 import '../entities/paginated_outlets.dart';
-import '../../data/models/visit_check_in_models.dart';
 
 abstract class TicketRepository {
+  Future<ActiveVisitResponse> getActiveVisit();
+
   Future<List<Outlet>> getPlannedTickets();
+
   Future<PaginatedOutlets> getUnplannedTickets({
     required String date,
     int page = 0,
@@ -39,5 +43,16 @@ abstract class TicketRepository {
     required String photoCapturedAt,
     bool isMockLocation = false,
     String? deviceId,
+  });
+
+  Future<VisitCheckOutResponse> checkOutVisit({
+    required String visitId,
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+    required String capturedAt,
+    required List<String> photoPaths,
+    bool isMockLocation = false,
+    String? notes,
   });
 }

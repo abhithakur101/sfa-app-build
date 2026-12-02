@@ -221,7 +221,18 @@ class _HomeTabContentState extends State<HomeTabContent>
       VoidCallback? action;
       bool isCheckIn;
 
-      if (isCheckedOut) {
+      if(viewModel.staleOpenFromPreviousDay.value) {
+        title = 'Previous Day Open';
+        subtitle = 'Please check out from previous day';
+        buttonLabel = 'Check Out';
+        action = (viewModel.canCheckOut.value == false)
+            ? null
+            : () => Get.toNamed(
+                  RoutesName.attendance_camera_view,
+                  arguments: {'isCheckIn': false},
+                );
+        isCheckIn = false;
+      } else if (isCheckedOut) {
         title = 'Checked Out';
         subtitle = 'Day completed';
         buttonLabel = 'Completed';
@@ -232,19 +243,23 @@ class _HomeTabContentState extends State<HomeTabContent>
         timeText = '';
         subtitle = 'Working hours in progress';
         buttonLabel = 'End Day';
-        action = () => Get.toNamed(
-          RoutesName.attendance_camera_view,
-          arguments: {'isCheckIn': false},
-        );
+        action = (viewModel.canCheckOut.value == false)
+            ? null
+            : () => Get.toNamed(
+                  RoutesName.attendance_camera_view,
+                  arguments: {'isCheckIn': false},
+                );
         isCheckIn = false;
       } else {
         title = 'Not Started';
         subtitle = 'Start working hours';
         buttonLabel = 'Start Day';
-        action = () => Get.toNamed(
-          RoutesName.attendance_camera_view,
-          arguments: {'isCheckIn': true},
-        );
+        action = (viewModel.canCheckIn.value == false)
+            ? null
+            : () => Get.toNamed(
+                  RoutesName.attendance_camera_view,
+                  arguments: {'isCheckIn': true},
+                );
         isCheckIn = true;
       }
 
@@ -426,30 +441,32 @@ class _HomeTabContentState extends State<HomeTabContent>
         ),
         SizedBox(
           height: 185,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            physics: const BouncingScrollPhysics(),
-            children: [
-              _buildBusinessCard(
-                'Distributor',
-                'Primary Sales',
-                viewModel.revenue.value,
-                '1,50,000',
-                '3 Orders',
-                '2 Pending',
-                primaryBlue,
-              ),
-              _buildBusinessCard(
-                'Retailer',
-                'Secondary Sales',
-                '72,500',
-                '1,00,000',
-                '9 Orders',
-                '6 Pending',
-                primaryBlue,
-              ),
-            ],
+          child: Obx(
+            () => ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              physics: const BouncingScrollPhysics(),
+              children: [
+                _buildBusinessCard(
+                  'Distributor',
+                  'Primary Sales',
+                  viewModel.revenue.value,
+                  '1,50,000',
+                  '${viewModel.ordersCountVal.value ?? 3} Orders',
+                  '2 Pending',
+                  primaryBlue,
+                ),
+                _buildBusinessCard(
+                  'Retailer',
+                  'Secondary Sales',
+                  '72,500',
+                  '1,00,000',
+                  '9 Orders',
+                  '6 Pending',
+                  primaryBlue,
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -565,207 +582,227 @@ class _HomeTabContentState extends State<HomeTabContent>
   }
 
   Widget _buildTodaysJourney(HomeViewModel viewModel) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF4F3F9),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: lineColor),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: const BoxDecoration(
-                  color: softBlueBg,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.map_outlined,
-                  color: primaryBlue,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text(
-                    "Today's Journey",
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: primaryDarkBlue,
-                    ),
-                  ),
-                  Text(
-                    "Track & Plan Route",
-                    style: TextStyle(fontSize: 10, color: Colors.black45),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Obx(() {
+      final js = viewModel.journeySummary.value;
+      final planStr = viewModel.plannedVisitsCount.value != null
+          ? viewModel.plannedVisitsCount.value.toString()
+          : (js?.planned != null ? js!.planned.toString() : '50');
+      final doneStr = viewModel.completedVisitsCount.value != null
+          ? viewModel.completedVisitsCount.value.toString()
+          : (js?.done != null ? js!.done.toString() : '33');
+      final prodStr = js?.productive != null ? js!.productive.toString() : '20';
+      final unplStr = viewModel.unplannedVisitsCount.value != null
+          ? viewModel.unplannedVisitsCount.value.toString()
+          : (js?.unplanned != null ? js!.unplanned.toString() : '04');
+      final missStr = js?.missed != null ? js!.missed.toString() : '02';
+
+      final nextName = js?.nextOutletName ?? 'MSA Auto Parts';
+      final nextArea = js?.nextOutletArea ?? 'Near MP Nagar';
+      final nextDist = js?.distanceKm != null ? '${js!.distanceKm} KM' : '2.3 KM';
+      final nextEta = js?.etaMins != null ? 'ETA ${js!.etaMins} min' : 'ETA 8 min';
+
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF4F3F9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: lineColor),
+        ),
+        child: Column(
+          children: [
+            Row(
               children: [
-                Expanded(
-                  flex: 5,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Start now',
-                        style: TextStyle(
-                          color: primaryBlue,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: _buildJourneyMetric(
-                              'Plan',
-                              '50',
-                              primaryDarkBlue,
-                            ),
-                          ),
-                          Expanded(
-                            child: _buildJourneyMetric(
-                              'Done',
-                              '33',
-                              Colors.green,
-                            ),
-                          ),
-                          Expanded(
-                            child: _buildJourneyMetric(
-                              'Prod',
-                              '20',
-                              primaryBlue,
-                            ),
-                          ),
-                          Expanded(
-                            child: _buildJourneyMetric(
-                              'Unpl',
-                              '04',
-                              Colors.orange,
-                            ),
-                          ),
-                          Expanded(
-                            child: _buildJourneyMetric(
-                              'Miss',
-                              '02',
-                              Colors.red,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.green,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text(
-                              'NEXT',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: const [
-                                Text(
-                                  'MSA Auto Parts',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 11,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  'Near MP Nagar',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    color: Colors.black54,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: const [
-                              Text(
-                                '2.3 KM',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 10,
-                                  color: Colors.green,
-                                ),
-                              ),
-                              Text(
-                                'ETA 8 min',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: Colors.black54,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: const BoxDecoration(
+                    color: softBlueBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.map_outlined,
+                    color: primaryBlue,
+                    size: 20,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 3,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
-                          Icon(Icons.location_on, color: Colors.red, size: 20),
-                          Text('Map View', style: TextStyle(fontSize: 9)),
-                        ],
+                const SizedBox(width: 14),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text(
+                      "Today's Journey",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: primaryDarkBlue,
                       ),
                     ),
-                  ),
+                    Text(
+                      "Track & Plan Route",
+                      style: TextStyle(fontSize: 10, color: Colors.black45),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
+            const SizedBox(height: 12),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Start now',
+                          style: TextStyle(
+                            color: primaryBlue,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: _buildJourneyMetric(
+                                'Plan',
+                                planStr,
+                                primaryDarkBlue,
+                              ),
+                            ),
+                            Expanded(
+                              child: _buildJourneyMetric(
+                                'Done',
+                                doneStr,
+                                Colors.green,
+                              ),
+                            ),
+                            Expanded(
+                              child: _buildJourneyMetric(
+                                'Prod',
+                                prodStr,
+                                primaryBlue,
+                              ),
+                            ),
+                            Expanded(
+                              child: _buildJourneyMetric(
+                                'Unpl',
+                                unplStr,
+                                Colors.orange,
+                              ),
+                            ),
+                            Expanded(
+                              child: _buildJourneyMetric(
+                                'Miss',
+                                missStr,
+                                Colors.red,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.green,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'NEXT',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    nextName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    nextArea,
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      color: Colors.black54,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  nextDist,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 10,
+                                    color: Colors.green,
+                                  ),
+                                ),
+                                Text(
+                                  nextEta,
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.black54,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: const [
+                            Icon(Icons.location_on, color: Colors.red, size: 20),
+                            Text('Map View', style: TextStyle(fontSize: 9)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildJourneyMetric(String label, String value, Color color) {
@@ -790,167 +827,192 @@ class _HomeTabContentState extends State<HomeTabContent>
   }
 
   Widget _buildTodaysTarget(HomeViewModel viewModel) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: const BoxDecoration(
-                        color: softBlueBg,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.track_changes_outlined,
-                        color: primaryBlue,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text(
-                            "Today's Target",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                              color: primaryDarkBlue,
-                            ),
-                          ),
-                          Text(
-                            "Track progress. Stay consistent.",
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Colors.black45,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.calendar_today_rounded,
-                      size: 14,
-                      color: primaryBlue,
-                    ),
-                    SizedBox(width: 6),
-                    Text(
-                      'Pick Date',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.black87,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox(
-                    width: 90,
-                    height: 90,
-                    child: CircularProgressIndicator(
-                      value: 0.75,
-                      strokeWidth: 10,
-                      backgroundColor: Colors.grey.shade100,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        primaryBlue,
-                      ),
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Text(
-                        '75%',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
+    return Obx(() {
+      final targetStr = viewModel.targetRevenue.value != '0.0'
+          ? viewModel.targetRevenue.value
+          : (viewModel.targetKpisData.value?.unplannedRevenue != null
+              ? viewModel.targetKpisData.value!.unplannedRevenue!.round().toString()
+              : '2,80,000');
+
+      final achievedVal = viewModel.salesCurrentVal.value != null
+          ? viewModel.salesCurrentVal.value!.round()
+          : 80000;
+
+      final achievedStr = achievedVal.toString();
+      final remainingStr = viewModel.salesPreviousVal.value != null
+          ? viewModel.salesPreviousVal.value!.round().toString()
+          : '28,000';
+
+      final pctStr = viewModel.salesChangePercentVal.value != null
+          ? '${viewModel.salesChangePercentVal.value}%'
+          : '75%';
+
+      final double pctProgress = viewModel.salesChangePercentVal.value != null
+          ? (viewModel.salesChangePercentVal.value! / 100.0).clamp(0.0, 1.0)
+          : 0.75;
+
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.grey.shade200),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: const BoxDecoration(
+                          color: softBlueBg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.track_changes_outlined,
+                          color: primaryBlue,
+                          size: 20,
                         ),
                       ),
-                      Text(
-                        'ACHIEVED',
-                        style: TextStyle(
-                          fontSize: 9,
-                          color: Colors.black54,
-                          fontWeight: FontWeight.bold,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            Text(
+                              "Today's Target",
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                color: primaryDarkBlue,
+                              ),
+                            ),
+                            Text(
+                              "Track progress. Stay consistent.",
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.black45,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                ],
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.calendar_today_rounded,
+                        size: 14,
+                        color: primaryBlue,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'Pick Date',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.black87,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Stack(
+                  alignment: Alignment.center,
                   children: [
-                    _buildTargetRow(
-                      'TARGET',
-                      '2,80,000',
-                      primaryBlue,
-                      '+2.1%',
+                    SizedBox(
+                      width: 90,
+                      height: 90,
+                      child: CircularProgressIndicator(
+                        value: pctProgress,
+                        strokeWidth: 10,
+                        backgroundColor: Colors.grey.shade100,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          primaryBlue,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                    _buildTargetRow(
-                      'ACHIEVED',
-                      '80,000',
-                      Colors.green,
-                      '+3.7%',
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          pctStr,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const Text(
+                          'ACHIEVED',
+                          style: TextStyle(
+                            fontSize: 9,
+                            color: Colors.black54,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    _buildTargetRow('REMAINING', '28,000', Colors.red, '-4.1%'),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTargetRow(
+                        'TARGET',
+                        targetStr,
+                        primaryBlue,
+                        '+2.1%',
+                      ),
+                      const SizedBox(height: 8),
+                      _buildTargetRow(
+                        'ACHIEVED',
+                        achievedStr,
+                        Colors.green,
+                        '+3.7%',
+                      ),
+                      const SizedBox(height: 8),
+                      _buildTargetRow('REMAINING', remainingStr, Colors.red, '-4.1%'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildTargetRow(
@@ -994,147 +1056,64 @@ class _HomeTabContentState extends State<HomeTabContent>
   }
 
   Widget _buildUnplannedVisits(HomeViewModel viewModel) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF0F5),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFFFD4E5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.warning_amber_rounded,
-                      color: Colors.redAccent,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text(
-                            "Unplanned Visits",
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
-                          ),
-                          Text(
-                            "Track and convert unexpected client stops",
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: Colors.black54,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: primaryBlue),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'Unplanned',
-                  style: TextStyle(
-                    color: primaryBlue,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              Expanded(
-                child: _buildUnplannedMetric('3', 'Dist.', Icons.business),
-              ),
-              Expanded(
-                child: _buildUnplannedMetric('5', 'Retail', Icons.store),
-              ),
-              Expanded(child: _buildUnplannedMetric('1', 'Mech.', Icons.build)),
-              Expanded(
-                child: _buildUnplannedMetric(
-                  '5',
-                  'Prod.',
-                  Icons.track_changes,
-                  color: primaryBlue,
-                ),
-              ),
-              Expanded(
-                child: _buildUnplannedMetric('4', 'Orders', Icons.shopping_bag),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [primaryDarkBlue, primaryBlue],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
+    return Obx(() {
+      final unplCount = viewModel.unplannedVisitsCount.value != null
+          ? viewModel.unplannedVisitsCount.value.toString()
+          : (viewModel.targetKpisData.value?.unplannedVisits != null
+              ? viewModel.targetKpisData.value!.unplannedVisits.toString()
+              : '3');
+
+      final prodCount = viewModel.targetKpisData.value?.productiveOutlets?.productive != null
+          ? viewModel.targetKpisData.value!.productiveOutlets!.productive.toString()
+          : '5';
+
+      final ordersStr = viewModel.ordersCountVal.value != null
+          ? viewModel.ordersCountVal.value.toString()
+          : '4';
+
+      final unplRev = viewModel.targetKpisData.value?.unplannedRevenue != null
+          ? '₹${viewModel.targetKpisData.value!.unplannedRevenue!.round()} Generated'
+          : '₹68,000 Generated';
+
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF0F5),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFFFD4E5)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.currency_rupee,
-                          color: Colors.white,
-                          size: 16,
-                        ),
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        color: Colors.redAccent,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: const [
                             Text(
-                              'UNPLANNED REVENUE',
+                              "Unplanned Visits",
                               style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 9,
+                                fontSize: 15,
                                 fontWeight: FontWeight.bold,
+                                color: Colors.black87,
                               ),
                             ),
                             Text(
-                              '₹68,000 Generated',
+                              "Track and convert unexpected client stops",
                               style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 9,
+                                color: Colors.black54,
                               ),
                             ),
                           ],
@@ -1146,15 +1125,16 @@ class _HomeTabContentState extends State<HomeTabContent>
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: 10,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: primaryBlue),
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Text(
-                    'Details >',
+                    'Unplanned',
                     style: TextStyle(
                       color: primaryBlue,
                       fontSize: 10,
@@ -1164,10 +1144,112 @@ class _HomeTabContentState extends State<HomeTabContent>
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Expanded(
+                  child: _buildUnplannedMetric(unplCount, 'Dist.', Icons.business),
+                ),
+                Expanded(
+                  child: _buildUnplannedMetric('5', 'Retail', Icons.store),
+                ),
+                Expanded(child: _buildUnplannedMetric('1', 'Mech.', Icons.build)),
+                Expanded(
+                  child: _buildUnplannedMetric(
+                    prodCount,
+                    'Prod.',
+                    Icons.track_changes,
+                    color: primaryBlue,
+                  ),
+                ),
+                Expanded(
+                  child: _buildUnplannedMetric(ordersStr, 'Orders', Icons.shopping_bag),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [primaryDarkBlue, primaryBlue],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.currency_rupee,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'UNPLANNED REVENUE',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                unplRev,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Text(
+                      'Details >',
+                      style: TextStyle(
+                        color: primaryBlue,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildUnplannedMetric(
@@ -1221,264 +1303,291 @@ class _HomeTabContentState extends State<HomeTabContent>
             ],
           ),
         ),
-        Container(
-          margin: const EdgeInsets.all(20),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: softBlueBg,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.business,
-                            color: primaryBlue,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Distributor',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                              color: primaryDarkBlue,
+        Obx(() {
+          final covPct = viewModel.coveragePercentVal.value;
+          final prodPct = viewModel.productivityPercentVal.value;
+          final covText = covPct != null ? '${covPct.round()}% Coverage' : '30% Coverage';
+          final covProgress = covPct != null ? (covPct / 100.0).clamp(0.0, 1.0) : 0.3;
+
+          final plannedStr = viewModel.plannedVisitsCount.value != null
+              ? viewModel.plannedVisitsCount.value.toString()
+              : '5';
+
+          return Container(
+            margin: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: softBlueBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.business,
+                              color: primaryBlue,
+                              size: 20,
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Distributor',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: primaryDarkBlue,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const Text(
-                    '30% Coverage',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      color: primaryDarkBlue,
+                    Text(
+                      covText,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        color: primaryDarkBlue,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              LinearProgressIndicator(
-                value: 0.3,
-                backgroundColor: Colors.grey.shade200,
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  primaryDarkBlue,
+                  ],
                 ),
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: _buildJourneyMetric('Planned', '5', Colors.black54),
+                const SizedBox(height: 12),
+                LinearProgressIndicator(
+                  value: covProgress,
+                  backgroundColor: Colors.grey.shade200,
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    primaryDarkBlue,
                   ),
-                  Expanded(
-                    child: _buildJourneyMetric('Visited', '3', Colors.green),
-                  ),
-                  Expanded(
-                    child: _buildJourneyMetric(
-                      'Prod',
-                      '3',
-                      primaryBlue,
+                  minHeight: 8,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: _buildJourneyMetric('Planned', plannedStr, Colors.black54),
                     ),
-                  ),
-                  Expanded(
-                    child: _buildJourneyMetric('Unpl', '0', Colors.orange),
-                  ),
-                  Expanded(
-                    child: _buildJourneyMetric('Missed', '1', Colors.red),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+                    Expanded(
+                      child: _buildJourneyMetric('Visited', '3', Colors.green),
+                    ),
+                    Expanded(
+                      child: _buildJourneyMetric(
+                        'Prod',
+                        prodPct != null ? '${prodPct.round()}%' : '3',
+                        primaryBlue,
+                      ),
+                    ),
+                    Expanded(
+                      child: _buildJourneyMetric('Unpl', '0', Colors.orange),
+                    ),
+                    Expanded(
+                      child: _buildJourneyMetric('Missed', '1', Colors.red),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
       ],
     );
   }
 
   Widget _buildMyPerformance(HomeViewModel viewModel) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Expanded(
-                child: Text(
-                  'MY PERFORMANCE',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+    return Obx(() {
+      final rankStr = viewModel.rankVal.value != null ? '#${viewModel.rankVal.value}' : '#3';
+      final growthStr = viewModel.salesChangePercentVal.value != null
+          ? '${viewModel.salesChangePercentVal.value}%'
+          : '6%';
+      final salesStr = viewModel.salesCurrentVal.value != null
+          ? '₹${viewModel.salesCurrentVal.value!.round()}'
+          : '92%';
+      final collectionStr = viewModel.collectionVal.value != null
+          ? '₹${viewModel.collectionVal.value!.round()}'
+          : '90%';
+      final newBizStr = viewModel.newBusinessVal.value != null
+          ? '₹${viewModel.newBusinessVal.value!.round()}'
+          : '78%';
+
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.grey.shade200),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const Expanded(
+                  child: Text(
+                    'MY PERFORMANCE',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: softBlueBg,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.emoji_events,
-                      color: primaryBlue,
-                      size: 16,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Rank',
-                        style: TextStyle(fontSize: 9, color: Colors.black54),
-                      ),
-                      Text(
-                        '#3',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: softBlueBg,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.bar_chart,
-                      color: primaryBlue,
-                      size: 16,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        '6%',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF16A34A),
-                        ),
-                      ),
-                      Text(
-                        'Growth vs Last\nMonth',
-                        style: TextStyle(fontSize: 8, color: Colors.black54, height: 1.15),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
-          Row(
-            children: [
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox(
-                    width: 110,
-                    height: 110,
-                    child: CircularProgressIndicator(
-                      value: 0.86,
-                      strokeWidth: 10,
-                      strokeCap: StrokeCap.round,
-                      backgroundColor: Colors.grey.shade100,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        primaryBlue,
-                      ),
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        '86',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                          color: primaryDarkBlue,
-                        ),
-                      ),
-                      Container(
-                        width: 40,
-                        height: 1,
-                        color: Colors.grey.shade300,
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                      ),
-                      const Text(
-                        '/100',
-                        style: TextStyle(fontSize: 12, color: Colors.black45),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(width: 32),
-              Expanded(
-                child: Column(
+                const SizedBox(width: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildPerformanceBar('Sales', 0.92, '92%', Icons.domain),
-                    const SizedBox(height: 12),
-                    _buildPerformanceBar('Coverage', 0.88, '88%', Icons.check_circle),
-                    const SizedBox(height: 12),
-                    _buildPerformanceBar('Productivity', 0.81, '81%', Icons.pie_chart),
-                    const SizedBox(height: 12),
-                    _buildPerformanceBar('Collection', 0.90, '90%', Icons.account_balance_wallet),
-                    const SizedBox(height: 12),
-                    _buildPerformanceBar('New Business', 0.78, '78%', Icons.trending_up),
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: softBlueBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.emoji_events,
+                        color: primaryBlue,
+                        size: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Rank',
+                          style: TextStyle(fontSize: 9, color: Colors.black54),
+                        ),
+                        Text(
+                          rankStr,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: softBlueBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.bar_chart,
+                        color: primaryBlue,
+                        size: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          growthStr,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF16A34A),
+                          ),
+                        ),
+                        const Text(
+                          'Growth vs Last\nMonth',
+                          style: TextStyle(fontSize: 8, color: Colors.black54, height: 1.15),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+              ],
+            ),
+            const SizedBox(height: 32),
+            Row(
+              children: [
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox(
+                      width: 110,
+                      height: 110,
+                      child: CircularProgressIndicator(
+                        value: 0.86,
+                        strokeWidth: 10,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: Colors.grey.shade100,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          primaryBlue,
+                        ),
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          '86',
+                          style: TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                            color: primaryDarkBlue,
+                          ),
+                        ),
+                        Container(
+                          width: 40,
+                          height: 1,
+                          color: Colors.grey.shade300,
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                        ),
+                        const Text(
+                          '/100',
+                          style: TextStyle(fontSize: 12, color: Colors.black45),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 32),
+                Expanded(
+                  child: Column(
+                    children: [
+                      _buildPerformanceBar('Sales', 0.92, salesStr, Icons.domain),
+                      const SizedBox(height: 12),
+                      _buildPerformanceBar('Coverage', 0.88, '88%', Icons.check_circle),
+                      const SizedBox(height: 12),
+                      _buildPerformanceBar('Productivity', 0.81, '81%', Icons.pie_chart),
+                      const SizedBox(height: 12),
+                      _buildPerformanceBar('Collection', 0.90, collectionStr, Icons.account_balance_wallet),
+                      const SizedBox(height: 12),
+                      _buildPerformanceBar('New Business', 0.78, newBizStr, Icons.trending_up),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildPerformanceBar(String label, double value, String percent, IconData icon) {

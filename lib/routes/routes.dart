@@ -16,6 +16,7 @@ import 'package:flutter_practice_sr_level/presentation/tickets/create_plan_viewm
 import 'package:flutter_practice_sr_level/presentation/tickets/customer_summary_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/customer_profile_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/visit_details_screen.dart';
+import 'package:flutter_practice_sr_level/presentation/tickets/visit_details_viewmodel.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/edit_profile_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/actions/collect_payment_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/actions/sales_return_screen.dart';
@@ -92,6 +93,7 @@ import 'package:flutter_practice_sr_level/data/datasource/remote/reports_api_ser
 import 'package:flutter_practice_sr_level/data/repositories/reports_repository_impl.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/login_usecase.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/forgot_password_usecase.dart';
+import 'package:flutter_practice_sr_level/domain/usecases/send_login_otp_usecase.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/verify_otp_usecase.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/verify_login_otp_usecase.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/update_password_usecase.dart';
@@ -143,6 +145,9 @@ class AppRoutes {
           () => VerifyLoginOtpUseCase(Get.find<AuthRepositoryImpl>()),
         );
         Get.lazyPut(
+          () => SendLoginOtpUseCase(Get.find<AuthRepositoryImpl>()),
+        );
+        Get.lazyPut(
           () => ForgotPasswordUseCase(Get.find<AuthRepositoryImpl>()),
         );
         Get.lazyPut(() => LoginUseCase(Get.find<AuthRepositoryImpl>()));
@@ -150,6 +155,7 @@ class AppRoutes {
           () => OtpVerificationViewModel(
             verifyOtpUseCase: Get.find<VerifyOtpUseCase>(),
             verifyLoginOtpUseCase: Get.find<VerifyLoginOtpUseCase>(),
+            sendLoginOtpUseCase: Get.find<SendLoginOtpUseCase>(),
             forgotPasswordUseCase: Get.find<ForgotPasswordUseCase>(),
             loginUseCase: Get.find<LoginUseCase>(),
           ),
@@ -200,6 +206,9 @@ class AppRoutes {
         Get.lazyPut(() => AuthApiService());
         Get.lazyPut(() => AuthRepositoryImpl(Get.find<AuthApiService>()));
         Get.lazyPut(
+          () => SendLoginOtpUseCase(Get.find<AuthRepositoryImpl>()),
+        );
+        Get.lazyPut(
           () => ForgotPasswordUseCase(Get.find<AuthRepositoryImpl>()),
         );
         Get.lazyPut(() => VerifyOtpUseCase(Get.find<AuthRepositoryImpl>()));
@@ -209,6 +218,7 @@ class AppRoutes {
         Get.lazyPut(
           () => ForgotPasswordViewModel(
             forgotPasswordUseCase: Get.find<ForgotPasswordUseCase>(),
+            sendLoginOtpUseCase: Get.find<SendLoginOtpUseCase>(),
             verifyOtpUseCase: Get.find<VerifyOtpUseCase>(),
             updatePasswordUseCase: Get.find<UpdatePasswordUseCase>(),
           ),
@@ -235,6 +245,9 @@ class AppRoutes {
     GetPage(
       name: RoutesName.visit_details_view,
       page: () => const VisitDetailsScreen(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => VisitDetailsViewModel());
+      }),
     ),
     GetPage(
       name: RoutesName.edit_profile_view,

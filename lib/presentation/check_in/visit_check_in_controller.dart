@@ -1,12 +1,10 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../data/datasource/remote/attendance_api_service.dart';
 import '../../data/datasource/remote/visit_plans_api_service.dart';
@@ -257,7 +255,7 @@ class VisitCheckInController extends GetxController {
 
         if (!withinRange.value) {
           state.value = CheckInState.outsideRadius;
-          statusMessage.value = res.data!.message ?? 'You are outside the allowed radius.';
+          statusMessage.value = res.message.isNotEmpty ? res.message : 'You are outside the allowed radius.';
         } else {
           state.value = CheckInState.locationFixed;
           statusMessage.value = 'Location fixed. You are within range.';
@@ -339,6 +337,8 @@ class VisitCheckInController extends GetxController {
     photoCapturedAtIso = '';
   }
 
+  bool _hasRetriedRegularCheckIn = false;
+
   /// 5. Submit Check-In (API 2 or API 3)
   Future<void> markVisit() async {
     if (isSubmitting.value) return;
@@ -407,11 +407,11 @@ class VisitCheckInController extends GetxController {
       Get.snackbar('Success', 'Visit marked successfully!');
     } catch (e) {
       if (e is VisitApiException) {
-        if (e.code == 'CUSTOMER_LOCATION_ALREADY_EXISTS') {
-          // Switch to normal location validation flow
+        if (e.code == 'CUSTOMER_LOCATION_ALREADY_EXISTS' && !_hasRetriedRegularCheckIn) {
+          _hasRetriedRegularCheckIn = true;
           isFirstTimeCheckIn.value = false;
           isSubmitting.value = false;
-          await _validateLocationWithServer();
+          await markVisit();
           return;
         } else if (e.code == 'OUT_OF_RADIUS') {
           withinRange.value = false;
@@ -423,7 +423,7 @@ class VisitCheckInController extends GetxController {
           return;
         } else if (e.code == 'DAY_CHECKIN_REQUIRED') {
           state.value = CheckInState.attendanceBlocked;
-          statusMessage.value = e.message;
+          statusMessage.value = 'Check in for the day first';
           isSubmitting.value = false;
           return;
         }
@@ -439,10 +439,12 @@ class VisitCheckInController extends GetxController {
   }
 
   void finishCheckIn() {
-    if (outlet.value != null) {
-      Get.offNamed('/visit_details_view', arguments: outlet.value);
-    } else {
-      Get.back();
-    }
+    Get.offNamed(
+      '/visit_details_view',
+      arguments: {
+        'visitId': visitId.value,
+        'outlet': outlet.value,
+      },
+    );
   }
 }

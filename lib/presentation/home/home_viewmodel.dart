@@ -6,9 +6,11 @@ import 'package:geolocator/geolocator.dart';
 import 'dart:ui' as ui;
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
+import 'package:intl/intl.dart';
 import '../../core/utils/shared_prefs_manager.dart';
 import '../../domain/repositories/attendance_repository.dart';
 import '../../data/models/attendance_request.dart';
+import '../../data/datasource/remote/dashboard_api_service.dart';
 
 // Top-level function for background isolate image processing
 Future<Uint8List?> _compressImageInIsolate(Uint8List originalBytes) async {
@@ -36,12 +38,66 @@ Future<Uint8List?> _compressImageInIsolate(Uint8List originalBytes) async {
 
 class HomeViewModel extends GetxController {
   final AttendanceRepository _attendanceRepository;
+  final DashboardApiService _dashboardApiService = DashboardApiService();
 
   HomeViewModel(this._attendanceRepository);
 
   final userName = 'User'.obs;
   final role = 'Field User'.obs;
   final currentDate = 'SAT 22 AUG'.obs;
+
+  // SFA Dashboard API Observables
+  final employeeCode = ''.obs;
+  final designation = ''.obs;
+  final beatName = ''.obs;
+
+  final canCheckIn = RxnBool();
+  final canCheckOut = RxnBool();
+  final staleOpenFromPreviousDay = false.obs;
+
+  // Summary Counters
+  final plannedVisitsCount = RxnNum();
+  final completedVisitsCount = RxnNum();
+  final inProgressVisitsCount = RxnNum();
+  final pendingVisitsCount = RxnNum();
+  final unplannedVisitsCount = RxnNum();
+  final ordersCountVal = RxnNum();
+  final ordersValueVal = RxnNum();
+
+  // Dynamic Lists & Data Objects
+  final todayBusinessItems = <TodayBusinessItem>[].obs;
+  final journeyItems = <JourneyItem>[].obs;
+  final journeySummary = Rxn<JourneySummary>();
+  final targetKpisData = Rxn<TargetKpisInfo>();
+
+  // Coverage Metrics
+  final coveragePlanned = RxnNum();
+  final coverageVisited = RxnNum();
+  final coverageProductive = RxnNum();
+  final coveragePercentVal = RxnNum();
+  final productivityPercentVal = RxnNum();
+
+  // Performance Metrics
+  final salesCurrentVal = RxnNum();
+  final salesPreviousVal = RxnNum();
+  final salesChangePercentVal = RxnNum();
+  final coverageCurrentVal = RxnNum();
+  final coveragePreviousVal = RxnNum();
+  final coverageChangePercentVal = RxnNum();
+  final productivityCurrentVal = RxnNum();
+  final productivityPreviousVal = RxnNum();
+  final productivityChangePercentVal = RxnNum();
+  final collectionVal = RxnNum();
+  final newBusinessVal = RxnNum();
+  final rankVal = RxnNum();
+
+  // Data Availability Flags
+  final ordersAvailable = true.obs;
+  final collectionAvailable = false.obs;
+  final newBusinessAvailable = false.obs;
+  final rankAvailable = false.obs;
+  final lateStatusAvailable = true.obs;
+  final targetsAvailable = false.obs;
 
   // SFA Data Observables
   final revenue = '14,715'.obs;
@@ -141,9 +197,162 @@ class HomeViewModel extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    try {
+      currentDate.value = DateFormat('EEE d MMM').format(DateTime.now()).toUpperCase();
+    } catch (_) {}
     loadUserData();
     updateMetricsForPeriod('Today');
     fetchTodayAttendanceStatus();
+    fetchDashboardHomeApi();
+  }
+
+  Future<void> fetchDashboardHomeApi() async {
+    try {
+      final response = await _dashboardApiService.getDashboardHome();
+      if (response.success && response.data != null) {
+        final data = response.data!;
+
+        // date
+        if (data.date != null && data.date!.isNotEmpty) {
+          try {
+            final parsed = DateTime.parse(data.date!);
+            currentDate.value = DateFormat('EEE d MMM').format(parsed).toUpperCase();
+          } catch (_) {
+            currentDate.value = data.date!;
+          }
+        }
+
+        // employee
+        if (data.employee != null) {
+          if (data.employee!.name != null && data.employee!.name!.isNotEmpty) {
+            userName.value = data.employee!.name!;
+          }
+          if (data.employee!.employeeCode != null) {
+            employeeCode.value = data.employee!.employeeCode!;
+          }
+          if (data.employee!.designation != null) {
+            designation.value = data.employee!.designation!;
+            role.value = data.employee!.designation!;
+          }
+        }
+
+        // beat
+        if (data.beat != null && data.beat!.name != null && data.beat!.name!.isNotEmpty) {
+          beatName.value = data.beat!.name!;
+        }
+
+        // attendance
+        if (data.attendance != null) {
+          if (data.attendance!.status != null && data.attendance!.status!.isNotEmpty) {
+            final rawStatus = data.attendance!.status!.toUpperCase().trim();
+            attendanceStatus.value = rawStatus;
+            if (rawStatus == 'CHECKED_IN' ||
+                rawStatus == 'MARKED' ||
+                rawStatus == 'PRESENT' ||
+                rawStatus == 'OPEN' ||
+                rawStatus == 'ACTIVE' ||
+                rawStatus == 'IN_PROGRESS') {
+              isDayStarted.value = true;
+              presentStatus.value = 'Marked';
+            } else if (rawStatus == 'NOT_MARKED') {
+              isDayStarted.value = false;
+              presentStatus.value = 'Not Marked';
+            } else if (rawStatus == 'CHECKED_OUT' ||
+                rawStatus == 'COMPLETED' ||
+                rawStatus == 'CLOSED') {
+              isDayStarted.value = false;
+              presentStatus.value = 'Checked Out';
+            }
+          }
+          canCheckIn.value = data.attendance!.canCheckIn;
+          canCheckOut.value = data.attendance!.canCheckOut;
+          staleOpenFromPreviousDay.value = data.attendance!.staleOpenFromPreviousDay ?? false;
+        }
+
+        // todaySummary
+        if (data.todaySummary != null) {
+          plannedVisitsCount.value = data.todaySummary!.plannedVisits;
+          completedVisitsCount.value = data.todaySummary!.completedVisits;
+          inProgressVisitsCount.value = data.todaySummary!.inProgressVisits;
+          pendingVisitsCount.value = data.todaySummary!.pendingVisits;
+          unplannedVisitsCount.value = data.todaySummary!.unplannedVisits;
+          ordersCountVal.value = data.todaySummary!.ordersCount;
+          ordersValueVal.value = data.todaySummary!.ordersValue;
+
+          if (plannedVisitsCount.value != null) {
+            final done = completedVisitsCount.value ?? 0;
+            visitsCount.value = '$done/${plannedVisitsCount.value}';
+          }
+          if (ordersCountVal.value != null) {
+            orderedCount.value = ordersCountVal.value.toString();
+          }
+        }
+
+        // todayBusiness
+        if (data.todayBusiness != null) {
+          todayBusinessItems.assignAll(data.todayBusiness!);
+        }
+
+        // journey
+        if (data.journey != null) {
+          journeyItems.assignAll(data.journey!);
+        }
+        if (data.journeySummary != null) {
+          journeySummary.value = data.journeySummary;
+        }
+
+        // targetKpis
+        if (data.targetKpis != null) {
+          targetKpisData.value = data.targetKpis;
+        }
+
+        // coverage
+        if (data.coverage != null) {
+          coveragePlanned.value = data.coverage!.plannedVisits;
+          coverageVisited.value = data.coverage!.visited;
+          coverageProductive.value = data.coverage!.productive;
+          coveragePercentVal.value = data.coverage!.coveragePercent;
+          productivityPercentVal.value = data.coverage!.productivityPercent;
+        }
+
+        // performance
+        if (data.performance != null) {
+          salesCurrentVal.value = data.performance!.sales?.current;
+          salesPreviousVal.value = data.performance!.sales?.previous;
+          salesChangePercentVal.value = data.performance!.sales?.changePercent;
+
+          if (salesCurrentVal.value != null) {
+            revenue.value = salesCurrentVal.value!.round().toString();
+          }
+
+          coverageCurrentVal.value = data.performance!.coverage?.current;
+          coveragePreviousVal.value = data.performance!.coverage?.previous;
+          coverageChangePercentVal.value = data.performance!.coverage?.changePercent;
+
+          productivityCurrentVal.value = data.performance!.productivity?.current;
+          productivityPreviousVal.value = data.performance!.productivity?.previous;
+          productivityChangePercentVal.value = data.performance!.productivity?.changePercent;
+
+          collectionVal.value = data.performance!.collection;
+          newBusinessVal.value = data.performance!.newBusiness;
+          rankVal.value = data.performance!.rank;
+        }
+
+        // dataAvailability
+        if (data.dataAvailability != null) {
+          ordersAvailable.value = data.dataAvailability!.orders;
+          collectionAvailable.value = data.dataAvailability!.collection;
+          newBusinessAvailable.value = data.dataAvailability!.newBusiness;
+          rankAvailable.value = data.dataAvailability!.rank;
+          lateStatusAvailable.value = data.dataAvailability!.lateStatus;
+          targetsAvailable.value = data.dataAvailability!.targets;
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error in fetchDashboardHomeApi: $e");
+      }
+    }
   }
 
   Future<void> fetchTodayAttendanceStatus() async {
@@ -342,6 +551,6 @@ class HomeViewModel extends GetxController {
   Future<void> refreshHome() async {
     loadUserData();
     await fetchTodayAttendanceStatus();
-    // In a real app, fetch updated SFA stats from API here
+    await fetchDashboardHomeApi();
   }
 }

@@ -8,9 +8,9 @@ class DashboardViewModel extends GetxController {
   void changeTabIndex(int index) {
     _selectedIndex.value = index;
     if (index == 2) {
-      // Lazy load tickets when Visits tab is selected
+      // Check Active Visit API & load tickets when Visit option is clicked
       if (Get.isRegistered<TicketsViewModel>()) {
-        Get.find<TicketsViewModel>().fetchTicketsIfNotFetched();
+        Get.find<TicketsViewModel>().fetchTickets();
       }
     }
   }
