@@ -4,6 +4,7 @@ import '../entities/outlet.dart';
 import '../entities/paginated_outlets.dart';
 
 abstract class TicketRepository {
+  ///developer by sagaar panse
   Future<ActiveVisitResponse> getActiveVisit();
 
   Future<List<Outlet>> getPlannedTickets();

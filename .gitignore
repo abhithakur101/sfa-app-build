@@ -43,3 +43,22 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Gradle generated files
+.gradle/
+**/build/
+
+# Flutter generated files
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+
+# IDE files
+.idea/
+
+# Gradle cache and distributions
+/gradle/wrapper/dists/
+.gradle/
+**/build/

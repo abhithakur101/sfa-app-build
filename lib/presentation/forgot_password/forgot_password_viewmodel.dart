@@ -26,7 +26,7 @@ class ForgotPasswordViewModel extends GetxController {
 
   // Step 1: Forget Password
   final phoneController = TextEditingController();
-  final selectedCountryCode = "+92".obs;
+  final selectedCountryCode = "+91".obs;
 
   // Validation Errors
   final phoneError = "".obs;
@@ -74,7 +74,7 @@ class ForgotPasswordViewModel extends GetxController {
     }
   }
 
-  // Step 1 Action - Send OTP via POST /api/v1/auth/sfa/login-otp/send
+  // Step 1 Action - Send Forgot Password OTP via POST /api/v1/auth/forgot-password/send-otp
   Future<void> sendOtp() async {
     if (isLoading.value) return;
 
@@ -93,17 +93,21 @@ class ForgotPasswordViewModel extends GetxController {
 
     isLoading.value = true;
     try {
-      final data = await sendLoginOtpUseCase.execute(phone);
+      debugPrint(
+        ">>> [ForgotPasswordViewModel] Triggering forgotPasswordUseCase for phone: $phone",
+      );
+      final data = await forgotPasswordUseCase.execute(phone);
 
       isLoading.value = false;
-      // Navigate to OTP verification screen with challenge details
+      // Navigate to OTP verification screen with forgot password details
       Get.toNamed(
         RoutesName.otp_view,
         arguments: {
           'flowType': OtpFlowType.forgotPassword,
           'identifier': phone,
-          'maskedIdentifier': phone,
-          'challengeId': data.challengeId,
+          'maskedIdentifier': data.maskedIdentifier.isNotEmpty
+              ? data.maskedIdentifier
+              : phone,
           'otpExpiresInSeconds': data.otpExpiresInSeconds,
           'resendAfterSeconds': data.resendAfterSeconds,
         },
@@ -114,6 +118,9 @@ class ForgotPasswordViewModel extends GetxController {
       if (errorMsg.startsWith("Exception: ")) {
         errorMsg = errorMsg.substring(11);
       }
+      debugPrint(
+        "!!! [ForgotPasswordViewModel] forgotPasswordUseCase failed: $errorMsg",
+      );
       Get.snackbar(
         "Error",
         errorMsg,

@@ -94,7 +94,17 @@ class OtpVerificationViewModel extends GetxController {
 
     isLoading.value = true;
     try {
-      if (challengeId != null && challengeId!.isNotEmpty) {
+      debugPrint(
+        ">>> [OtpVerificationViewModel] Verifying OTP for flow: $flowType, identifier: $identifier",
+      );
+      if (flowType == OtpFlowType.forgotPassword) {
+        final data = await verifyOtpUseCase.execute(identifier, otp);
+        isLoading.value = false;
+        Get.toNamed(
+          RoutesName.reset_password_view,
+          arguments: {'identifier': identifier, 'resetToken': data.resetToken},
+        );
+      } else if (challengeId != null && challengeId!.isNotEmpty) {
         // Verify OTP via POST /api/v1/auth/sfa/login-otp/verify
         final user = await verifyLoginOtpUseCase.execute(challengeId!, otp);
 
@@ -119,7 +129,7 @@ class OtpVerificationViewModel extends GetxController {
 
         isLoading.value = false;
 
-        if (flowType == OtpFlowType.forgotPassword || user.mustChangePassword) {
+        if (user.mustChangePassword) {
           Get.toNamed(
             RoutesName.reset_password_view,
             arguments: {
@@ -130,14 +140,6 @@ class OtpVerificationViewModel extends GetxController {
         } else {
           Get.offAllNamed(RoutesName.dashboard_view);
         }
-      } else if (flowType == OtpFlowType.forgotPassword) {
-        // Fallback for legacy verification if challengeId is missing
-        final data = await verifyOtpUseCase.execute(identifier, otp);
-        isLoading.value = false;
-        Get.toNamed(
-          RoutesName.reset_password_view,
-          arguments: {'identifier': identifier, 'resetToken': data.resetToken},
-        );
       } else {
         throw Exception(
           "Challenge session expired or missing. Please try again.",
@@ -149,6 +151,7 @@ class OtpVerificationViewModel extends GetxController {
       if (errorMsg.startsWith("Exception: ")) {
         errorMsg = errorMsg.substring(11);
       }
+      debugPrint("!!! [OtpVerificationViewModel] verifyOtp error: $errorMsg");
       Get.snackbar(
         "Error",
         errorMsg,
@@ -159,14 +162,23 @@ class OtpVerificationViewModel extends GetxController {
     }
   }
 
-  // Resend OTP via POST /api/v1/auth/sfa/login-otp/send
+  // Resend OTP
   Future<void> resendOtp() async {
     if (resendCountdown.value > 0 || isLoading.value) return;
 
     isLoading.value = true;
     try {
-      final data = await sendLoginOtpUseCase.execute(identifier);
-      challengeId = data.challengeId;
+      debugPrint(
+        ">>> [OtpVerificationViewModel] Resending OTP for flow: $flowType, identifier: $identifier",
+      );
+      if (flowType == OtpFlowType.forgotPassword) {
+        final data = await forgotPasswordUseCase.execute(identifier);
+        _startTimer(data.otpExpiresInSeconds, data.resendAfterSeconds);
+      } else {
+        final data = await sendLoginOtpUseCase.execute(identifier);
+        challengeId = data.challengeId;
+        _startTimer(data.otpExpiresInSeconds, data.resendAfterSeconds);
+      }
 
       // Clear existing input fields
       for (var c in otpControllers) {
@@ -175,8 +187,6 @@ class OtpVerificationViewModel extends GetxController {
       if (otpFocusNodes.isNotEmpty) {
         otpFocusNodes[0].requestFocus();
       }
-
-      _startTimer(data.otpExpiresInSeconds, data.resendAfterSeconds);
 
       isLoading.value = false;
       Get.snackbar(
@@ -192,6 +202,7 @@ class OtpVerificationViewModel extends GetxController {
       if (errorMsg.startsWith("Exception: ")) {
         errorMsg = errorMsg.substring(11);
       }
+      debugPrint("!!! [OtpVerificationViewModel] resendOtp error: $errorMsg");
       Get.snackbar(
         "Error",
         errorMsg,
