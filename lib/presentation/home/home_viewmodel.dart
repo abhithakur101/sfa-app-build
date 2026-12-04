@@ -11,6 +11,8 @@ import '../../core/utils/shared_prefs_manager.dart';
 import '../../domain/repositories/attendance_repository.dart';
 import '../../data/models/attendance_request.dart';
 import '../../data/datasource/remote/dashboard_api_service.dart';
+import '../controllers/employee_profile_controller.dart';
+import '../../data/models/employee_profile_model.dart';
 
 // Top-level function for background isolate image processing
 Future<Uint8List?> _compressImageInIsolate(Uint8List originalBytes) async {
@@ -403,6 +405,30 @@ class HomeViewModel extends GetxController {
     final savedRoles = SharedPrefsManager.getRoles();
     if (savedRoles.isNotEmpty) {
       role.value = savedRoles.join(', ');
+    }
+
+    // Sync from centralized EmployeeProfileController
+    final profileCtrl = EmployeeProfileController.instance;
+    ever(profileCtrl.profile, (EmployeeProfile? p) {
+      if (p != null) {
+        _applyProfileToHome(p);
+      }
+    });
+    if (profileCtrl.profile.value != null) {
+      _applyProfileToHome(profileCtrl.profile.value!);
+    }
+  }
+
+  void _applyProfileToHome(EmployeeProfile p) {
+    if (p.effectiveName.isNotEmpty && p.effectiveName != '-') {
+      userName.value = p.effectiveName;
+    }
+    if (p.formattedDesignation != '-') {
+      designation.value = p.formattedDesignation;
+      role.value = p.formattedDesignation;
+    }
+    if (p.formattedEmployeeCode != '-') {
+      employeeCode.value = p.formattedEmployeeCode;
     }
   }
 

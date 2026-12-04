@@ -54,6 +54,7 @@ class SelectCustomersViewModel extends GetxController {
           pinCode: '',
           photos: [],
           area: c.area,
+          alreadyVisited: c.isAlreadyVisited,
         );
       }).toList();
 

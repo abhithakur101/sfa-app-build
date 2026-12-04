@@ -5,6 +5,7 @@ import 'package:flutter_practice_sr_level/data/models/login_request.dart';
 import 'package:flutter_practice_sr_level/data/models/forgot_password_request.dart';
 import 'package:flutter_practice_sr_level/data/models/forgot_password_response.dart';
 import 'package:flutter_practice_sr_level/data/models/sfa_otp_models.dart';
+import 'package:flutter_practice_sr_level/data/models/employee_profile_model.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthApiService apiService;
@@ -65,5 +66,10 @@ class AuthRepositoryImpl implements AuthRepository {
     if (response.data == null || !response.data!.passwordReset) {
       throw Exception("Failed to reset password");
     }
+  }
+
+  @override
+  Future<EmployeeProfileResponse> getAuthMe() async {
+    return await apiService.getAuthMe();
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../domain/entities/outlet.dart';
 import '../../routes/route_names.dart';
 import 'favorites_viewmodel.dart';
 
@@ -368,19 +367,18 @@ class FavoritesScreen extends StatelessWidget {
                             shape: BoxShape.circle,
                             color: Color(0xFF171B78),
                           ),
-                          child: Center(
-                            child: Obx(
-                              () => Text(
-                                viewModel.userName.value.isNotEmpty
-                                    ? viewModel.userName.value[0].toUpperCase()
-                                    : 'G',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
+                          child: ClipOval(
+                            child: Obx(() {
+                              final photoUrl = viewModel.profilePhoto.value;
+                              if (photoUrl.isNotEmpty && photoUrl != '-' && photoUrl != 'null') {
+                                return Image.network(
+                                  photoUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => _buildInitialText(viewModel),
+                                );
+                              }
+                              return _buildInitialText(viewModel);
+                            }),
                           ),
                         ),
                       ),
@@ -497,6 +495,23 @@ class FavoritesScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildInitialText(FavoritesViewModel viewModel) {
+    return Center(
+      child: Obx(
+        () => Text(
+          viewModel.userName.value.isNotEmpty && viewModel.userName.value != '-'
+              ? viewModel.userName.value[0].toUpperCase()
+              : 'G',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
       ),
     );
   }

@@ -3,18 +3,15 @@ import 'package:get/get.dart';
 import '../../routes/route_names.dart';
 import 'profile_viewmodel.dart';
 
-/// Redesigned My Profile screen following the exact header style, blue theme,
-/// typography, and spacing of the More Options page (FavoritesScreen).
+/// My Profile screen displaying complete dynamic employee information from /auth/me.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  // Color Constants matching More Options Page (Add Outlet / SFA Theme)
-
-  // Color Constants matching Add Outlet Screen (HtmlColors)
+  // Color Constants matching SFA Theme
   static const Color primaryBlue = Color(0xFF555ABC); // Vibrant Primary Blue
   static const Color primaryDarkBlue = Color(0xFF17193F); // Deep Header Blue
   static const Color primaryLightBlue = Color(0xFF8B8ED3); // Light Accent Blue
-  static const Color bgColor = Color(0xFFF4F3F9); // Add Outlet Page Background
+  static const Color bgColor = Color(0xFFF4F3F9); // Background
   static const Color cardColor = Colors.white;
   static const Color inkColor = Color(0xFF17193F); // Dark Text Color
   static const Color slateColor = Color(0xFF6B6F93); // Muted Label Text Color
@@ -26,26 +23,37 @@ class ProfileScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: bgColor,
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // 1. Blue Hero Header matching More Options Page Header
-            _buildHeroHeader(context, viewModel),
+      body: RefreshIndicator(
+        onRefresh: () => viewModel.refreshProfile(),
+        color: primaryBlue,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            children: [
+              // 1. Blue Hero Header
+              _buildHeroHeader(context, viewModel),
 
-            // 2. Contact Information Card Section
-            _buildContactInfoCard(viewModel),
+              // 2. Contact Information Card Section
+              _buildContactInfoCard(viewModel),
 
-            // 3. Work Information Card Section
-            _buildWorkInfoCard(viewModel),
+              // 3. Work Information Card Section
+              _buildWorkInfoCard(viewModel),
 
-            const SizedBox(height: 30),
-          ],
+              // 4. Geography & Territory Card Section
+              _buildGeographyInfoCard(viewModel),
+
+              // 5. Personal Details Card Section
+              _buildPersonalDetailsCard(viewModel),
+
+              const SizedBox(height: 30),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // 1. Hero Header Section matching More Options Page
+  // 1. Hero Header Section
   Widget _buildHeroHeader(BuildContext context, ProfileViewModel viewModel) {
     final statusBarHeight = MediaQuery.of(context).padding.top;
 
@@ -183,19 +191,18 @@ class ProfileScreen extends StatelessWidget {
                             shape: BoxShape.circle,
                             color: Color(0xFF171B78),
                           ),
-                          child: Center(
-                            child: Obx(
-                              () => Text(
-                                viewModel.userName.value.isNotEmpty
-                                    ? viewModel.userName.value[0].toUpperCase()
-                                    : 'G',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
+                          child: ClipOval(
+                            child: Obx(() {
+                              final photoUrl = viewModel.profilePhoto.value;
+                              if (photoUrl.isNotEmpty && photoUrl != '-' && photoUrl != 'null') {
+                                return Image.network(
+                                  photoUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => _buildInitialText(viewModel),
+                                );
+                              }
+                              return _buildInitialText(viewModel);
+                            }),
                           ),
                         ),
                       ),
@@ -220,37 +227,65 @@ class ProfileScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
 
-                            // Role Chip
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.22),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.person_outline_rounded,
-                                    color: Colors.white,
-                                    size: 13,
+                            // Role Chip & Employee Code
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 2,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Obx(
-                                    () => Text(
-                                      viewModel.role.value,
-                                      style: const TextStyle(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.person_outline_rounded,
                                         color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                                        size: 13,
                                       ),
-                                    ),
+                                      const SizedBox(width: 4),
+                                      Obx(
+                                        () => Text(
+                                          viewModel.role.value,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                                Obx(
+                                  () => viewModel.employeeCode.value != '-'
+                                      ? Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(alpha: 0.22),
+                                            borderRadius: BorderRadius.circular(16),
+                                          ),
+                                          child: Text(
+                                            'ID: ${viewModel.employeeCode.value}',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 4),
 
@@ -316,7 +351,24 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  // 2. Contact Information Card Section matching HTML design (.card.first)
+  Widget _buildInitialText(ProfileViewModel viewModel) {
+    return Center(
+      child: Obx(
+        () => Text(
+          viewModel.userName.value.isNotEmpty && viewModel.userName.value != '-'
+              ? viewModel.userName.value[0].toUpperCase()
+              : 'G',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 2. Contact Information Card Section
   Widget _buildContactInfoCard(ProfileViewModel viewModel) {
     return Transform.translate(
       offset: const Offset(0, -28),
@@ -339,7 +391,6 @@ class ProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Card Header (.ch)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -391,7 +442,7 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
 
-              // Mobile Row (.row)
+              // Mobile Row
               Obx(
                 () => _buildInfoRow(
                   icon: Icons.phone_outlined,
@@ -406,13 +457,9 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
 
-              Container(
-                height: 1,
-                margin: const EdgeInsets.only(left: 46),
-                color: lineColor,
-              ),
+              _buildDivider(),
 
-              // Email Row (.row)
+              // Email Row
               Obx(
                 () => _buildInfoRow(
                   icon: Icons.email_outlined,
@@ -426,6 +473,23 @@ class ProfileScreen extends StatelessWidget {
                   onTap: () => Get.toNamed(RoutesName.edit_profile_view),
                 ),
               ),
+
+              _buildDivider(),
+
+              // Reporting Manager Row
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.supervisor_account_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF8B5CF6), Color(0xFFA78BFA)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'Reporting Manager',
+                  value: viewModel.reportingManager.value,
+                  showChevron: false,
+                ),
+              ),
             ],
           ),
         ),
@@ -433,7 +497,7 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  // 3. Work Information Card Section matching HTML design (.card)
+  // 3. Work Information Card Section
   Widget _buildWorkInfoCard(ProfileViewModel viewModel) {
     return Transform.translate(
       offset: const Offset(0, -16),
@@ -456,7 +520,6 @@ class ProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Card Header (.ch)
               Row(
                 children: [
                   Container(
@@ -481,10 +544,27 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
 
-              // Designation Row (.row)
+              // Employee Code Row
               Obx(
                 () => _buildInfoRow(
                   icon: Icons.badge_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF2563EB), Color(0xFF60A5FA)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'Employee ID',
+                  value: viewModel.employeeCode.value,
+                  showChevron: false,
+                ),
+              ),
+
+              _buildDivider(),
+
+              // Designation Row
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.work_outline_rounded,
                   gradient: const LinearGradient(
                     colors: [Color(0xFF4F46E5), Color(0xFF818CF8)],
                     begin: Alignment.topLeft,
@@ -495,10 +575,319 @@ class ProfileScreen extends StatelessWidget {
                   showChevron: false,
                 ),
               ),
+
+              _buildDivider(),
+
+              // Department Row
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.business_center_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0D9488), Color(0xFF2DD4BF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'Department',
+                  value: viewModel.department.value,
+                  showChevron: false,
+                ),
+              ),
+
+              _buildDivider(),
+
+              // Company Name Row
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.apartment_rounded,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFD97706), Color(0xFFFBBF24)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'Company Name',
+                  value: viewModel.companyName.value,
+                  showChevron: false,
+                ),
+              ),
+
+              _buildDivider(),
+
+              // Date of Joining Row
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.calendar_today_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF16A34A), Color(0xFF4ADE80)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'Date of Joining',
+                  value: viewModel.dateOfJoining.value,
+                  showChevron: false,
+                ),
+              ),
+
+              _buildDivider(),
+
+              // Employee Type & Status Row
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.assignment_ind_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF9333EA), Color(0xFFC084FC)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'Employee Type / Status',
+                  value: '${viewModel.employeeType.value} · ${viewModel.employeeStatus.value}',
+                  showChevron: false,
+                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  // 4. Geography & Territory Card Section
+  Widget _buildGeographyInfoCard(ProfileViewModel viewModel) {
+    return Transform.translate(
+      offset: const Offset(0, -4),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Container(
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: lineColor),
+            boxShadow: [
+              BoxShadow(
+                color: inkColor.withValues(alpha: 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 3,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: primaryBlue,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'GEOGRAPHY & TERRITORY',
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1.0,
+                      color: primaryBlue,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              // Region
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.map_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0284C7), Color(0xFF38BDF8)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'Region',
+                  value: viewModel.region.value,
+                  showChevron: false,
+                ),
+              ),
+
+              _buildDivider(),
+
+              // State
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.location_city_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF059669), Color(0xFF34D399)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'State',
+                  value: viewModel.state.value,
+                  showChevron: false,
+                ),
+              ),
+
+              _buildDivider(),
+
+              // Zone
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.explore_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFEA580C), Color(0xFFFB923C)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'Zone',
+                  value: viewModel.zone.value,
+                  showChevron: false,
+                ),
+              ),
+
+              _buildDivider(),
+
+              // Territory
+              Obx(
+                () => _buildInfoRow(
+                  icon: Icons.pin_drop_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF4F46E5), Color(0xFF818CF8)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  label: 'Territory',
+                  value: viewModel.territory.value,
+                  showChevron: false,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 5. Personal Details Card Section
+  Widget _buildPersonalDetailsCard(ProfileViewModel viewModel) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: lineColor),
+        boxShadow: [
+          BoxShadow(
+            color: inkColor.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 3,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: primaryBlue,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'PERSONAL DETAILS',
+                style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 1.0,
+                  color: primaryBlue,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Gender
+          Obx(
+            () => _buildInfoRow(
+              icon: Icons.wc_outlined,
+              gradient: const LinearGradient(
+                colors: [Color(0xFFEC4899), Color(0xFFF472B6)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              label: 'Gender',
+              value: viewModel.gender.value,
+              showChevron: false,
+            ),
+          ),
+
+          _buildDivider(),
+
+          // Date of Birth
+          Obx(
+            () => _buildInfoRow(
+              icon: Icons.cake_outlined,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF8B5CF6), Color(0xFFA78BFA)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              label: 'Date of Birth',
+              value: viewModel.dateOfBirth.value,
+              showChevron: false,
+            ),
+          ),
+
+          _buildDivider(),
+
+          // Marital Status
+          Obx(
+            () => _buildInfoRow(
+              icon: Icons.favorite_border_rounded,
+              gradient: const LinearGradient(
+                colors: [Color(0xFFE11D48), Color(0xFFFB7185)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              label: 'Marital Status',
+              value: viewModel.maritalStatus.value,
+              showChevron: false,
+            ),
+          ),
+
+          _buildDivider(),
+
+          // Anniversary Date
+          Obx(
+            () => _buildInfoRow(
+              icon: Icons.event_rounded,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF10B981), Color(0xFF34D399)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              label: 'Anniversary Date',
+              value: viewModel.anniversaryDate.value,
+              showChevron: false,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDivider() {
+    return Container(
+      height: 1,
+      margin: const EdgeInsets.only(left: 46),
+      color: lineColor,
     );
   }
 
@@ -518,7 +907,7 @@ class ProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            // Tile Icon (.tile)
+            // Tile Icon
             Container(
               width: 36,
               height: 36,

@@ -281,9 +281,9 @@ class _TicketCardState extends State<TicketCard> {
                           ),
                         ),
                         const SizedBox(width: 5),
-                        const Text(
-                          'Start Visit',
-                          style: TextStyle(
+                        Text(
+                          outlet.alreadyVisited ? 'Already Visited' : 'Start Visit',
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12.0,
                             fontWeight: FontWeight.bold,

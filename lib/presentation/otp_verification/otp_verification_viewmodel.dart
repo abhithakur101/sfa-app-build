@@ -9,6 +9,7 @@ import 'package:flutter_practice_sr_level/domain/usecases/login_usecase.dart';
 import 'package:flutter_practice_sr_level/routes/route_names.dart';
 import 'package:flutter_practice_sr_level/core/utils/shared_prefs_manager.dart';
 import 'package:flutter_practice_sr_level/domain/entities/user.dart';
+import 'package:flutter_practice_sr_level/presentation/controllers/employee_profile_controller.dart';
 
 enum OtpFlowType { forgotPassword, login }
 
@@ -126,6 +127,9 @@ class OtpVerificationViewModel extends GetxController {
           mobile: identifier.contains('@') ? null : identifier,
           email: identifier.contains('@') ? identifier : null,
         );
+
+        // Fetch dynamic profile details immediately
+        EmployeeProfileController.instance.fetchProfile(forceRefresh: true);
 
         isLoading.value = false;
 

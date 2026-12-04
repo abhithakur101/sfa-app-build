@@ -1,14 +1,17 @@
 import 'package:get/get.dart';
 import '../../core/utils/shared_prefs_manager.dart';
 import '../../routes/route_names.dart';
+import '../controllers/employee_profile_controller.dart';
+import '../../data/models/employee_profile_model.dart';
 
 class FavoritesViewModel extends GetxController {
   final userName = 'User'.obs;
   final role = 'Field User'.obs;
-  final phone = '8349254726'.obs;
-  final email = 'N/A'.obs;
+  final phone = '-'.obs;
+  final email = '-'.obs;
   final employeeId = 'EMP-0001'.obs;
   final region = '-'.obs;
+  final profilePhoto = '-'.obs;
 
   // Stats
   final visitsToday = '0'.obs;
@@ -18,10 +21,41 @@ class FavoritesViewModel extends GetxController {
 
   final appVersion = '24(1.7.18)'.obs;
 
+  final EmployeeProfileController _profileController = EmployeeProfileController.instance;
+
   @override
   void onInit() {
     super.onInit();
     loadUserData();
+    _bindProfile();
+    _profileController.fetchProfile();
+  }
+
+  void _bindProfile() {
+    ever(_profileController.profile, (EmployeeProfile? p) {
+      if (p != null) {
+        _applyProfileData(p);
+      }
+    });
+    if (_profileController.profile.value != null) {
+      _applyProfileData(_profileController.profile.value!);
+    }
+  }
+
+  void _applyProfileData(EmployeeProfile p) {
+    if (p.effectiveName.isNotEmpty && p.effectiveName != '-') {
+      userName.value = p.effectiveName;
+    }
+    if (p.formattedDesignation != '-') {
+      role.value = p.formattedDesignation;
+    } else if (p.roleDetails != null && p.roleDetails!['name'] != null) {
+      role.value = p.roleDetails!['name'].toString();
+    }
+    phone.value = p.formattedMobile;
+    email.value = p.formattedEmail;
+    employeeId.value = p.formattedEmployeeCode;
+    region.value = p.formattedRegion != '-' ? p.formattedRegion : (p.formattedTerritory != '-' ? p.formattedTerritory : '-');
+    profilePhoto.value = p.profilePhoto ?? '-';
   }
 
   void loadUserData() {
@@ -39,7 +73,7 @@ class FavoritesViewModel extends GetxController {
     if (savedMobile != null && savedMobile.isNotEmpty && !savedMobile.contains('@')) {
       phone.value = savedMobile;
     } else {
-      phone.value = 'N/A';
+      phone.value = '-';
     }
 
     final savedEmail = SharedPrefsManager.getEmail();
@@ -50,7 +84,7 @@ class FavoritesViewModel extends GetxController {
       if (savedUser != null && savedUser.contains('@')) {
         email.value = savedUser;
       } else {
-        email.value = 'N/A';
+        email.value = '-';
       }
     }
 
@@ -58,9 +92,14 @@ class FavoritesViewModel extends GetxController {
     if (savedUuid != null && savedUuid.isNotEmpty) {
       employeeId.value = savedUuid.length > 8 ? savedUuid.substring(0, 8).toUpperCase() : savedUuid;
     }
+
+    if (_profileController.profile.value != null) {
+      _applyProfileData(_profileController.profile.value!);
+    }
   }
 
   Future<void> logout() async {
+    _profileController.clearProfile();
     await SharedPrefsManager.clearSession();
     Get.offAllNamed(RoutesName.login_view);
   }

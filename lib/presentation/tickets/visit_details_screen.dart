@@ -158,19 +158,29 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
         final apiData = viewModel.visitDetailsData.value;
         final cust = apiData?.customerDetails;
 
-        final String firmName = cust?.customerName?.isNotEmpty == true
-            ? cust!.customerName!
-            : (outlet?.firmName.isNotEmpty == true
-                ? outlet!.firmName
-                : (outlet != null
+        final String firmName = cust?.customerName?.trim().isNotEmpty == true
+            ? cust!.customerName!.trim()
+            : (outlet?.firmName.trim().isNotEmpty == true
+                ? outlet!.firmName.trim()
+                : (outlet != null && '${outlet.firstName} ${outlet.lastName}'.trim().isNotEmpty
                     ? '${outlet.firstName} ${outlet.lastName}'.trim()
-                    : 'MANAV MEWA BANDI'));
+                    : 'Not Available'));
 
-        final String subDetails = (cust?.address?.isNotEmpty == true || cust?.customerCode?.isNotEmpty == true)
-            ? '${cust?.address ?? (outlet?.area ?? '1ST CROSS A BLOCK')} · ${cust?.customerCode ?? (outlet?.id ?? 'KAH00441700011')}'
-            : (outlet != null
-                ? '${outlet.area?.isNotEmpty == true ? outlet.area : (outlet.city.isNotEmpty == true ? outlet.city : '1ST CROSS A BLOCK')} · ${outlet.id?.isNotEmpty == true ? outlet.id : 'KAH00441700011'}'
-                : '1ST CROSS A BLOCK · KAH00441700011');
+        final String addressStr = cust?.address?.trim().isNotEmpty == true
+            ? cust!.address!.trim()
+            : (outlet?.area?.trim().isNotEmpty == true
+                ? outlet!.area!.trim()
+                : (outlet != null && outlet.city.trim().isNotEmpty
+                    ? outlet.city.trim()
+                    : 'Not Available'));
+
+        final String codeStr = cust?.customerCode?.trim().isNotEmpty == true
+            ? cust!.customerCode!.trim()
+            : (outlet?.id?.trim().isNotEmpty == true
+                ? outlet!.id!.trim()
+                : 'Not Available');
+
+        final String subDetails = '$addressStr · $codeStr';
 
         return Scaffold(
           backgroundColor: const Color(0xFFF4F3F9),
@@ -191,7 +201,21 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                  child: viewModel.errorMessage.value != null && apiData == null
+                  child: viewModel.isLoading.value && apiData == null
+                      ? const Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              CircularProgressIndicator(color: primaryBlue),
+                              SizedBox(height: 12),
+                              Text(
+                                'Loading visit details...',
+                                style: TextStyle(fontSize: 13, color: secondaryTextColor),
+                              ),
+                            ],
+                          ),
+                        )
+                      : viewModel.errorMessage.value != null && apiData == null
                       ? Center(
                           child: Container(
                             padding: const EdgeInsets.all(20),
@@ -512,71 +536,97 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
     final financial = apiData?.financialSummary;
 
     // Avg L3M
-    String avgL3m = '₹2,00,560';
+    String avgL3m = 'Not Available';
     if (sales?.avgL3mMonthlyValue != null) {
       final val = num.tryParse(sales!.avgL3mMonthlyValue.toString());
       if (val != null) avgL3m = '₹${NumberFormat('#,##,###', 'en_IN').format(val)}';
     }
 
     // MTD
-    String mtd = '₹0';
+    String mtd = 'Not Available';
     if (sales?.mtdValue != null) {
       final val = num.tryParse(sales!.mtdValue.toString());
       if (val != null) mtd = '₹${NumberFormat('#,##,###', 'en_IN').format(val)}';
     }
 
     // Class
-    String custClass = 'APlus';
-    if (customer?.customerClass != null && customer!.customerClass!.isNotEmpty) {
-      custClass = customer.customerClass!;
+    String custClass = 'Not Available';
+    if (customer?.customerClass != null && customer!.customerClass!.trim().isNotEmpty) {
+      custClass = customer.customerClass!.trim();
     }
 
     // Retailer type pill
-    String retailerType = outlet?.customerType ?? 'Retailer';
-    if (customer?.customerTypeName != null && customer!.customerTypeName!.isNotEmpty) {
-      retailerType = customer.customerTypeName!;
+    String retailerType = 'Not Available';
+    if (customer?.customerTypeName != null && customer!.customerTypeName!.trim().isNotEmpty) {
+      retailerType = customer.customerTypeName!.trim();
+    } else if (outlet != null && outlet.customerType.trim().isNotEmpty) {
+      retailerType = outlet.customerType.trim();
     }
 
     // Outlet type
-    String outletType = 'Kirana / Auto spares';
-    if (customer?.channel != null && customer!.channel!.isNotEmpty) {
-      outletType = customer.channel!;
+    String outletType = 'Not Available';
+    if (customer?.channel != null && customer!.channel!.trim().isNotEmpty) {
+      outletType = customer.channel!.trim();
     }
 
     // Last order
-    String lastOrderStr = '12 Oct · ₹18,400';
+    String lastOrderStr = 'Not Available';
     if (sales?.lastOrder != null) {
-      final date = sales!.lastOrder!['date']?.toString() ?? '12 Oct';
-      final val = sales.lastOrder!['value'] != null ? '₹${sales.lastOrder!['value']}' : '₹18,400';
-      lastOrderStr = '$date · $val';
+      final rawDate = sales!.lastOrder!['date']?.toString() ?? sales.lastOrder!['created_at']?.toString();
+      final rawVal = sales.lastOrder!['value'] ?? sales.lastOrder!['amount'];
+      String? formattedVal;
+      if (rawVal != null) {
+        final numVal = num.tryParse(rawVal.toString());
+        if (numVal != null) {
+          formattedVal = '₹${NumberFormat('#,##,###', 'en_IN').format(numVal)}';
+        } else if (rawVal.toString().trim().isNotEmpty) {
+          formattedVal = rawVal.toString().trim();
+        }
+      }
+      if (rawDate != null && rawDate.trim().isNotEmpty && formattedVal != null) {
+        lastOrderStr = '${rawDate.trim()} · $formattedVal';
+      } else if (rawDate != null && rawDate.trim().isNotEmpty) {
+        lastOrderStr = rawDate.trim();
+      } else if (formattedVal != null) {
+        lastOrderStr = formattedVal;
+      }
     }
 
     // Pending collection
-    String pendingCollection = '₹0.0';
+    String pendingCollection = 'Not Available';
     if (financial?.outstanding != null) {
       final val = num.tryParse(financial!.outstanding.toString());
       if (val != null) pendingCollection = '₹${NumberFormat('#,##,###', 'en_IN').format(val)}';
     }
 
     // Open scheme
-    String openScheme = 'Buy 10 get 1';
+    String openScheme = 'Not Available';
 
     // Last visit
-    String lastVisitDate = '12 Oct · by Rohit';
-    if (lastVisit?.date != null) {
-      final date = lastVisit!.date!;
-      final exec = lastVisit.executiveName != null ? ' · by ${lastVisit.executiveName}' : '';
+    String lastVisitDate = 'Not Available';
+    if (lastVisit?.date != null && lastVisit!.date!.trim().isNotEmpty) {
+      final date = lastVisit.date!.trim();
+      final exec = (lastVisit.executiveName != null && lastVisit.executiveName!.trim().isNotEmpty)
+          ? ' · by ${lastVisit.executiveName!.trim()}'
+          : '';
       lastVisitDate = '$date$exec';
     }
 
-    String lastVisitOutcome = 'Order ₹18,400';
-    if (lastVisit?.outcome != null) {
-      lastVisitOutcome = lastVisit!.outcome!;
+    String lastVisitOutcome = 'Not Available';
+    if (lastVisit?.outcome != null && lastVisit!.outcome!.trim().isNotEmpty) {
+      lastVisitOutcome = lastVisit.outcome!.trim();
     }
 
-    String lastVisitNote = 'Asked for faster delivery';
-    if (lastVisit?.note != null) {
-      lastVisitNote = lastVisit!.note!;
+    String lastVisitNote = 'Not Available';
+    if (lastVisit?.note != null && lastVisit!.note!.trim().isNotEmpty) {
+      lastVisitNote = lastVisit.note!.trim();
+    }
+
+    String lastVisitBadge = 'Not Available';
+    if (lastVisit?.outcome != null && lastVisit!.outcome!.trim().isNotEmpty) {
+      lastVisitBadge = lastVisit.outcome!.trim();
+    } else if (lastVisit?.date != null && lastVisit!.date!.trim().isNotEmpty) {
+      lastVisitBadge = 'Visited';
     }
 
     return Column(
@@ -673,7 +723,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                     ),
                   ),
                   _buildPillBadge(
-                    'Productive',
+                    lastVisitBadge,
                     color: const Color(0xFF15774A),
                     bg: const Color(0xFFDFF4E9),
                   ),

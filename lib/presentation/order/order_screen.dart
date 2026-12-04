@@ -97,18 +97,6 @@ class TakeOrderProduct {
   }
 }
 
-class SupplierOption {
-  final String name;
-  final String location;
-  final String creditInfo;
-
-  SupplierOption({
-    required this.name,
-    required this.location,
-    required this.creditInfo,
-  });
-}
-
 class ShippingAddressOption {
   final String type;
   final String address;
@@ -158,17 +146,20 @@ class _OrderScreenState extends State<OrderScreen> {
   int _selectedAddressIndex = 0;
   String _selectedCategoryFilter = 'All';
   String _searchQuery = '';
+  String _supplierSearchQuery = '';
 
   // Customer API & Selection state
   final VisitPlansApiService _visitPlansApiService = VisitPlansApiService();
   List<VisitPlanCustomer> _customerList = [];
-  bool _isLoadingCustomerList = false;
   VisitPlanCustomer? _selectedCustomer;
 
-  // Supplier API state
+  // Supplier API state & Pagination
   final VisitApiService _visitApiService = VisitApiService();
   List<DistributorItem> _apiSuppliers = [];
   bool _isLoadingSuppliers = false;
+  int _supplierCurrentPage = 0;
+  int _supplierTotalPages = 1;
+  static const int _supplierPageSize = 10;
   String? activeDistributorUuid;
   String? activeBranchUuid;
   String? get currentDistributorUuid => activeDistributorUuid;
@@ -259,7 +250,6 @@ class _OrderScreenState extends State<OrderScreen> {
   }
 
   Future<void> _loadCustomerListAndSuppliers() async {
-    setState(() => _isLoadingCustomerList = true);
     try {
       final res = await _visitPlansApiService.getCustomers(
         planType: 'LOCAL',
@@ -294,8 +284,6 @@ class _OrderScreenState extends State<OrderScreen> {
       if (kDebugMode) {
         print("Error loading customer list: $e");
       }
-    } finally {
-      if (mounted) setState(() => _isLoadingCustomerList = false);
     }
 
     if (_activeCustomerUuid != null && _activeCustomerUuid!.isNotEmpty) {
@@ -307,89 +295,7 @@ class _OrderScreenState extends State<OrderScreen> {
     }
   }
 
-  void _showCustomerPickerBottomSheet() {
-    Get.bottomSheet(
-      Container(
-        constraints: BoxConstraints(maxHeight: Get.height * 0.7),
-        padding: const EdgeInsets.all(18),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Select Customer',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: primaryDarkBlue,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Choose a customer from your customers list',
-              style: TextStyle(fontSize: 12, color: secondaryTextColor),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: _customerList.length,
-                itemBuilder: (context, index) {
-                  final cust = _customerList[index];
-                  final isSelected = _selectedCustomer?.uuid == cust.uuid;
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected ? primaryLightBlue : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isSelected ? primaryBlue : cardBorderColor,
-                      ),
-                    ),
-                    child: ListTile(
-                      dense: true,
-                      title: Text(
-                        cust.shopName ?? 'Selected Customer',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: primaryDarkBlue,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'Code: ${cust.customerCode ?? 'N/A'} · ${cust.area ?? cust.city ?? ''}',
-                        style: const TextStyle(fontSize: 11, color: secondaryTextColor),
-                      ),
-                      trailing: isSelected
-                          ? const Icon(Icons.check_circle_rounded, color: primaryBlue)
-                          : null,
-                      onTap: () {
-                        setState(() {
-                          _selectedCustomer = cust;
-                          _activeCustomerUuid = cust.uuid;
-                        });
-                        Get.back();
-                        if (_activeCustomerUuid != null && _activeCustomerUuid!.isNotEmpty) {
-                          _fetchSuppliers(_activeCustomerUuid!);
-                        }
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _fetchSuppliers(String customerUuid, [String? query]) async {
+  Future<void> _fetchSuppliers(String customerUuid, {int page = 0, String? query}) async {
     if (customerUuid.isEmpty) {
       setState(() {
         _supplierErrorMessage = 'Customer UUID is missing.';
@@ -406,8 +312,8 @@ class _OrderScreenState extends State<OrderScreen> {
       final res = await _visitApiService.getOrderSuppliers(
         customerUuid: customerUuid,
         q: query,
-        page: 0,
-        size: 50,
+        page: page,
+        size: _supplierPageSize,
       );
       if (res.success && res.data != null) {
         final activeItems = res.data!.content
@@ -416,6 +322,9 @@ class _OrderScreenState extends State<OrderScreen> {
 
         setState(() {
           _apiSuppliers = activeItems;
+          _supplierCurrentPage = res.data!.page;
+          _supplierTotalPages = res.data!.totalPages > 0 ? res.data!.totalPages : 1;
+
           if (_apiSuppliers.isNotEmpty) {
             final firstValidIndex = _apiSuppliers.indexWhere((s) => s.defaultBranch != null);
             if (firstValidIndex != -1) {
@@ -463,24 +372,6 @@ class _OrderScreenState extends State<OrderScreen> {
   static const Color primaryLightBlue = Color(0xFFEFF6FF);
   static const Color cardBorderColor = Color(0xFFE6E8F0);
   static const Color secondaryTextColor = Color(0xFF5B6478);
-
-  final List<SupplierOption> _suppliers = [
-    SupplierOption(
-      name: 'Bharat Traders',
-      location: 'Habibganj, Bhopal',
-      creditInfo: 'Credit ₹7.5L available',
-    ),
-    SupplierOption(
-      name: 'Khan Wholesale',
-      location: 'Old City, Bhopal',
-      creditInfo: 'Credit ₹3.2L available',
-    ),
-    SupplierOption(
-      name: 'Agrawal Agencies',
-      location: 'MP Nagar, Bhopal',
-      creditInfo: 'Credit ₹1.1L available',
-    ),
-  ];
 
   final List<ShippingAddressOption> _addresses = [
     ShippingAddressOption(
@@ -552,7 +443,7 @@ class _OrderScreenState extends State<OrderScreen> {
     final currentBase = _quantities[product.id] ?? 0;
     final newBase = currentBase + (stepDelta * multiplier);
 
-    if (newBase >= 0 && newBase <= product.stock) {
+    if (newBase >= 0) {
       setState(() {
         if (newBase == 0) {
           _quantities.remove(product.id);
@@ -657,7 +548,6 @@ class _OrderScreenState extends State<OrderScreen> {
             ...List.generate(product.uoms.length, (index) {
               final uom = product.uoms[index];
               final isSelected = currentUomIndex == index;
-              final isStockEnough = product.stock >= uom.multiplier;
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -670,14 +560,12 @@ class _OrderScreenState extends State<OrderScreen> {
                   ),
                 ),
                 child: InkWell(
-                  onTap: isStockEnough
-                      ? () {
-                          setState(() {
-                            _selectedUomIndices[product.id] = index;
-                          });
-                          Get.back();
-                        }
-                      : null,
+                  onTap: () {
+                    setState(() {
+                      _selectedUomIndices[product.id] = index;
+                    });
+                    Get.back();
+                  },
                   borderRadius: BorderRadius.circular(14),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -822,7 +710,7 @@ class _OrderScreenState extends State<OrderScreen> {
     try {
       final response = await _productApiService.placeOrder(request);
 
-      String supplierName = _suppliers[_selectedSupplierIndex].name;
+      String supplierName = 'Selected Supplier';
       if (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length) {
         supplierName = _apiSuppliers[_selectedSupplierIndex].name;
       }
@@ -882,9 +770,6 @@ class _OrderScreenState extends State<OrderScreen> {
   @override
   Widget build(BuildContext context) {
     final Outlet? outlet = Get.arguments as Outlet?;
-    final String shopName = outlet?.firmName.isNotEmpty == true
-        ? outlet!.firmName
-        : (outlet != null ? '${outlet.firstName} ${outlet.lastName}' : 'MANAV MEWA BANDI');
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F3F9),
@@ -892,7 +777,7 @@ class _OrderScreenState extends State<OrderScreen> {
         child: Column(
           children: [
             // Top Header Bar
-            _buildHeaderBar(shopName),
+            _buildHeaderBar(),
 
             // Step Content Body
             Expanded(
@@ -904,7 +789,7 @@ class _OrderScreenState extends State<OrderScreen> {
     );
   }
 
-  Widget _buildHeaderBar(String shopName) {
+  Widget _buildHeaderBar() {
     String stepTitle = 'Take order';
     if (_currentStep == 2) stepTitle = 'Order preview';
     if (_currentStep == 3) stepTitle = 'Order confirmation';
@@ -951,10 +836,6 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
             ),
           ),
-          Text(
-            shopName.split(' ')[0],
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
-          ),
         ],
       ),
     );
@@ -976,112 +857,64 @@ class _OrderScreenState extends State<OrderScreen> {
 
   // --- STEP 0: SUPPLIER & SHIPPING ADDRESS SELECTION ---
   Widget _buildSupplierAndAddressStep(Outlet? outlet) {
-    final useApi = _apiSuppliers.isNotEmpty;
-    final int count = useApi ? _apiSuppliers.length : _suppliers.length;
-
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       physics: const BouncingScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Customer Selection Header Card
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Customer',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: primaryDarkBlue,
-                ),
-              ),
-              if (_isLoadingCustomerList)
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: primaryBlue),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: cardBorderColor),
+          const Text(
+            'Select Supplier',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: primaryDarkBlue,
             ),
-            child: InkWell(
-              onTap: _customerList.isNotEmpty ? () => _showCustomerPickerBottomSheet() : null,
-              borderRadius: BorderRadius.circular(14),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: primaryLightBlue,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.storefront_outlined, color: primaryBlue, size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _selectedCustomer?.shopName ?? (outlet?.firmName.isNotEmpty == true ? outlet!.firmName : 'Select Customer'),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: primaryDarkBlue,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _activeCustomerUuid != null && _activeCustomerUuid!.isNotEmpty
-                              ? 'ID: $_activeCustomerUuid'
-                              : 'Tap to pick customer',
-                          style: const TextStyle(fontSize: 11, color: secondaryTextColor),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.keyboard_arrow_down_rounded, color: primaryDarkBlue),
-                ],
-              ),
-            ),
-          ),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                '1 · Select supplier',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: primaryDarkBlue,
-                ),
-              ),
-              if (_isLoadingSuppliers)
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: primaryBlue),
-                ),
-            ],
           ),
           const SizedBox(height: 10),
 
-          if (_supplierErrorMessage != null && _apiSuppliers.isEmpty)
+          // Search Field for Supplier List
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: cardBorderColor),
+            ),
+            child: TextField(
+              onChanged: (val) {
+                _supplierSearchQuery = val;
+                if (_activeCustomerUuid != null && _activeCustomerUuid!.isNotEmpty) {
+                  _fetchSuppliers(_activeCustomerUuid!, page: 0, query: _supplierSearchQuery);
+                }
+              },
+              decoration: const InputDecoration(
+                hintText: 'Search supplier by name...',
+                hintStyle: TextStyle(fontSize: 13, color: secondaryTextColor),
+                prefixIcon: Icon(Icons.search_rounded, color: secondaryTextColor, size: 20),
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+              ),
+            ),
+          ),
+
+          if (_isLoadingSuppliers)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 30),
+              child: Center(
+                child: Column(
+                  children: [
+                    CircularProgressIndicator(color: primaryBlue),
+                    SizedBox(height: 12),
+                    Text(
+                      'Loading suppliers...',
+                      style: TextStyle(fontSize: 13, color: secondaryTextColor),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (_supplierErrorMessage != null && _apiSuppliers.isEmpty)
             Container(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(16),
@@ -1101,7 +934,7 @@ class _OrderScreenState extends State<OrderScreen> {
                   ElevatedButton.icon(
                     onPressed: () {
                       if (_activeCustomerUuid != null) {
-                        _fetchSuppliers(_activeCustomerUuid!);
+                        _fetchSuppliers(_activeCustomerUuid!, page: 0, query: _supplierSearchQuery);
                       }
                     },
                     icon: const Icon(Icons.refresh_rounded, size: 16),
@@ -1115,7 +948,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 ],
               ),
             )
-          else if (!_isLoadingSuppliers && _apiSuppliers.isEmpty && _activeCustomerUuid != null)
+          else if (_apiSuppliers.isEmpty)
             Container(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(16),
@@ -1124,35 +957,27 @@ class _OrderScreenState extends State<OrderScreen> {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: cardBorderColor),
               ),
-              child: const Text(
-                'No active suppliers found for this customer.',
-                style: TextStyle(fontSize: 13, color: secondaryTextColor),
-                textAlign: TextAlign.center,
+              child: const Center(
+                child: Text(
+                  'No suppliers available',
+                  style: TextStyle(fontSize: 13, color: secondaryTextColor),
+                  textAlign: TextAlign.center,
+                ),
               ),
             )
-          else
-            ...List.generate(count, (index) {
+          else ...[
+            ...List.generate(_apiSuppliers.length, (index) {
+              final apiSup = _apiSuppliers[index];
+              final name = apiSup.name;
+              final isDisabled = apiSup.defaultBranch == null;
               final isSelected = _selectedSupplierIndex == index;
-              String name;
-              String info;
-              bool isDisabled = false;
-
-              if (useApi) {
-                final apiSup = _apiSuppliers[index];
-                name = apiSup.name;
-                isDisabled = apiSup.defaultBranch == null;
-                final loc = apiSup.address?.line1 ?? (apiSup.distributorCode ?? 'Branch');
-                final cred = apiSup.credit?.available != null
-                    ? 'Credit ₹${apiSup.credit!.available} available'
-                    : (apiSup.credit?.limit != null
-                        ? 'Credit limit ₹${apiSup.credit!.limit}'
-                        : 'Credit available');
-                info = '$loc · $cred';
-              } else {
-                final staticSup = _suppliers[index];
-                name = staticSup.name;
-                info = '${staticSup.location} · ${staticSup.creditInfo}';
-              }
+              final loc = apiSup.address?.line1 ?? (apiSup.distributorCode ?? 'Branch');
+              final cred = apiSup.credit?.available != null
+                  ? 'Credit ₹${apiSup.credit!.available} available'
+                  : (apiSup.credit?.limit != null
+                      ? 'Credit limit ₹${apiSup.credit!.limit}'
+                      : 'Credit available');
+              final info = '$loc · $cred';
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -1180,10 +1005,8 @@ class _OrderScreenState extends State<OrderScreen> {
                       : () {
                           setState(() {
                             _selectedSupplierIndex = index;
-                            if (useApi) {
-                              activeDistributorUuid = _apiSuppliers[index].distributorUuid;
-                              activeBranchUuid = _apiSuppliers[index].defaultBranch?.branchUuid;
-                            }
+                            activeDistributorUuid = apiSup.distributorUuid;
+                            activeBranchUuid = apiSup.defaultBranch?.branchUuid;
                           });
                         },
                   borderRadius: BorderRadius.circular(14),
@@ -1239,6 +1062,61 @@ class _OrderScreenState extends State<OrderScreen> {
                 ),
               );
             }),
+
+            // Pagination Controls UI
+            if (_supplierTotalPages > 1) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: cardBorderColor),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left_rounded),
+                      onPressed: _supplierCurrentPage > 0 && !_isLoadingSuppliers
+                          ? () {
+                              if (_activeCustomerUuid != null) {
+                                _fetchSuppliers(
+                                  _activeCustomerUuid!,
+                                  page: _supplierCurrentPage - 1,
+                                  query: _supplierSearchQuery,
+                                );
+                              }
+                            }
+                          : null,
+                    ),
+                    Text(
+                      'Page ${_supplierCurrentPage + 1} of $_supplierTotalPages',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: primaryDarkBlue,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.chevron_right_rounded),
+                      onPressed: (_supplierCurrentPage + 1) < _supplierTotalPages && !_isLoadingSuppliers
+                          ? () {
+                              if (_activeCustomerUuid != null) {
+                                _fetchSuppliers(
+                                  _activeCustomerUuid!,
+                                  page: _supplierCurrentPage + 1,
+                                  query: _supplierSearchQuery,
+                                );
+                              }
+                            }
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
 
           const SizedBox(height: 16),
           const Text(
@@ -1414,7 +1292,9 @@ class _OrderScreenState extends State<OrderScreen> {
       );
     }
 
-    final sup = _suppliers[_selectedSupplierIndex];
+    final String supplierName = (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length)
+        ? _apiSuppliers[_selectedSupplierIndex].name
+        : 'Selected Supplier';
     final adr = _addresses[_selectedAddressIndex];
     final calc = _calculateTotals();
 
@@ -1473,7 +1353,7 @@ class _OrderScreenState extends State<OrderScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              sup.name,
+                              supplierName,
                               style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: primaryDarkBlue),
                             ),
                             Text(
@@ -1748,7 +1628,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 child: Row(
                   children: [
                     InkWell(
-                      onTap: (!isOutOfStock && baseQty > 0) ? () => _adjustQuantity(product, -1) : null,
+                      onTap: baseQty > 0 ? () => _adjustQuantity(product, -1) : null,
                       borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
                       child: Container(
                         width: 32,
@@ -1766,7 +1646,7 @@ class _OrderScreenState extends State<OrderScreen> {
                       ),
                     ),
                     InkWell(
-                      onTap: (!isOutOfStock && (baseQty + multiplier) <= product.stock) ? () => _adjustQuantity(product, 1) : null,
+                      onTap: () => _adjustQuantity(product, 1),
                       borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
                       child: Container(
                         width: 32,
@@ -1820,7 +1700,9 @@ class _OrderScreenState extends State<OrderScreen> {
 
   // --- STEP 2: ORDER PREVIEW STEP ---
   Widget _buildOrderPreviewStep() {
-    final sup = _suppliers[_selectedSupplierIndex];
+    final String supplierName = (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length)
+        ? _apiSuppliers[_selectedSupplierIndex].name
+        : 'Selected Supplier';
     final adr = _addresses[_selectedAddressIndex];
     final calc = _calculateTotals();
 
@@ -1844,7 +1726,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 ),
                 child: Column(
                   children: [
-                    _buildPreviewKvRow('Supplier', sup.name),
+                    _buildPreviewKvRow('Supplier', supplierName),
                     _buildPreviewKvRow('Ship to', adr.type, isLast: true),
                   ],
                 ),
@@ -1914,7 +1796,7 @@ class _OrderScreenState extends State<OrderScreen> {
                               ),
                             ),
                             InkWell(
-                              onTap: (baseQty + multiplier <= product.stock) ? () => _adjustQuantity(product, 1) : null,
+                              onTap: () => _adjustQuantity(product, 1),
                               borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
                               child: Container(
                                 width: 30,

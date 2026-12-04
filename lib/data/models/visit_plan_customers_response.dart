@@ -70,6 +70,14 @@ class VisitPlanCustomer {
   final String? planUuid;
   final String? planStatus;
   final String? customerType;
+  final bool? alreadyVisited;
+  final Map<String, dynamic>? dataAvailability;
+
+  bool get isAlreadyVisited {
+    if (alreadyVisited == true) return true;
+    if (dataAvailability != null && dataAvailability!['alreadyVisited'] == true) return true;
+    return false;
+  }
 
   VisitPlanCustomer({
     required this.uuid,
@@ -88,6 +96,8 @@ class VisitPlanCustomer {
     this.planUuid,
     this.planStatus,
     this.customerType,
+    this.alreadyVisited,
+    this.dataAvailability,
   });
 
   factory VisitPlanCustomer.fromJson(Map<String, dynamic> json) {
@@ -111,6 +121,10 @@ class VisitPlanCustomer {
           json['type']?.toString() ??
           json['category']?.toString() ??
           json['role']?.toString(),
+      alreadyVisited: json['alreadyVisited'] is bool ? json['alreadyVisited'] as bool : null,
+      dataAvailability: json['dataAvailability'] is Map<String, dynamic>
+          ? json['dataAvailability'] as Map<String, dynamic>
+          : null,
     );
   }
 }

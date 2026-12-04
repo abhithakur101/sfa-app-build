@@ -52,6 +52,7 @@ class TicketRepositoryImpl implements TicketRepository {
           area: c.area,
           latitude: c.latitude,
           longitude: c.longitude,
+          alreadyVisited: c.isAlreadyVisited,
         );
       }).toList();
     } catch (_) {
@@ -107,6 +108,7 @@ class TicketRepositoryImpl implements TicketRepository {
         area: c.area,
         latitude: c.latitude,
         longitude: c.longitude,
+        alreadyVisited: c.isAlreadyVisited,
       );
     }).toList();
 

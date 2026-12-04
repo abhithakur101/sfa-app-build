@@ -6,6 +6,8 @@ import '../../models/login_response.dart';
 import '../../models/forgot_password_request.dart';
 import '../../models/forgot_password_response.dart';
 import '../../models/sfa_otp_models.dart';
+import 'package:flutter_practice_sr_level/data/models/employee_profile_model.dart';
+import '../../../core/utils/shared_prefs_manager.dart';
 
 class AuthApiService {
   final String baseUrl = "https://api-staging.rahulpatel.online";
@@ -422,6 +424,66 @@ class AuthApiService {
           headers: headers,
           requestBody: {"resetToken": "[REDACTED]", "newPassword": "[REDACTED]"},
           identifier: "ResetPasswordRequest",
+          startTime: startTime,
+          response: null,
+          error: e,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<EmployeeProfileResponse> getAuthMe() async {
+    final startTime = DateTime.now();
+    final url = "$baseUrl/api/v1/auth/me";
+    final token = SharedPrefsManager.getToken();
+    final headers = <String, String>{
+      "Accept": "application/json",
+      if (token != null && token.isNotEmpty) "Authorization": "Bearer $token",
+    };
+
+    http.Response? response;
+    try {
+      response = await http.get(
+        Uri.parse(url),
+        headers: headers,
+      );
+
+      _logApiCall(
+        method: "GET",
+        url: url,
+        headers: {
+          "Accept": "application/json",
+          "Authorization": token != null && token.isNotEmpty ? "Bearer [MASKED]" : "None",
+        },
+        requestBody: null,
+        identifier: "GetAuthMe",
+        startTime: startTime,
+        response: response,
+        error: null,
+      );
+
+      if (response.statusCode == 200 ||
+          response.statusCode == 401 ||
+          response.statusCode == 400) {
+        final json = jsonDecode(response.body);
+        if (json is Map<String, dynamic>) {
+          final profileResponse = EmployeeProfileResponse.fromJson(json);
+          return profileResponse;
+        } else {
+          throw Exception("Invalid profile response format");
+        }
+      } else {
+        throw Exception("Network error: ${response.statusCode}");
+      }
+    } catch (e) {
+      if (response == null) {
+        _logApiCall(
+          method: "GET",
+          url: url,
+          headers: headers,
+          requestBody: null,
+          identifier: "GetAuthMe",
           startTime: startTime,
           response: null,
           error: e,

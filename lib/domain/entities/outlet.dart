@@ -15,6 +15,7 @@ class Outlet {
   final String? area;
   final double? latitude;
   final double? longitude;
+  final bool alreadyVisited;
 
   Outlet({
     this.id,
@@ -33,5 +34,6 @@ class Outlet {
     this.area,
     this.latitude,
     this.longitude,
+    this.alreadyVisited = false,
   });
 }

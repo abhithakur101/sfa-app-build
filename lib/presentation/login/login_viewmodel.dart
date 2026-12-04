@@ -4,6 +4,7 @@ import '../../domain/usecases/login_usecase.dart';
 import '../../routes/route_names.dart';
 import '../../core/utils/shared_prefs_manager.dart';
 import '../../core/utils/secure_storage_manager.dart';
+import '../controllers/employee_profile_controller.dart';
 
 class LoginViewModel extends GetxController {
   final LoginUseCase loginUseCase;
@@ -98,6 +99,9 @@ class LoginViewModel extends GetxController {
         channel: user.channel,
         mobile: cleanMobile,
       );
+
+      // Fetch dynamic profile details immediately
+      EmployeeProfileController.instance.fetchProfile(forceRefresh: true);
 
       isLoading.value = false;
 

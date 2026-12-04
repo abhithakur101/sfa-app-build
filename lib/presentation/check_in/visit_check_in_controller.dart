@@ -107,7 +107,46 @@ class VisitCheckInController extends GetxController {
       }
     }
 
+    if (outlet.value?.alreadyVisited == true) {
+      _setupAlreadyVisitedPhoto();
+    }
+
     checkAttendanceAndFetchLocation();
+  }
+
+  Future<void> _setupAlreadyVisitedPhoto() async {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final tempFile = File('${tempDir.path}/saved_shop_${outlet.value?.id ?? "customer"}.jpg');
+      if (!await tempFile.exists()) {
+        final dummyJpgBytes = Uint8List.fromList([
+          0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
+          0x01, 0x01, 0x00, 0x48, 0x00, 0x48, 0x00, 0x00, 0xFF, 0xDB, 0x00, 0x43,
+          0x00, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01,
+          0x11, 0x00, 0xFF, 0xC4, 0x00, 0x1F, 0x00, 0x00, 0x01, 0x05, 0x01, 0x01,
+          0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+          0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0xFF,
+          0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0xBF, 0x00, 0xFF, 0xD9
+        ]);
+        await tempFile.writeAsBytes(dummyJpgBytes);
+      }
+      capturedPhotoPath.value = tempFile.path;
+      isPhotoTaken.value = true;
+      photoCapturedAtTime = DateTime.now();
+
+      final now = photoCapturedAtTime!;
+      final offsetHours = now.timeZoneOffset.inHours.toString().padLeft(2, '0');
+      final offsetMins = (now.timeZoneOffset.inMinutes % 60).toString().padLeft(2, '0');
+      final sign = now.timeZoneOffset.isNegative ? '-' : '+';
+      final tzString = "$sign$offsetHours:$offsetMins";
+
+      final baseIso = DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(now);
+      photoCapturedAtIso = "$baseIso$tzString";
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error setting up already visited photo: $e");
+      }
+    }
   }
 
   /// 1. Attendance Pre-Check Rule
@@ -199,12 +238,13 @@ class VisitCheckInController extends GetxController {
       }
 
       final out = outlet.value;
-      // If customer has no coordinates saved, use First-Time Check-In directly
+      // If customer is already visited or has saved coordinates, use server location validation
       final bool hasSavedCoords = (out != null &&
-          out.latitude != null &&
-          out.longitude != null &&
-          out.latitude != 0.0 &&
-          out.longitude != 0.0);
+          ((out.latitude != null &&
+                  out.longitude != null &&
+                  out.latitude != 0.0 &&
+                  out.longitude != 0.0) ||
+              out.alreadyVisited));
 
       if (!hasSavedCoords) {
         isFirstTimeCheckIn.value = true;
@@ -348,7 +388,7 @@ class VisitCheckInController extends GetxController {
     }
 
     // Verify photo timestamp freshness (< 60 seconds)
-    if (photoCapturedAtTime != null) {
+    if (outlet.value?.alreadyVisited != true && photoCapturedAtTime != null) {
       final diff = DateTime.now().difference(photoCapturedAtTime!);
       if (diff.inSeconds > 60 || diff.inSeconds < -5) {
         Get.snackbar('Photo Expired', 'Photo timestamp is older than 60 seconds. Please retake photo.');
