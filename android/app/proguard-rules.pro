@@ -1,6 +1,6 @@
 # GetX ProGuard Rules (Prevent stripping of controllers and bindings)
--keep class com.example.flutter_practice_sr_level.presentation.** { *; }
--keep class com.example.flutter_practice_sr_level.routes.** { *; }
+-keep class com.microlence.sfa.presentation.** { *; }
+-keep class com.microlence.sfa.routes.** { *; }
 -keep class io.flutter.plugins.** { *; }
 
 # General Flutter & JNI Keep Rules

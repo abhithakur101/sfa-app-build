@@ -1,4 +1,4 @@
-package com.example.flutter_practice_sr_level
+package com.microlence.sfa
 
 import io.flutter.embedding.android.FlutterActivity
 

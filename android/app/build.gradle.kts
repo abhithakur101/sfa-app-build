@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.flutter_practice_sr_level"
+    namespace = "com.microlence.sfa"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.flutter_practice_sr_level"
+        applicationId = "com.microlence.sfa"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
         versionCode = 1
