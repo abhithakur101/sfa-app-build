@@ -174,7 +174,7 @@ class TicketRepositoryImpl implements TicketRepository {
       latitude: latitude,
       longitude: longitude,
       accuracy: accuracy,
-      photoPath: photoPath,
+     /// photoPath: photoPath,
       photoCapturedAt: photoCapturedAt,
       isMockLocation: isMockLocation,
       deviceId: deviceId,

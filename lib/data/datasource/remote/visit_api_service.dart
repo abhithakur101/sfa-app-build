@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:flutter_practice_sr_level/core/utils/shared_prefs_manager.dart';
 import 'package:flutter_practice_sr_level/data/models/visit_check_in_models.dart';
@@ -124,82 +125,19 @@ class VisitApiService {
     bool isMockLocation = false,
     String? deviceId,
   }) async {
-    final endpoint = "/api/v1/sfa/visits/check-in/first-time";
-    final headers = await _getAuthHeaders();
-
-    final formData = FormData();
-    formData.fields.add(MapEntry('customerId', customerId.trim()));
-    formData.fields.add(MapEntry('visitType', visitType.trim()));
-    formData.fields.add(MapEntry('latitude', latitude.toString()));
-    formData.fields.add(MapEntry('longitude', longitude.toString()));
-    formData.fields.add(MapEntry('accuracy', accuracy.round().toString()));
-    formData.fields.add(MapEntry('photoCapturedAt', photoCapturedAt));
-    formData.fields.add(MapEntry('isMockLocation', isMockLocation.toString()));
-
-    if (visitType == 'PLANNED' && visitPlanId != null && visitPlanId.trim().isNotEmpty) {
-      formData.fields.add(MapEntry('visitPlanId', visitPlanId.trim()));
-    }
-    if (deviceId != null && deviceId.trim().isNotEmpty) {
-      formData.fields.add(MapEntry('deviceId', deviceId.trim()));
-    }
-
-    if (photoPath != null && photoPath.trim().isNotEmpty) {
-      final file = File(photoPath);
-      if (file.existsSync()) {
-        final multipartFile = await MultipartFile.fromFile(
-          photoPath,
-          filename: 'shop_checkin_${DateTime.now().millisecondsSinceEpoch}.jpg',
-          contentType: MediaType('image', 'jpeg'),
-        );
-        formData.files.add(MapEntry('photo', multipartFile));
-      }
-    }
-
-    if (kDebugMode) {
-      print("========== [FIRST-TIME CHECK-IN REQUEST] ==========");
-      print("Endpoint       : POST $endpoint");
-      print("Headers        : $headers");
-      print("Fields         : ${formData.fields}");
-      print("Has Photo File : ${formData.files.isNotEmpty}");
-      print("====================================================");
-    }
-
-    try {
-      final response = await _dio.post(
-        endpoint,
-        data: formData,
-        options: Options(headers: headers),
-      );
-
-      final data = response.data;
-      final Map<String, dynamic> json = data is String
-          ? Map<String, dynamic>.from(jsonDecode(data))
-          : Map<String, dynamic>.from(data);
-
-      if (kDebugMode) {
-        print("========== [FIRST-TIME CHECK-IN RESPONSE] ==========");
-        print("HTTP Code : ${response.statusCode}");
-        print("Body      : $json");
-        print("=====================================================");
-      }
-
-      return VisitCheckInResponse.fromJson(json);
-    } on DioException catch (e) {
-      if (kDebugMode) {
-        print("========== [FIRST-TIME CHECK-IN ERROR] ==========");
-        print("HTTP Status : ${e.response?.statusCode}");
-        print("Error Body  : ${e.response?.data}");
-        print("==================================================");
-      }
-      throw _parseDioError(e);
-    } catch (e) {
-      if (e is VisitApiException) rethrow;
-      throw VisitApiException(
-        code: 'UNKNOWN_ERROR',
-        message: e.toString(),
-        statusCode: 500,
-      );
-    }
+    return _sendCheckInMultipart(
+      endpoint: "/api/v1/sfa/visits/check-in/first-time",
+      customerId: customerId,
+      visitType: visitType,
+      visitPlanId: visitPlanId,
+      latitude: latitude,
+      longitude: longitude,
+      accuracy: accuracy,
+      photoPath: photoPath,
+      photoCapturedAt: photoCapturedAt,
+      isMockLocation: isMockLocation,
+      deviceId: deviceId,
+    );
   }
 
   /// 3. API 3 - Normal Customer Check-In
@@ -211,80 +149,119 @@ class VisitApiService {
     required double latitude,
     required double longitude,
     required double accuracy,
+  //  String? photoPath,
+    required String photoCapturedAt,
+    bool isMockLocation = false,
+    String? deviceId,
+  }) async {
+    return _sendCheckInMultipart(
+      endpoint: "/api/v1/sfa/visits/check-in",
+      customerId: customerId,
+      visitType: visitType,
+      visitPlanId: visitPlanId,
+      latitude: latitude,
+      longitude: longitude,
+      accuracy: accuracy,
+   //   photoPath: photoPath,
+      photoCapturedAt: photoCapturedAt,
+      isMockLocation: isMockLocation,
+      deviceId: deviceId,
+    );
+  }
+
+  Future<VisitCheckInResponse> _sendCheckInMultipart({
+    required String endpoint,
+    required String customerId,
+    required String visitType,
+    String? visitPlanId,
+    required double latitude,
+    required double longitude,
+    required double accuracy,
     String? photoPath,
     required String photoCapturedAt,
     bool isMockLocation = false,
     String? deviceId,
   }) async {
-    final endpoint = "/api/v1/sfa/visits/check-in";
+    final uri = Uri.parse("$baseUrl$endpoint");
     final headers = await _getAuthHeaders();
+    final request = http.MultipartRequest('POST', uri);
 
-    final formData = FormData();
-    formData.fields.add(MapEntry('customerId', customerId.trim()));
-    formData.fields.add(MapEntry('visitType', visitType.trim()));
-    formData.fields.add(MapEntry('latitude', latitude.toString()));
-    formData.fields.add(MapEntry('longitude', longitude.toString()));
-    formData.fields.add(MapEntry('accuracy', accuracy.round().toString()));
-    formData.fields.add(MapEntry('photoCapturedAt', photoCapturedAt));
-    formData.fields.add(MapEntry('isMockLocation', isMockLocation.toString()));
+    request.headers.addAll(headers);
+
+    final fields = <String, String>{
+      'customerId': customerId.trim(),
+      'visitType': visitType.trim(),
+      'latitude': latitude.toString(),
+      'longitude': longitude.toString(),
+      'accuracy': accuracy.round().toString(),
+      'photoCapturedAt': photoCapturedAt,
+      'isMockLocation': isMockLocation.toString(),
+    };
 
     if (visitType == 'PLANNED' && visitPlanId != null && visitPlanId.trim().isNotEmpty) {
-      formData.fields.add(MapEntry('visitPlanId', visitPlanId.trim()));
+      fields['visitPlanId'] = visitPlanId.trim();
     }
     if (deviceId != null && deviceId.trim().isNotEmpty) {
-      formData.fields.add(MapEntry('deviceId', deviceId.trim()));
+      fields['deviceId'] = deviceId.trim();
     }
+
+    request.fields.addAll(fields);
 
     if (photoPath != null && photoPath.trim().isNotEmpty) {
       final file = File(photoPath);
       if (file.existsSync()) {
-        final multipartFile = await MultipartFile.fromFile(
+        final ext = photoPath.split('.').last.toLowerCase();
+        final subType = (ext == 'png') ? 'png' : 'jpeg';
+        request.files.add(await http.MultipartFile.fromPath(
+          'photo',
           photoPath,
-          filename: 'shop_checkin_${DateTime.now().millisecondsSinceEpoch}.jpg',
-          contentType: MediaType('image', 'jpeg'),
-        );
-        formData.files.add(MapEntry('photo', multipartFile));
+          contentType: MediaType('image', subType),
+        ));
       }
     }
 
     if (kDebugMode) {
-      print("========== [NORMAL CHECK-IN REQUEST] ==========");
+      print("========== [MULTIPART CHECK-IN REQUEST] ==========");
       print("Endpoint       : POST $endpoint");
       print("Headers        : $headers");
-      print("Fields         : ${formData.fields}");
-      print("Has Photo File : ${formData.files.isNotEmpty}");
-      print("================================================");
+      print("Fields         : ${request.fields}");
+      print("Files Count    : ${request.files.length}");
+      print("===================================================");
     }
 
     try {
-      final response = await _dio.post(
-        endpoint,
-        data: formData,
-        options: Options(headers: headers),
-      );
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
 
-      final data = response.data;
-      final Map<String, dynamic> json = data is String
-          ? Map<String, dynamic>.from(jsonDecode(data))
-          : Map<String, dynamic>.from(data);
+      final responseBody = response.body;
+      Map<String, dynamic> json = {};
+      if (responseBody.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(responseBody);
+          if (decoded is Map<String, dynamic>) {
+            json = decoded;
+          }
+        } catch (_) {}
+      }
 
       if (kDebugMode) {
-        print("========== [NORMAL CHECK-IN RESPONSE] ==========");
-        print("HTTP Code : ${response.statusCode}");
-        print("Body      : $json");
+        print("========== [MULTIPART CHECK-IN RESPONSE] ==========");
+        print("HTTP Status : ${response.statusCode}");
+        print("Body        : $responseBody");
+        print("====================================================");
+      }
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return VisitCheckInResponse.fromJson(json);
+      } else {
+        throw _parseHttpError(response.statusCode, json);
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("========== [MULTIPART CHECK-IN ERROR] ==========");
+        print("Error Details : $e");
         print("=================================================");
       }
-
-      return VisitCheckInResponse.fromJson(json);
-    } on DioException catch (e) {
-      if (kDebugMode) {
-        print("========== [NORMAL CHECK-IN ERROR] ==========");
-        print("HTTP Status : ${e.response?.statusCode}");
-        print("Error Body  : ${e.response?.data}");
-        print("==============================================");
-      }
-      throw _parseDioError(e);
-    } catch (e) {
       if (e is VisitApiException) rethrow;
       throw VisitApiException(
         code: 'UNKNOWN_ERROR',
@@ -292,6 +269,78 @@ class VisitApiService {
         statusCode: 500,
       );
     }
+  }
+
+  VisitApiException _parseHttpError(int statusCode, Map<String, dynamic> json) {
+    String code = json['code']?.toString() ?? 'SERVER_ERROR';
+    String message = json['message']?.toString() ?? 'Request failed ($statusCode)';
+    double? distanceM;
+    double? allowedRadiusM;
+
+    final data = json['data'];
+    if (data is Map<String, dynamic>) {
+      if (data.containsKey('distanceM')) {
+        distanceM = (data['distanceM'] as num?)?.toDouble();
+      }
+      if (data.containsKey('allowedRadiusM')) {
+        allowedRadiusM = (data['allowedRadiusM'] as num?)?.toDouble();
+      }
+    }
+
+    switch (code) {
+      case '404':
+      case 'CUSTOMER_LOCATION_NOT_FOUND':
+        message = message.isNotEmpty ? message : 'Customer location not found.';
+        break;
+      case 'DAY_CHECKIN_REQUIRED':
+        message = 'Please check in your attendance before starting a customer visit.';
+        break;
+      case 'PLAN_LINE_NOT_AVAILABLE':
+        message = 'The selected plan or customer is not available for this visit.';
+        break;
+      case 'VISIT_ALREADY_ACTIVE':
+        message = 'This customer already has an active visit.';
+        break;
+      case 'EMPLOYEE_HAS_ACTIVE_VISIT':
+        message = 'You already have another active visit in progress.';
+        break;
+      case 'VISIT_ALREADY_MARKED':
+        message = 'This customer has already been visited today.';
+        break;
+      case 'CUSTOMER_LOCATION_ALREADY_EXISTS':
+        message = 'Customer location already exists. Switching to location validation flow.';
+        break;
+      case 'LOW_GPS_ACCURACY':
+        message = 'GPS accuracy is low. Please wait for a better GPS fix or move to an open area.';
+        break;
+      case 'LOCATION_STALE':
+        message = 'Location data is stale. Please refresh your location.';
+        break;
+      case 'OUT_OF_RADIUS':
+        message = message.isNotEmpty ? message : 'You are outside the allowed customer radius.';
+        break;
+      case 'MASTER_DATA_UNAVAILABLE':
+        message = 'Master data service is temporarily unavailable. Please try again later.';
+        break;
+      case 'STORAGE_UNAVAILABLE':
+        message = 'Image storage service is temporarily unavailable. Please try again later.';
+        break;
+      case 'VALIDATION_ERROR':
+        message = message.isNotEmpty ? message : 'Validation failed for request data.';
+        break;
+      default:
+        if (message.isEmpty) {
+          message = 'Server Error ($statusCode). Please try again.';
+        }
+    }
+
+    return VisitApiException(
+      code: code,
+      message: message,
+      statusCode: statusCode,
+      distanceM: distanceM,
+      allowedRadiusM: allowedRadiusM,
+    );
   }
 
   /// 4. API 4 - Check-Out Visit

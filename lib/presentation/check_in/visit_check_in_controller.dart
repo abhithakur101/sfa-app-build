@@ -132,7 +132,9 @@ class VisitCheckInController extends GetxController {
       }
       capturedPhotoPath.value = tempFile.path;
       isPhotoTaken.value = true;
-      photoCapturedAtTime = DateTime.now();
+      photoCapturedAtTime = DateTime.now().toUtc().toIso8601String() as DateTime?;
+
+     // 'photoCapturedAt': DateTime.now().toUtc().toIso8601String(),
 
       final now = photoCapturedAtTime!;
       final offsetHours = now.timeZoneOffset.inHours.toString().padLeft(2, '0');
@@ -395,7 +397,7 @@ class VisitCheckInController extends GetxController {
           latitude: latitude.value ?? 0.0,
           longitude: longitude.value ?? 0.0,
           accuracy: accuracy.value ?? 0.0,
-          photoPath: photoPath,
+         photoPath: photoPath,
           photoCapturedAt: photoCapturedAtIso,
           isMockLocation: isMockLocation.value,
         );
