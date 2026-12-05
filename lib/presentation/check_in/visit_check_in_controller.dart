@@ -229,7 +229,7 @@ class VisitCheckInController extends GetxController {
       longitude.value = position.longitude;
       accuracy.value = position.accuracy;
       isMockLocation.value = position.isMocked;
-      _updateGpsTimestamp(position.timestamp ?? DateTime.now());
+      _updateGpsTimestamp(position.timestamp);
 
       // Accuracy check (must be <= 50 metres)
       if (position.accuracy > 50.0) {
@@ -251,13 +251,7 @@ class VisitCheckInController extends GetxController {
 
   void _updateGpsTimestamp(DateTime timestamp) {
     photoCapturedAtTime = timestamp;
-    final offsetHours = timestamp.timeZoneOffset.inHours.abs().toString().padLeft(2, '0');
-    final offsetMins = (timestamp.timeZoneOffset.inMinutes.abs() % 60).toString().padLeft(2, '0');
-    final sign = timestamp.timeZoneOffset.isNegative ? '-' : '+';
-    final tzString = "$sign$offsetHours:$offsetMins";
-
-    final baseIso = DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(timestamp);
-    photoCapturedAtIso = "$baseIso$tzString";
+    photoCapturedAtIso = timestamp.toUtc().toIso8601String();
   }
 
   /// 3. Call Validate Location API (API 1)

@@ -129,11 +129,10 @@ class VisitApiService {
 
     final formData = FormData();
     formData.fields.add(MapEntry('customerId', customerId.trim()));
-    formData.fields.add(MapEntry('customerUuid', customerId.trim()));
     formData.fields.add(MapEntry('visitType', visitType.trim()));
     formData.fields.add(MapEntry('latitude', latitude.toString()));
     formData.fields.add(MapEntry('longitude', longitude.toString()));
-    formData.fields.add(MapEntry('accuracy', accuracy.toString()));
+    formData.fields.add(MapEntry('accuracy', accuracy.round().toString()));
     formData.fields.add(MapEntry('photoCapturedAt', photoCapturedAt));
     formData.fields.add(MapEntry('isMockLocation', isMockLocation.toString()));
 
@@ -159,6 +158,7 @@ class VisitApiService {
     if (kDebugMode) {
       print("========== [FIRST-TIME CHECK-IN REQUEST] ==========");
       print("Endpoint       : POST $endpoint");
+      print("Headers        : $headers");
       print("Fields         : ${formData.fields}");
       print("Has Photo File : ${formData.files.isNotEmpty}");
       print("====================================================");
@@ -221,11 +221,10 @@ class VisitApiService {
 
     final formData = FormData();
     formData.fields.add(MapEntry('customerId', customerId.trim()));
-    formData.fields.add(MapEntry('customerUuid', customerId.trim()));
     formData.fields.add(MapEntry('visitType', visitType.trim()));
     formData.fields.add(MapEntry('latitude', latitude.toString()));
     formData.fields.add(MapEntry('longitude', longitude.toString()));
-    formData.fields.add(MapEntry('accuracy', accuracy.toString()));
+    formData.fields.add(MapEntry('accuracy', accuracy.round().toString()));
     formData.fields.add(MapEntry('photoCapturedAt', photoCapturedAt));
     formData.fields.add(MapEntry('isMockLocation', isMockLocation.toString()));
 
@@ -251,6 +250,7 @@ class VisitApiService {
     if (kDebugMode) {
       print("========== [NORMAL CHECK-IN REQUEST] ==========");
       print("Endpoint       : POST $endpoint");
+      print("Headers        : $headers");
       print("Fields         : ${formData.fields}");
       print("Has Photo File : ${formData.files.isNotEmpty}");
       print("================================================");
