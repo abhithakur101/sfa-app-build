@@ -229,6 +229,7 @@ class VisitCheckInController extends GetxController {
       longitude.value = position.longitude;
       accuracy.value = position.accuracy;
       isMockLocation.value = position.isMocked;
+      _updateGpsTimestamp(position.timestamp ?? DateTime.now());
 
       // Accuracy check (must be <= 50 metres)
       if (position.accuracy > 50.0) {
@@ -237,26 +238,8 @@ class VisitCheckInController extends GetxController {
         return;
       }
 
-      final out = outlet.value;
-      // If customer is already visited or has saved coordinates, use server location validation
-      final bool hasSavedCoords = (out != null &&
-          ((out.latitude != null &&
-                  out.longitude != null &&
-                  out.latitude != 0.0 &&
-                  out.longitude != 0.0) ||
-              out.alreadyVisited));
-
-      if (!hasSavedCoords) {
-        isFirstTimeCheckIn.value = true;
-        withinRange.value = true;
-        distanceM.value = 0.0;
-        allowedRadiusM.value = 100.0;
-        state.value = CheckInState.locationFixed;
-        statusMessage.value = 'Location fixed (First visit for customer).';
-      } else {
-        isFirstTimeCheckIn.value = false;
-        await _validateLocationWithServer();
-      }
+      // Always validate location with server first to let backend dictate whether this customer has a saved location / repeat visit
+      await _validateLocationWithServer();
     } catch (e) {
       if (kDebugMode) {
         print("Error fetching location: $e");
@@ -264,6 +247,17 @@ class VisitCheckInController extends GetxController {
       state.value = CheckInState.errorWeakGps;
       statusMessage.value = 'Failed to fetch location. Please ensure GPS is enabled and try again.';
     }
+  }
+
+  void _updateGpsTimestamp(DateTime timestamp) {
+    photoCapturedAtTime = timestamp;
+    final offsetHours = timestamp.timeZoneOffset.inHours.abs().toString().padLeft(2, '0');
+    final offsetMins = (timestamp.timeZoneOffset.inMinutes.abs() % 60).toString().padLeft(2, '0');
+    final sign = timestamp.timeZoneOffset.isNegative ? '-' : '+';
+    final tzString = "$sign$offsetHours:$offsetMins";
+
+    final baseIso = DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(timestamp);
+    photoCapturedAtIso = "$baseIso$tzString";
   }
 
   /// 3. Call Validate Location API (API 1)
@@ -287,6 +281,8 @@ class VisitCheckInController extends GetxController {
       );
 
       final res = await _ticketRepository.validateCustomerLocation(req);
+
+      isFirstTimeCheckIn.value = false; // Server validated location exists -> repeat visit
 
       if (res.data != null) {
         withinRange.value = res.data!.withinRange;
@@ -355,26 +351,13 @@ class VisitCheckInController extends GetxController {
     }
 
     capturedPhotoPath.value = finalPath;
-    photoCapturedAtTime = DateTime.now();
-
-    // ISO 8601 string with +05:30 timezone offset
-    final now = photoCapturedAtTime!;
-    final offsetHours = now.timeZoneOffset.inHours.toString().padLeft(2, '0');
-    final offsetMins = (now.timeZoneOffset.inMinutes % 60).toString().padLeft(2, '0');
-    final sign = now.timeZoneOffset.isNegative ? '-' : '+';
-    final tzString = "$sign$offsetHours:$offsetMins";
-
-    final baseIso = DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(now);
-    photoCapturedAtIso = "$baseIso$tzString";
-
+    _updateGpsTimestamp(DateTime.now());
     isPhotoTaken.value = true;
   }
 
   void retakePhoto() {
     isPhotoTaken.value = false;
     capturedPhotoPath.value = null;
-    photoCapturedAtTime = null;
-    photoCapturedAtIso = '';
   }
 
   bool _hasRetriedRegularCheckIn = false;
@@ -382,17 +365,17 @@ class VisitCheckInController extends GetxController {
   /// 5. Submit Check-In (API 2 or API 3)
   Future<void> markVisit() async {
     if (isSubmitting.value) return;
-    if (!isPhotoTaken.value || capturedPhotoPath.value == null) {
-      Get.snackbar('Photo Required', 'Please capture a live photo of the shop before checking in.');
-      return;
+
+    // Ensure GPS timestamp is set
+    if (photoCapturedAtIso.isEmpty) {
+      _updateGpsTimestamp(photoCapturedAtTime ?? DateTime.now());
     }
 
-    // Verify photo timestamp freshness (< 60 seconds)
+    // Verify photo / GPS timestamp freshness (< 60 seconds)
     if (outlet.value?.alreadyVisited != true && photoCapturedAtTime != null) {
       final diff = DateTime.now().difference(photoCapturedAtTime!);
       if (diff.inSeconds > 60 || diff.inSeconds < -5) {
-        Get.snackbar('Photo Expired', 'Photo timestamp is older than 60 seconds. Please retake photo.');
-        retakePhoto();
+        Get.snackbar('Location Stale', 'GPS location timestamp is older than 60 seconds. Please refresh your location.');
         return;
       }
     }
@@ -408,6 +391,7 @@ class VisitCheckInController extends GetxController {
 
     try {
       VisitCheckInResponse response;
+      final String? photoPath = isPhotoTaken.value ? capturedPhotoPath.value : null;
 
       if (isFirstTimeCheckIn.value) {
         response = await _ticketRepository.firstTimeCustomerCheckIn(
@@ -417,7 +401,7 @@ class VisitCheckInController extends GetxController {
           latitude: latitude.value ?? 0.0,
           longitude: longitude.value ?? 0.0,
           accuracy: accuracy.value ?? 0.0,
-          photoPath: capturedPhotoPath.value!,
+          photoPath: photoPath,
           photoCapturedAt: photoCapturedAtIso,
           isMockLocation: isMockLocation.value,
         );
@@ -429,7 +413,7 @@ class VisitCheckInController extends GetxController {
           latitude: latitude.value ?? 0.0,
           longitude: longitude.value ?? 0.0,
           accuracy: accuracy.value ?? 0.0,
-          photoPath: capturedPhotoPath.value!,
+          photoPath: photoPath,
           photoCapturedAt: photoCapturedAtIso,
           isMockLocation: isMockLocation.value,
         );
@@ -438,7 +422,7 @@ class VisitCheckInController extends GetxController {
       if (response.data != null) {
         visitId.value = response.data!.visitId;
         checkInTime.value = response.data!.formattedLocalCheckInTime;
-        photoUrl.value = response.data!.photoUrl;
+        photoUrl.value = response.data!.photoUrl ?? '';
         distanceM.value = response.data!.distanceM;
         allowedRadiusM.value = response.data!.allowedRadiusM;
       }
@@ -447,7 +431,11 @@ class VisitCheckInController extends GetxController {
       Get.snackbar('Success', 'Visit marked successfully!');
     } catch (e) {
       if (e is VisitApiException) {
-        if (e.code == 'CUSTOMER_LOCATION_ALREADY_EXISTS' && !_hasRetriedRegularCheckIn) {
+        if ((e.code == 'CUSTOMER_LOCATION_ALREADY_EXISTS' ||
+            e.code == 'LOCATION_ALREADY_EXISTS' ||
+            e.code == '409' ||
+            e.message.toLowerCase().contains('already exist')) &&
+            !_hasRetriedRegularCheckIn) {
           _hasRetriedRegularCheckIn = true;
           isFirstTimeCheckIn.value = false;
           isSubmitting.value = false;
@@ -465,6 +453,16 @@ class VisitCheckInController extends GetxController {
           state.value = CheckInState.attendanceBlocked;
           statusMessage.value = 'Check in for the day first';
           isSubmitting.value = false;
+          return;
+        } else if (e.code == 'PHOTO_REQUIRED' || e.code == 'FIRST_VISIT_PHOTO_REQUIRED' || e.message.toLowerCase().contains('photo')) {
+          Get.snackbar(
+            'Photo Required',
+            'First visit to this customer requires a check-in photo. Please capture a live photo to complete check-in.',
+            snackPosition: SnackPosition.BOTTOM,
+            duration: const Duration(seconds: 4),
+          );
+          isSubmitting.value = false;
+          state.value = CheckInState.locationFixed;
           return;
         }
 

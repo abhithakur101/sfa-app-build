@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../../routes/route_names.dart';
 import '../explore/widgets/shop_camera_preview_screen.dart';
 import 'visit_check_in_controller.dart';
+import 'widgets/evisit_map_widget.dart';
 import 'widgets/outside_radius_bottom_sheet.dart';
 
 class VisitCheckInScreen extends StatelessWidget {
@@ -260,20 +261,22 @@ class VisitCheckInScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Capture Live Shop Photo',
-                              style: TextStyle(
+                              controller.isFirstTimeCheckIn.value
+                                  ? 'Capture Live Shop Photo (Required)'
+                                  : 'Capture Live Shop Photo (Optional)',
+                              style: const TextStyle(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
                               ),
                             ),
-                            SizedBox(height: 3),
-                            Row(
+                            const SizedBox(height: 3),
+                            const Row(
                               children: [
                                 Icon(Icons.lock_outline, size: 11, color: Colors.white70),
                                 SizedBox(width: 3),
@@ -537,6 +540,30 @@ class VisitCheckInScreen extends StatelessWidget {
               ],
             );
           }),
+          const SizedBox(height: 12),
+
+          // Google Maps displaying Employee Location & Customer Location
+          Obx(() {
+            final empLat = controller.latitude.value;
+            final empLng = controller.longitude.value;
+            final outlet = controller.outlet.value;
+            final custLat = outlet?.latitude;
+            final custLng = outlet?.longitude;
+            final custName = outlet?.firmName.isNotEmpty == true
+                ? outlet!.firmName
+                : (outlet != null ? '${outlet.firstName} ${outlet.lastName}'.trim() : 'Customer');
+
+            return EVisitMapWidget(
+              employeeLat: empLat,
+              employeeLng: empLng,
+              customerLat: custLat,
+              customerLng: custLng,
+              customerName: custName,
+              allowedRadiusM: controller.allowedRadiusM.value,
+              height: 170,
+              borderRadius: 14,
+            );
+          }),
           const SizedBox(height: 10),
 
           // Action Row / Status Notice / Refresh Location Button
@@ -570,6 +597,8 @@ class VisitCheckInScreen extends StatelessWidget {
                             isInside: false,
                             distanceM: controller.distanceM.value,
                             allowedRadiusM: controller.allowedRadiusM.value,
+                            employeeLat: controller.latitude.value,
+                            employeeLng: controller.longitude.value,
                             onRefreshLocation: controller.retryLocation,
                           ),
                           isScrollControlled: true,
@@ -777,23 +806,29 @@ class VisitCheckInScreen extends StatelessWidget {
       final st = controller.state.value;
       final isPhotoTaken = controller.isPhotoTaken.value;
       final isSubmitting = controller.isSubmitting.value;
+      final isFirstTime = controller.isFirstTimeCheckIn.value;
 
       final isLocOk = st == CheckInState.locationFixed ||
           st == CheckInState.readyToCapturePhoto ||
           st == CheckInState.submitting;
 
-      final canCheckIn = isPhotoTaken && isLocOk && !isSubmitting;
+      // Photo is required for first-time visits, optional for repeat visits
+      final canCheckIn = (isPhotoTaken || !isFirstTime) && isLocOk && !isSubmitting;
 
       final isAlreadyVisited = controller.outlet.value?.alreadyVisited == true;
-      String footerNote = 'Photo and location are required to check in';
+      String footerNote = 'Location is required to check in';
       if (isSubmitting) {
         footerNote = 'Submitting visit check-in...';
       } else if (canCheckIn) {
-        footerNote = isAlreadyVisited
-            ? 'Saved photo reused. Tap to mark your visit'
-            : 'All set. Tap to mark your visit';
-      } else if (!isPhotoTaken) {
-        footerNote = 'Step 1: Capture live photo of the shop';
+        if (isAlreadyVisited) {
+          footerNote = 'Saved photo reused. Tap to mark your visit';
+        } else if (isPhotoTaken) {
+          footerNote = 'Live photo captured. Tap to mark your visit';
+        } else {
+          footerNote = 'Photo is optional for repeat visit. Tap to mark visit';
+        }
+      } else if (!isPhotoTaken && isFirstTime) {
+        footerNote = 'Photo is required for first visit to this customer';
       }
 
       return Container(

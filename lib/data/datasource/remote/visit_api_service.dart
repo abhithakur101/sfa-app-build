@@ -119,7 +119,7 @@ class VisitApiService {
     required double latitude,
     required double longitude,
     required double accuracy,
-    required String photoPath,
+    String? photoPath,
     required String photoCapturedAt,
     bool isMockLocation = false,
     String? deviceId,
@@ -127,32 +127,41 @@ class VisitApiService {
     final endpoint = "/api/v1/sfa/visits/check-in/first-time";
     final headers = await _getAuthHeaders();
 
-    final map = <String, dynamic>{
-      'customerId': customerId,
-      'visitType': visitType,
-      'latitude': latitude,
-      'longitude': longitude,
-      'accuracy': accuracy,
-      'photoCapturedAt': photoCapturedAt,
-      'isMockLocation': isMockLocation,
-      'photo': await MultipartFile.fromFile(
-        photoPath,
-        filename: 'shop_checkin_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        contentType: MediaType('image', 'jpeg'),
-      ),
-    };
+    final formData = FormData();
+    formData.fields.add(MapEntry('customerId', customerId.trim()));
+    formData.fields.add(MapEntry('customerUuid', customerId.trim()));
+    formData.fields.add(MapEntry('visitType', visitType.trim()));
+    formData.fields.add(MapEntry('latitude', latitude.toString()));
+    formData.fields.add(MapEntry('longitude', longitude.toString()));
+    formData.fields.add(MapEntry('accuracy', accuracy.toString()));
+    formData.fields.add(MapEntry('photoCapturedAt', photoCapturedAt));
+    formData.fields.add(MapEntry('isMockLocation', isMockLocation.toString()));
 
     if (visitType == 'PLANNED' && visitPlanId != null && visitPlanId.trim().isNotEmpty) {
-      map['visitPlanId'] = visitPlanId.trim();
+      formData.fields.add(MapEntry('visitPlanId', visitPlanId.trim()));
     }
     if (deviceId != null && deviceId.trim().isNotEmpty) {
-      map['deviceId'] = deviceId.trim();
+      formData.fields.add(MapEntry('deviceId', deviceId.trim()));
     }
 
-    final formData = FormData.fromMap(map);
+    if (photoPath != null && photoPath.trim().isNotEmpty) {
+      final file = File(photoPath);
+      if (file.existsSync()) {
+        final multipartFile = await MultipartFile.fromFile(
+          photoPath,
+          filename: 'shop_checkin_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          contentType: MediaType('image', 'jpeg'),
+        );
+        formData.files.add(MapEntry('photo', multipartFile));
+      }
+    }
 
     if (kDebugMode) {
-      print("POST $endpoint (First-Time Multipart Check-In) customerId: $customerId, visitType: $visitType");
+      print("========== [FIRST-TIME CHECK-IN REQUEST] ==========");
+      print("Endpoint       : POST $endpoint");
+      print("Fields         : ${formData.fields}");
+      print("Has Photo File : ${formData.files.isNotEmpty}");
+      print("====================================================");
     }
 
     try {
@@ -167,8 +176,21 @@ class VisitApiService {
           ? Map<String, dynamic>.from(jsonDecode(data))
           : Map<String, dynamic>.from(data);
 
+      if (kDebugMode) {
+        print("========== [FIRST-TIME CHECK-IN RESPONSE] ==========");
+        print("HTTP Code : ${response.statusCode}");
+        print("Body      : $json");
+        print("=====================================================");
+      }
+
       return VisitCheckInResponse.fromJson(json);
     } on DioException catch (e) {
+      if (kDebugMode) {
+        print("========== [FIRST-TIME CHECK-IN ERROR] ==========");
+        print("HTTP Status : ${e.response?.statusCode}");
+        print("Error Body  : ${e.response?.data}");
+        print("==================================================");
+      }
       throw _parseDioError(e);
     } catch (e) {
       if (e is VisitApiException) rethrow;
@@ -189,7 +211,7 @@ class VisitApiService {
     required double latitude,
     required double longitude,
     required double accuracy,
-    required String photoPath,
+    String? photoPath,
     required String photoCapturedAt,
     bool isMockLocation = false,
     String? deviceId,
@@ -197,32 +219,41 @@ class VisitApiService {
     final endpoint = "/api/v1/sfa/visits/check-in";
     final headers = await _getAuthHeaders();
 
-    final map = <String, dynamic>{
-      'customerId': customerId,
-      'visitType': visitType,
-      'latitude': latitude,
-      'longitude': longitude,
-      'accuracy': accuracy,
-      'photoCapturedAt': photoCapturedAt,
-      'isMockLocation': isMockLocation,
-      'photo': await MultipartFile.fromFile(
-        photoPath,
-        filename: 'shop_checkin_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        contentType: MediaType('image', 'jpeg'),
-      ),
-    };
+    final formData = FormData();
+    formData.fields.add(MapEntry('customerId', customerId.trim()));
+    formData.fields.add(MapEntry('customerUuid', customerId.trim()));
+    formData.fields.add(MapEntry('visitType', visitType.trim()));
+    formData.fields.add(MapEntry('latitude', latitude.toString()));
+    formData.fields.add(MapEntry('longitude', longitude.toString()));
+    formData.fields.add(MapEntry('accuracy', accuracy.toString()));
+    formData.fields.add(MapEntry('photoCapturedAt', photoCapturedAt));
+    formData.fields.add(MapEntry('isMockLocation', isMockLocation.toString()));
 
     if (visitType == 'PLANNED' && visitPlanId != null && visitPlanId.trim().isNotEmpty) {
-      map['visitPlanId'] = visitPlanId.trim();
+      formData.fields.add(MapEntry('visitPlanId', visitPlanId.trim()));
     }
     if (deviceId != null && deviceId.trim().isNotEmpty) {
-      map['deviceId'] = deviceId.trim();
+      formData.fields.add(MapEntry('deviceId', deviceId.trim()));
     }
 
-    final formData = FormData.fromMap(map);
+    if (photoPath != null && photoPath.trim().isNotEmpty) {
+      final file = File(photoPath);
+      if (file.existsSync()) {
+        final multipartFile = await MultipartFile.fromFile(
+          photoPath,
+          filename: 'shop_checkin_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          contentType: MediaType('image', 'jpeg'),
+        );
+        formData.files.add(MapEntry('photo', multipartFile));
+      }
+    }
 
     if (kDebugMode) {
-      print("POST $endpoint (Normal Multipart Check-In) customerId: $customerId, visitType: $visitType");
+      print("========== [NORMAL CHECK-IN REQUEST] ==========");
+      print("Endpoint       : POST $endpoint");
+      print("Fields         : ${formData.fields}");
+      print("Has Photo File : ${formData.files.isNotEmpty}");
+      print("================================================");
     }
 
     try {
@@ -237,8 +268,21 @@ class VisitApiService {
           ? Map<String, dynamic>.from(jsonDecode(data))
           : Map<String, dynamic>.from(data);
 
+      if (kDebugMode) {
+        print("========== [NORMAL CHECK-IN RESPONSE] ==========");
+        print("HTTP Code : ${response.statusCode}");
+        print("Body      : $json");
+        print("=================================================");
+      }
+
       return VisitCheckInResponse.fromJson(json);
     } on DioException catch (e) {
+      if (kDebugMode) {
+        print("========== [NORMAL CHECK-IN ERROR] ==========");
+        print("HTTP Status : ${e.response?.statusCode}");
+        print("Error Body  : ${e.response?.data}");
+        print("==============================================");
+      }
       throw _parseDioError(e);
     } catch (e) {
       if (e is VisitApiException) rethrow;

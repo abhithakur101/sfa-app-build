@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/colors/app_colors.dart';
+import '../../core/widgets/authenticated_network_image.dart';
 import '../../domain/entities/outlet.dart';
+import 'customer_profile_controller.dart';
 
 class CustomerProfileScreen extends StatelessWidget {
   const CustomerProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final Outlet? outlet = Get.arguments as Outlet?;
+    final CustomerProfileController controller = Get.put(CustomerProfileController());
+    final Outlet? outlet = controller.outlet.value ?? (Get.arguments as Outlet?);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -44,11 +47,16 @@ class CustomerProfileScreen extends StatelessWidget {
         child: Column(
           children: [
             // 1. Profile Header Section
-            _buildProfileHeaderCard(outlet),
+            _buildProfileHeaderCard(controller, outlet),
 
             const SizedBox(height: 16),
 
-            // 2. Business Info Section
+            // 2. First Visit Photo Section
+            _buildFirstVisitPhotoCard(controller, outlet),
+
+            const SizedBox(height: 16),
+
+            // 3. Business Info Section
             _buildInfoCard(
               icon: Icons.business,
               title: 'Business Info',
@@ -63,7 +71,7 @@ class CustomerProfileScreen extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // 3. Contact Info Section
+            // 4. Contact Info Section
             _buildInfoCard(
               icon: Icons.phone_outlined,
               title: 'Contact Info',
@@ -84,7 +92,7 @@ class CustomerProfileScreen extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // 4. Address Section
+            // 5. Address Section
             _buildInfoCard(
               icon: Icons.location_on,
               title: 'Address',
@@ -116,7 +124,7 @@ class CustomerProfileScreen extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // 5. Location Section
+            // 6. Location Section
             _buildInfoCard(
               icon: Icons.center_focus_strong_outlined,
               title: 'Location',
@@ -141,7 +149,7 @@ class CustomerProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildProfileHeaderCard(Outlet? outlet) {
+  Widget _buildProfileHeaderCard(CustomerProfileController controller, Outlet? outlet) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -205,6 +213,178 @@ class CustomerProfileScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildFirstVisitPhotoCard(CustomerProfileController controller, Outlet? outlet) {
+    return Obx(() {
+      final detail = controller.customerDetail.value;
+      final photoData = detail?.firstVisitPhoto;
+      final availability = detail?.dataAvailability?.firstVisitPhoto ?? (photoData != null);
+
+      if (!availability || photoData == null || photoData.url == null || photoData.url!.isEmpty) {
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: const [
+                  Icon(Icons.photo_camera_outlined, color: Color(0xFF0284C7), size: 22),
+                  SizedBox(width: 12),
+                  Text(
+                    'First Visit Photo',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  children: const [
+                    Icon(Icons.no_photography_outlined, color: Color(0xFF94A3B8), size: 22),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'First visit photo unavailable',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF64748B),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      final formattedDate = photoData.formattedCapturedAt;
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: const [
+                    Icon(Icons.photo_camera_outlined, color: Color(0xFF0284C7), size: 22),
+                    SizedBox(width: 12),
+                    Text(
+                      'First Visit Photo',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0F9FF),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFB9E6FE)),
+                  ),
+                  child: const Text(
+                    'First Visit',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF0284C7),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 180,
+                width: double.infinity,
+                child: AuthenticatedNetworkImage(
+                  imageUrl: photoData.url!,
+                  fit: BoxFit.cover,
+                  errorWidget: Container(
+                    color: const Color(0xFFF8FAFC),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.broken_image_outlined, color: Color(0xFF94A3B8), size: 36),
+                        SizedBox(height: 6),
+                        Text(
+                          'Photo temporarily unavailable',
+                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (formattedDate.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Icon(Icons.access_time_rounded, size: 14, color: Color(0xFF94A3B8)),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Captured at: $formattedDate',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF64748B),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildInfoCard({

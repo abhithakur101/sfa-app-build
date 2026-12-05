@@ -83,7 +83,7 @@ class VisitCheckInData {
   final int durationSeconds;
   final double distanceM;
   final double allowedRadiusM;
-  final String photoUrl;
+  final String? photoUrl;
 
   VisitCheckInData({
     required this.visitId,
@@ -92,7 +92,7 @@ class VisitCheckInData {
     required this.durationSeconds,
     required this.distanceM,
     required this.allowedRadiusM,
-    required this.photoUrl,
+    this.photoUrl,
   });
 
   factory VisitCheckInData.fromJson(Map<String, dynamic> json) {
@@ -103,7 +103,7 @@ class VisitCheckInData {
       durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
       distanceM: (json['distanceM'] as num?)?.toDouble() ?? 0.0,
       allowedRadiusM: (json['allowedRadiusM'] as num?)?.toDouble() ?? 100.0,
-      photoUrl: json['photoUrl']?.toString() ?? '',
+      photoUrl: json['photoUrl']?.toString(),
     );
   }
 

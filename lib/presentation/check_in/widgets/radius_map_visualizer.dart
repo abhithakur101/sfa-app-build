@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
-import '../../../core/colors/app_colors.dart';
 
 class RadiusMapVisualizer extends StatelessWidget {
   final bool isInside;
@@ -63,17 +62,22 @@ class _MapGridPainter extends CustomPainter {
     
     final radius = size.height * 0.25;
 
-    // 3. Draw dashed circle (Allowed radius)
+    // 3. Draw dashed circle & transparent fill (Allowed radius - 100m)
+    final circleFillPaint = Paint()
+      ..color = const Color(0xFFE53935).withValues(alpha: 0.15)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(customerCenter, radius, circleFillPaint);
+
     final circlePaint = Paint()
-      ..color = AppColors.primaryPurple
+      ..color = const Color(0xFFE53935)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 
     _drawDashedCircle(canvas, customerCenter, radius, circlePaint);
 
-    // 4. Draw connecting dashed line
+    // 4. Draw connecting BLUE dashed line
     final linePaint = Paint()
-      ..color = isInside ? Colors.green : Colors.red
+      ..color = const Color(0xFF1E88E5)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
     
@@ -86,16 +90,16 @@ class _MapGridPainter extends CustomPainter {
         (customerCenter.dy + userCenter.dy) / 2,
       );
       
-      _drawBadge(canvas, midPoint, distanceText, Colors.red);
+      _drawBadge(canvas, midPoint, distanceText, Colors.red.shade700);
     } else {
-       _drawBadge(canvas, Offset(userCenter.dx - 10, userCenter.dy - 30), distanceText, Colors.green);
+       _drawBadge(canvas, Offset(userCenter.dx - 10, userCenter.dy - 30), distanceText, Colors.green.shade700);
     }
 
-    // 6. Draw Pins
-    // Customer Pin
-    _drawPin(canvas, customerCenter, AppColors.primaryPurple, Icons.location_on);
-    // User Pin
-    _drawPin(canvas, userCenter, Colors.orange, Icons.circle);
+    // 6. Draw User Badges
+    // RED Customer User Icon Badge
+    _drawPin(canvas, customerCenter, const Color(0xFFE53935), Icons.store);
+    // BLUE Employee User Icon Badge
+    _drawPin(canvas, userCenter, const Color(0xFF1E88E5), Icons.person);
     
     // Label for Customer and You
     _drawText(canvas, customerCenter + const Offset(-25, 20), "Customer");
@@ -145,23 +149,25 @@ class _MapGridPainter extends CustomPainter {
   }
 
   void _drawPin(Canvas canvas, Offset center, Color color, IconData icon) {
+    // Drop shadow
+    canvas.drawCircle(Offset(center.dx, center.dy + 1.5), 15, Paint()..color = Colors.black26..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
     // Outer white circle
-    canvas.drawCircle(center, 12, Paint()..color = Colors.white);
-    canvas.drawCircle(center, 12, Paint()..color = Colors.grey.shade300..style = PaintingStyle.stroke..strokeWidth=1);
+    canvas.drawCircle(center, 15, Paint()..color = Colors.white);
     // Inner color circle
-    if (icon == Icons.circle) {
-      canvas.drawCircle(center, 6, Paint()..color = color);
-    } else {
-       canvas.drawCircle(center, 6, Paint()..color = color);
-       // A bit hacky to draw icon in canvas, drawing simple tear drop shape for location is better
-       final Path path = Path();
-       path.moveTo(center.dx, center.dy + 8);
-       path.quadraticBezierTo(center.dx - 8, center.dy, center.dx - 8, center.dy - 6);
-       path.arcToPoint(Offset(center.dx + 8, center.dy - 6), radius: const Radius.circular(8));
-       path.quadraticBezierTo(center.dx + 8, center.dy, center.dx, center.dy + 8);
-       canvas.drawPath(path, Paint()..color = color);
-       canvas.drawCircle(Offset(center.dx, center.dy - 6), 3, Paint()..color = Colors.white);
-    }
+    canvas.drawCircle(center, 12, Paint()..color = color);
+
+    final textPainter = TextPainter(textDirection: TextDirection.ltr);
+    textPainter.text = TextSpan(
+      text: String.fromCharCode(icon.codePoint),
+      style: TextStyle(
+        fontSize: 14,
+        fontFamily: icon.fontFamily,
+        package: icon.fontPackage,
+        color: Colors.white,
+      ),
+    );
+    textPainter.layout();
+    textPainter.paint(canvas, Offset(center.dx - textPainter.width / 2, center.dy - textPainter.height / 2));
   }
 
   void _drawBadge(Canvas canvas, Offset center, String text, Color color) {

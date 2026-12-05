@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../routes/route_names.dart';
 import '../home_viewmodel.dart';
+import '../widgets/dashboard_map_widget.dart';
 
 class HomeTabContent extends StatefulWidget {
   const HomeTabContent({super.key});
@@ -586,14 +587,14 @@ class _HomeTabContentState extends State<HomeTabContent>
       final js = viewModel.journeySummary.value;
       final planStr = viewModel.plannedVisitsCount.value != null
           ? viewModel.plannedVisitsCount.value.toString()
-          : (js?.planned != null ? js!.planned.toString() : '50');
+          : (js?.planned != null ? js!.planned.toString() : '0');
       final doneStr = viewModel.completedVisitsCount.value != null
           ? viewModel.completedVisitsCount.value.toString()
-          : (js?.done != null ? js!.done.toString() : '33');
+          : (js?.done != null ? js!.done.toString() : '1');
       final prodStr = js?.productive != null ? js!.productive.toString() : '20';
       final unplStr = viewModel.unplannedVisitsCount.value != null
           ? viewModel.unplannedVisitsCount.value.toString()
-          : (js?.unplanned != null ? js!.unplanned.toString() : '04');
+          : (js?.unplanned != null ? js!.unplanned.toString() : '1');
       final missStr = js?.missed != null ? js!.missed.toString() : '02';
 
       final nextName = js?.nextOutletName ?? 'MSA Auto Parts';
@@ -603,18 +604,19 @@ class _HomeTabContentState extends State<HomeTabContent>
 
       return Container(
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: const Color(0xFFF4F3F9),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: lineColor),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
         ),
         child: Column(
           children: [
+            // 1. Header Row
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(8),
                   decoration: const BoxDecoration(
                     color: softBlueBg,
                     shape: BoxShape.circle,
@@ -625,176 +627,95 @@ class _HomeTabContentState extends State<HomeTabContent>
                     size: 20,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: const [
                     Text(
                       "Today's Journey",
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 17,
                         fontWeight: FontWeight.w900,
                         color: primaryDarkBlue,
                       ),
                     ),
+                    SizedBox(height: 1),
                     Text(
                       "Track & Plan Route",
-                      style: TextStyle(fontSize: 10, color: Colors.black45),
+                      style: TextStyle(fontSize: 11, color: Colors.black45),
                     ),
                   ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Start now',
-                          style: TextStyle(
-                            color: primaryBlue,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 11,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: _buildJourneyMetric(
-                                'Plan',
-                                planStr,
-                                primaryDarkBlue,
-                              ),
-                            ),
-                            Expanded(
-                              child: _buildJourneyMetric(
-                                'Done',
-                                doneStr,
-                                Colors.green,
-                              ),
-                            ),
-                            Expanded(
-                              child: _buildJourneyMetric(
-                                'Prod',
-                                prodStr,
-                                primaryBlue,
-                              ),
-                            ),
-                            Expanded(
-                              child: _buildJourneyMetric(
-                                'Unpl',
-                                unplStr,
-                                Colors.orange,
-                              ),
-                            ),
-                            Expanded(
-                              child: _buildJourneyMetric(
-                                'Miss',
-                                missStr,
-                                Colors.red,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.green,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text(
-                                'NEXT',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    nextName,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 11,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    nextArea,
-                                    style: const TextStyle(
-                                      fontSize: 9,
-                                      color: Colors.black54,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  nextDist,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 10,
-                                    color: Colors.green,
-                                  ),
-                                ),
-                                Text(
-                                  nextEta,
-                                  style: const TextStyle(
-                                    fontSize: 9,
-                                    color: Colors.black54,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                const Spacer(),
+                // Start now Pill Button
+                InkWell(
+                  onTap: () {
+                    // Start journey or navigate
+                  },
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4C53B6),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF4C53B6).withValues(alpha: 0.3),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 3,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade200,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: const [
-                            Icon(Icons.location_on, color: Colors.red, size: 20),
-                            Text('Map View', style: TextStyle(fontSize: 9)),
-                          ],
-                        ),
+                    child: const Text(
+                      'Start now',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // 2. Full-Width Map Box with Floating NEXT Overlay
+            DashboardMapWidget(
+              height: 220,
+              borderRadius: 18,
+              nextOutletName: nextName,
+              nextOutletArea: nextArea,
+              distanceKm: nextDist,
+              etaMins: nextEta,
+              showOverlay: true,
+            ),
+            const SizedBox(height: 12),
+
+            // 3. Bottom Metrics Card (Plan, Done, Prod, Unpl, Miss)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _buildJourneyMetricColumn('Plan', planStr, primaryDarkBlue),
+                  ),
+                  Expanded(
+                    child: _buildJourneyMetricColumn('Done', doneStr, const Color(0xFF1B6B2F)),
+                  ),
+                  Expanded(
+                    child: _buildJourneyMetricColumn('Prod', prodStr, const Color(0xFF4C53B6)),
+                  ),
+                  Expanded(
+                    child: _buildJourneyMetricColumn('Unpl', unplStr, Colors.orange.shade800),
+                  ),
+                  Expanded(
+                    child: _buildJourneyMetricColumn('Miss', missStr, Colors.red.shade700),
                   ),
                 ],
               ),
@@ -805,25 +726,31 @@ class _HomeTabContentState extends State<HomeTabContent>
     });
   }
 
-  Widget _buildJourneyMetric(String label, String value, Color color) {
+  Widget _buildJourneyMetricColumn(String label, String value, Color color) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 9, color: Colors.black54),
+          style: const TextStyle(fontSize: 10.5, color: Color(0xFF6B7280), fontWeight: FontWeight.w500),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        const SizedBox(height: 2),
         Text(
           value,
           style: TextStyle(
-            fontSize: 16,
+            fontSize: 18,
             fontWeight: FontWeight.w900,
             color: color,
           ),
         ),
       ],
     );
+  }
+
+  Widget _buildJourneyMetric(String label, String value, Color color) {
+    return _buildJourneyMetricColumn(label, value, color);
   }
 
   Widget _buildTodaysTarget(HomeViewModel viewModel) {

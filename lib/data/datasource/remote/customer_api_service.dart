@@ -8,6 +8,7 @@ import '../../models/customer_reference_data_response.dart';
 import '../../models/customer_create_request.dart';
 import '../../models/customer_create_response.dart';
 import '../../models/customer_mobile_verification_models.dart';
+import '../../models/customer_detail_response.dart';
 import '../../../core/utils/shared_prefs_manager.dart';
 
 class CustomerApiService {
@@ -123,6 +124,48 @@ class CustomerApiService {
       return CustomerReferenceDataResponse.fromJson(jsonDecode(response.body));
     } else {
       throw Exception("Failed to load reference data: ${response.statusCode} - ${response.body}");
+    }
+  }
+
+  /// GET /api/v1/sfa/customers/{customerUuid}
+  Future<CustomerDetailResponse> getCustomerDetail(String customerUuid) async {
+    final headers = await _getHeaders();
+    final uri = Uri.parse("$baseUrl/api/v1/sfa/customers/$customerUuid");
+
+    if (kDebugMode) {
+      print("=== GET CUSTOMER DETAIL REQUEST ===");
+      print("URL: $uri");
+      print("Method: GET");
+      print("===================================");
+    }
+
+    try {
+      final response = await http.get(uri, headers: headers);
+
+      if (kDebugMode) {
+        print("=== GET CUSTOMER DETAIL RESPONSE ===");
+        print("Status Code: ${response.statusCode}");
+        print("Response Body: ${response.body}");
+        print("====================================");
+      }
+
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body);
+        return CustomerDetailResponse.fromJson(json);
+      } else {
+        return CustomerDetailResponse(
+          success: false,
+          message: "Failed to load customer details (${response.statusCode})",
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error fetching customer detail: $e");
+      }
+      return CustomerDetailResponse(
+        success: false,
+        message: e.toString(),
+      );
     }
   }
 
