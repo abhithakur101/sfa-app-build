@@ -71,11 +71,20 @@ class VisitPlanCustomer {
   final String? planStatus;
   final String? customerType;
   final bool? alreadyVisited;
+  final bool? photoRequired;
   final Map<String, dynamic>? dataAvailability;
 
   bool get isAlreadyVisited {
     if (alreadyVisited == true) return true;
     if (dataAvailability != null && dataAvailability!['alreadyVisited'] == true) return true;
+    return false;
+  }
+
+  bool get isPhotoRequired {
+    if (photoRequired != null) return photoRequired!;
+    if (dataAvailability != null && dataAvailability!['photoRequired'] is bool) {
+      return dataAvailability!['photoRequired'] as bool;
+    }
     return false;
   }
 
@@ -97,6 +106,7 @@ class VisitPlanCustomer {
     this.planStatus,
     this.customerType,
     this.alreadyVisited,
+    this.photoRequired,
     this.dataAvailability,
   });
 
@@ -122,6 +132,13 @@ class VisitPlanCustomer {
           json['category']?.toString() ??
           json['role']?.toString(),
       alreadyVisited: json['alreadyVisited'] is bool ? json['alreadyVisited'] as bool : null,
+      photoRequired: json['photoRequired'] is bool
+          ? json['photoRequired'] as bool
+          : (json['photoRequired']?.toString().toLowerCase() == 'true'
+              ? true
+              : (json['photoRequired']?.toString().toLowerCase() == 'false'
+                  ? false
+                  : null)),
       dataAvailability: json['dataAvailability'] is Map<String, dynamic>
           ? json['dataAvailability'] as Map<String, dynamic>
           : null,

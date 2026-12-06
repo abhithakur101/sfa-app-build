@@ -55,6 +55,9 @@ class SelectCustomersViewModel extends GetxController {
           photos: [],
           area: c.area,
           alreadyVisited: c.isAlreadyVisited,
+          planned: c.planned ?? false,
+          planId: c.planUuid,
+          photoRequired: c.isPhotoRequired,
         );
       }).toList();
 

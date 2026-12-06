@@ -129,8 +129,16 @@ class TicketsViewModel extends GetxController {
       state.value = TicketsState.success;
     } catch (e) {
       isCheckingActiveVisit.value = false;
-      activeVisitErrorMessage.value = 'Failed to check active visit status. Please try again.';
+      final errorMsg = e.toString().replaceAll('Exception: ', '');
+      activeVisitErrorMessage.value = errorMsg.isNotEmpty ? errorMsg : 'Failed to load customers. Please try again.';
       state.value = TicketsState.error;
+      Get.snackbar(
+        'Error',
+        activeVisitErrorMessage.value ?? 'Failed to load customers. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     }
   }
 

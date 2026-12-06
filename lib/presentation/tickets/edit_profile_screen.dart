@@ -79,7 +79,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     final savedEmpCode = profile?.formattedEmployeeCode.isNotEmpty == true && profile?.formattedEmployeeCode != '-'
         ? profile!.formattedEmployeeCode
-        : (SharedPrefsManager.getUserUuid()?.substring(0, 8).toUpperCase() ?? 'EMP-0001');
+        : (SharedPrefsManager.getUserUuid()?.substring(0, 8).toUpperCase() ?? '');
 
     final savedDesignation = profile?.formattedDesignation.isNotEmpty == true && profile?.formattedDesignation != '-'
         ? profile!.formattedDesignation
@@ -103,7 +103,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _dojController = TextEditingController(text: profile?.formattedDateOfJoining != '-' ? profile?.formattedDateOfJoining : '');
     _employeeTypeController = TextEditingController(text: profile?.formattedEmployeeType != '-' ? profile?.formattedEmployeeType : 'Full Time');
     _employeeStatusController = TextEditingController(text: profile?.formattedEmployeeStatus != '-' ? profile?.formattedEmployeeStatus : 'Active');
-    _gstController = TextEditingController(text: '23AABCSO231F1Z5');
+    _gstController = TextEditingController(text: '');
 
     // Initialize Geography Controllers
     _regionController = TextEditingController(text: profile?.formattedRegion != '-' ? profile?.formattedRegion : '');

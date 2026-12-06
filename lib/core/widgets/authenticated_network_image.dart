@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/api_config.dart';
 import '../utils/shared_prefs_manager.dart';
 
 class AuthenticatedNetworkImage extends StatelessWidget {
@@ -30,7 +31,7 @@ class AuthenticatedNetworkImage extends StatelessWidget {
       if (!fullUrl.startsWith('/')) {
         fullUrl = '/$fullUrl';
       }
-      fullUrl = 'https://api-staging.rahulpatel.online$fullUrl';
+      fullUrl = '${ApiConfig.baseUrl}$fullUrl';
     }
 
     final token = SharedPrefsManager.getToken();

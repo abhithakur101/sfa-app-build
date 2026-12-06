@@ -10,6 +10,8 @@ import '../../data/models/visit_details_models.dart';
 import '../../data/repositories/ticket_repository_impl.dart';
 import '../../domain/entities/outlet.dart';
 import '../../domain/repositories/ticket_repository.dart';
+import '../account/attendance_viewmodel.dart';
+import '../home/home_viewmodel.dart';
 import 'tickets_viewmodel.dart';
 
 class VisitDetailsViewModel extends GetxController {
@@ -180,6 +182,14 @@ class VisitDetailsViewModel extends GetxController {
           ),
         );
         gpsTimestamp = position.timestamp;
+
+        final int secondAgeInSeconds = DateTime.now().difference(gpsTimestamp).inSeconds;
+        if (secondAgeInSeconds.abs() > 60) {
+          checkOutError.value =
+              'GPS location is stale (older than 60s). Please ensure GPS is enabled and try again.';
+          isCheckingOut.value = false;
+          return false;
+        }
       }
 
       // Validate GPS accuracy constraint (must be 50 metres or better)
@@ -213,9 +223,19 @@ class VisitDetailsViewModel extends GetxController {
         checkOutResponse.value = response.data;
         isVisitCompleted.value = true;
 
-        // Refresh active visit status in TicketsViewModel if active
+        // 1. Refresh active visit status in TicketsViewModel
         if (Get.isRegistered<TicketsViewModel>()) {
           Get.find<TicketsViewModel>().fetchTickets();
+        }
+
+        // 2. Refresh HomeViewModel active visit & KPIs
+        if (Get.isRegistered<HomeViewModel>()) {
+          Get.find<HomeViewModel>().refreshHome();
+        }
+
+        // 3. Refresh AttendanceViewModel / Account history
+        if (Get.isRegistered<AttendanceViewModel>()) {
+          Get.find<AttendanceViewModel>().fetchHistory(isRefresh: true);
         }
 
         return true;

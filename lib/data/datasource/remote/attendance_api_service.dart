@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import '../../../config/api_config.dart';
 import '../../../core/utils/shared_prefs_manager.dart';
 import '../../models/attendance_request.dart';
 import '../../models/attendance_response.dart';
@@ -10,7 +11,7 @@ import '../../models/regularization_request.dart';
 import '../../models/regularization_status_response.dart';
 
 class AttendanceApiService {
-  final String baseUrl = "https://api-staging.rahulpatel.online";
+  String get baseUrl => ApiConfig.baseUrl;
   late final Dio _dio = Dio(
     BaseOptions(
       baseUrl: baseUrl,
@@ -193,6 +194,7 @@ class AttendanceApiService {
       "selfie": await MultipartFile.fromFile(
         request.selfie,
         filename: "selfie.jpg",
+        contentType: DioMediaType('image', 'jpeg'),
       ),
       "latitude": request.latitude,
       "longitude": request.longitude,

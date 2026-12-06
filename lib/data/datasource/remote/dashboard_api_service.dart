@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import '../../../config/api_config.dart';
 import '../../../core/utils/shared_prefs_manager.dart';
 import '../../models/dashboard_home_models.dart';
 export '../../models/dashboard_home_models.dart';
 
 class DashboardApiService {
-  final String baseUrl = "https://api-staging.rahulpatel.online";
+  String get baseUrl => ApiConfig.baseUrl;
   late final Dio _dio;
 
   DashboardApiService() {

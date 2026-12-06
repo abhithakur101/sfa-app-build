@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
@@ -12,6 +13,7 @@ import '../../data/repositories/ticket_repository_impl.dart';
 import '../../data/models/visit_check_in_models.dart';
 import '../../domain/entities/outlet.dart';
 import '../../domain/repositories/ticket_repository.dart';
+import '../tickets/tickets_viewmodel.dart';
 
 enum CheckInState {
   initial,
@@ -72,10 +74,9 @@ class VisitCheckInController extends GetxController {
   final allowedRadiusM = 100.0.obs;
   final isFirstTimeCheckIn = true.obs;
 
-  /// Photo is MANDATORY for first-time visits (customer has not been visited yet).
-  /// Photo is OPTIONAL for already visited customers (repeat visit).
+  /// Photo requirement as declared by backend (outlet.photoRequired).
   bool get isPhotoRequired {
-    return outlet.value?.alreadyVisited != true;
+    return outlet.value?.photoRequired == true;
   }
 
   // Success API response values
@@ -103,6 +104,13 @@ class VisitCheckInController extends GetxController {
     if (Get.arguments != null) {
       if (Get.arguments is Outlet) {
         outlet.value = Get.arguments as Outlet;
+        if (outlet.value?.planned == true) {
+          visitType.value = 'PLANNED';
+          visitPlanId.value = outlet.value?.planId;
+        } else {
+          visitType.value = 'UNPLANNED';
+          visitPlanId.value = null;
+        }
       } else if (Get.arguments is Map) {
         final map = Get.arguments as Map;
         if (map['outlet'] is Outlet) {
@@ -110,9 +118,15 @@ class VisitCheckInController extends GetxController {
         }
         if (map['visitType'] != null) {
           visitType.value = map['visitType'].toString();
+        } else if (outlet.value?.planned == true) {
+          visitType.value = 'PLANNED';
         }
         if (map['visitPlanId'] != null) {
           visitPlanId.value = map['visitPlanId'].toString();
+        } else if (visitType.value == 'PLANNED' &&
+            outlet.value?.planId != null &&
+            outlet.value!.planId!.trim().isNotEmpty) {
+          visitPlanId.value = outlet.value!.planId;
         }
       }
     }
@@ -167,7 +181,7 @@ class VisitCheckInController extends GetxController {
   }
 
   /// 2. Fetch Fresh GPS Location & Check Accuracy
-  Future<void> fetchGPSLocationAndValidate() async {
+  Future<bool> fetchGPSLocationAndValidate() async {
     state.value = CheckInState.fetchingLocation;
     statusMessage.value = 'Fetching fresh GPS coordinates...';
 
@@ -178,21 +192,21 @@ class VisitCheckInController extends GetxController {
         if (permission == LocationPermission.denied) {
           state.value = CheckInState.errorPermissionDenied;
           statusMessage.value = 'Location permission denied. Please grant location access.';
-          return;
+          return false;
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
         state.value = CheckInState.errorPermissionDenied;
         statusMessage.value = 'Location permission is permanently denied. Enable it in device settings.';
-        return;
+        return false;
       }
 
       final bool isGpsEnabled = await Geolocator.isLocationServiceEnabled();
       if (!isGpsEnabled) {
         state.value = CheckInState.errorWeakGps;
         statusMessage.value = 'GPS is disabled. Please turn on location services on your device.';
-        return;
+        return false;
       }
 
       final Position position = await Geolocator.getCurrentPosition(
@@ -212,17 +226,18 @@ class VisitCheckInController extends GetxController {
       if (position.accuracy > 50.0) {
         state.value = CheckInState.errorWeakGps;
         statusMessage.value = 'GPS accuracy is ${position.accuracy.round()}m. Accuracy of 50m or better is required.';
-        return;
+        return false;
       }
 
       // Always validate location with server first to let backend dictate whether this customer has a saved location / repeat visit
-      await _validateLocationWithServer();
+      return await _validateLocationWithServer();
     } catch (e) {
       if (kDebugMode) {
         print("Error fetching location: $e");
       }
       state.value = CheckInState.errorWeakGps;
       statusMessage.value = 'Failed to fetch location. Please ensure GPS is enabled and try again.';
+      return false;
     }
   }
 
@@ -232,11 +247,11 @@ class VisitCheckInController extends GetxController {
   }
 
   /// 3. Call Validate Location API (API 1)
-  Future<void> _validateLocationWithServer() async {
+  Future<bool> _validateLocationWithServer() async {
     final customerId = outlet.value?.id;
     if (customerId == null || customerId.isEmpty) {
       state.value = CheckInState.locationFixed;
-      return;
+      return true;
     }
 
     state.value = CheckInState.validatingLocation;
@@ -265,11 +280,14 @@ class VisitCheckInController extends GetxController {
         if (!withinRange.value) {
           state.value = CheckInState.outsideRadius;
           statusMessage.value = res.message.isNotEmpty ? res.message : 'You are outside the allowed radius.';
+          return false;
         } else {
           state.value = CheckInState.locationFixed;
           statusMessage.value = 'Location fixed. You are within range.';
+          return true;
         }
       }
+      return true;
     } catch (e) {
       if (e is VisitApiException) {
         if (e.code == '404' || e.code == 'CUSTOMER_LOCATION_NOT_FOUND') {
@@ -280,15 +298,16 @@ class VisitCheckInController extends GetxController {
           allowedRadiusM.value = 100.0;
           state.value = CheckInState.locationFixed;
           statusMessage.value = 'Customer has no saved location. Using First-Time Check-In.';
-          return;
+          return true;
         } else if (e.code == 'DAY_CHECKIN_REQUIRED') {
           state.value = CheckInState.attendanceBlocked;
           statusMessage.value = e.message;
-          return;
+          return false;
         }
       }
       state.value = CheckInState.errorServer;
       statusMessage.value = e.toString().replaceAll('Exception: ', '');
+      return false;
     }
   }
 
@@ -312,7 +331,8 @@ class VisitCheckInController extends GetxController {
         if (decoded != null) {
           final compressed = img.encodeJpg(decoded, quality: 80);
           final tempDir = await getTemporaryDirectory();
-          final targetFile = File('${tempDir.path}/shop_compressed_${DateTime.now().millisecondsSinceEpoch}.jpg');
+          final targetFile = File('${tempDir.path}/shop_compressed_${DateTime.now()
+              .millisecondsSinceEpoch}.jpg');
           await targetFile.writeAsBytes(compressed);
           finalPath = targetFile.path;
         }
@@ -323,8 +343,19 @@ class VisitCheckInController extends GetxController {
       }
     }
 
+    final finalFile = File(finalPath);
+    if (!await finalFile.exists()) {
+      _showErrorSnackbar('Photo Error', 'Captured photo file is missing or unavailable.');
+      return;
+    }
+
+    final int finalBytes = await finalFile.length();
+    if (finalBytes > 5 * 1024 * 1024) {
+      _showErrorSnackbar('Photo Error', 'Photo size exceeds 5 MB limit. Please capture a smaller photo.');
+      return;
+    }
+
     capturedPhotoPath.value = finalPath;
-    _updateGpsTimestamp(DateTime.now());
     isPhotoTaken.value = true;
     userCapturedPhoto.value = true;
   }
@@ -335,38 +366,167 @@ class VisitCheckInController extends GetxController {
     capturedPhotoPath.value = null;
   }
 
+  bool _hasRetriedLocationStale = false;
   bool _hasRetriedRegularCheckIn = false;
+
+  void _showErrorSnackbar(String title, String message, {Color? backgroundColor, Duration? duration}) {
+    statusMessage.value = message;
+
+    final context = Get.context;
+    if (context != null) {
+      try {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline_rounded, color: Colors.white, size: 24),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (title.isNotEmpty)
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      Text(
+                        message.isNotEmpty ? message : title,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: backgroundColor ?? const Color(0xFFC62828),
+            duration: duration ?? const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.all(12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+        return;
+      } catch (_) {}
+    }
+
+    try {
+      if (Get.isSnackbarOpen) {
+        Get.closeCurrentSnackbar();
+      }
+    } catch (_) {
+
+    }
+
+    Get.rawSnackbar(
+      titleText: Text(
+        title,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 15,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      messageText: Text(
+        message,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 13.5,
+        ),
+      ),
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: backgroundColor ?? const Color(0xFFC62828),
+      duration: duration ?? const Duration(seconds: 4),
+      margin: const EdgeInsets.all(12),
+      borderRadius: 12,
+      icon: const Icon(Icons.error_outline_rounded, color: Colors.white, size: 28),
+    );
+  }
 
   /// 5. Submit Check-In (API 2 or API 3)
   Future<void> markVisit() async {
     if (isSubmitting.value) return;
 
-    // Ensure GPS timestamp is set
-    if (photoCapturedAtIso.isEmpty) {
-      _updateGpsTimestamp(photoCapturedAtTime ?? DateTime.now());
+    // Automatic GPS Freshness Check (< 45 seconds) for ALL customers (PLANNED / UNPLANNED, First-Time / Repeat)
+    bool needsGpsRefresh = latitude.value == null ||
+        longitude.value == null ||
+        photoCapturedAtTime == null ||
+        photoCapturedAtIso.isEmpty;
+
+    if (!needsGpsRefresh && photoCapturedAtTime != null) {
+      final diffInSeconds = DateTime.now().difference(photoCapturedAtTime!).inSeconds;
+      if (diffInSeconds > 45 || diffInSeconds < -5) {
+        needsGpsRefresh = true;
+      }
     }
 
-    // Verify photo / GPS timestamp freshness (< 60 seconds)
-    if (photoCapturedAtTime != null) {
-      final diff = DateTime.now().difference(photoCapturedAtTime!);
-      if (diff.inSeconds > 60 || diff.inSeconds < -5) {
-        Get.snackbar('Location Stale', 'GPS location timestamp is older than 60 seconds. Please refresh your location.');
+    if (needsGpsRefresh) {
+      statusMessage.value = 'Refreshing GPS location for check-in...';
+      final bool gpsOk = await fetchGPSLocationAndValidate();
+      if (!gpsOk) {
+        _showErrorSnackbar(
+          'Location Error',
+          statusMessage.value.isNotEmpty ? statusMessage.value : 'Failed to obtain fresh GPS location for check-in.',
+        );
         return;
       }
     }
 
-    final customerId = outlet.value?.id;
-    if (customerId == null || customerId.isEmpty) {
-      Get.snackbar('Error', 'Invalid customer identifier.');
+    // Verify location checks after refresh
+    if (!withinRange.value || state.value == CheckInState.outsideRadius) {
+      _showErrorSnackbar(
+        'Outside Radius',
+        'You are outside the allowed customer radius. Cannot proceed with check-in.',
+      );
       return;
     }
 
+    if (accuracy.value != null && accuracy.value! > 50.0) {
+      _showErrorSnackbar(
+        'Weak GPS',
+        'GPS accuracy (${accuracy.value!.round()}m) exceeds the permitted 50m limit. Cannot proceed with check-in.',
+      );
+      return;
+    }
+
+    final customerId = outlet.value?.id;
+    if (customerId == null || customerId.isEmpty) {
+      _showErrorSnackbar('Error', 'Invalid customer identifier.');
+      return;
+    }
+
+    if (visitType.value == 'PLANNED') {
+      final effectivePlanId = (visitPlanId.value != null && visitPlanId.value!.trim().isNotEmpty)
+          ? visitPlanId.value!.trim()
+          : (outlet.value?.planId != null && outlet.value!.planId!.trim().isNotEmpty
+              ? outlet.value!.planId!.trim()
+              : null);
+
+      if (effectivePlanId == null || effectivePlanId.isEmpty) {
+        _showErrorSnackbar(
+          'Validation Error',
+          'Visit plan ID is missing for planned visit. Cannot proceed with check-in.',
+        );
+        return;
+      }
+      visitPlanId.value = effectivePlanId;
+    } else {
+      visitPlanId.value = null;
+    }
+
     if (isPhotoRequired && (!userCapturedPhoto.value || !isPhotoTaken.value)) {
-      Get.snackbar(
+      _showErrorSnackbar(
         'Photo Required',
-        'First visit to this customer requires a check-in photo. Please capture a live photo to complete check-in.',
-        snackPosition: SnackPosition.BOTTOM,
-        duration: const Duration(seconds: 4),
+        'Check-in to this customer requires a live shop photo. Please capture a live photo to complete check-in.',
       );
       return;
     }
@@ -388,10 +548,10 @@ class VisitCheckInController extends GetxController {
           customerId: customerId,
           visitType: visitType.value,
           visitPlanId: visitType.value == 'PLANNED' ? visitPlanId.value : null,
-          latitude: latitude.value ?? 0.0,
-          longitude: longitude.value ?? 0.0,
-          accuracy: accuracy.value ?? 0.0,
-         photoPath: photoPath,
+          latitude: latitude.value!,
+          longitude: longitude.value!,
+          accuracy: accuracy.value!,
+          photoPath: photoPath,
           photoCapturedAt: photoCapturedAtIso,
           isMockLocation: isMockLocation.value,
         );
@@ -400,65 +560,121 @@ class VisitCheckInController extends GetxController {
           customerId: customerId,
           visitType: visitType.value,
           visitPlanId: visitType.value == 'PLANNED' ? visitPlanId.value : null,
-          latitude: latitude.value ?? 0.0,
-          longitude: longitude.value ?? 0.0,
-          accuracy: accuracy.value ?? 0.0,
+          latitude: latitude.value!,
+          longitude: longitude.value!,
+          accuracy: accuracy.value!,
           photoPath: photoPath,
           photoCapturedAt: photoCapturedAtIso,
           isMockLocation: isMockLocation.value,
         );
       }
 
-      if (response.data != null) {
-        visitId.value = response.data!.visitId;
-        checkInTime.value = response.data!.formattedLocalCheckInTime;
-        photoUrl.value = response.data!.photoUrl ?? '';
-        distanceM.value = response.data!.distanceM;
-        allowedRadiusM.value = response.data!.allowedRadiusM;
+      if (!response.success || response.data == null) {
+        throw VisitApiException(
+          code: response.code.isNotEmpty ? response.code : 'CHECKIN_FAILED',
+          message: response.message.isNotEmpty ? response.message : 'Check-in failed on server.',
+          statusCode: 200,
+        );
       }
 
+      visitId.value = response.data!.visitId;
+      checkInTime.value = response.data!.formattedLocalCheckInTime;
+      photoUrl.value = response.data!.photoUrl ?? '';
+      distanceM.value = response.data!.distanceM;
+      allowedRadiusM.value = response.data!.allowedRadiusM;
+
       state.value = CheckInState.success;
-      Get.snackbar('Success', 'Visit marked successfully!');
+      Get.rawSnackbar(
+        titleText: const Text('Success', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        messageText: const Text('Visit marked successfully!', style: TextStyle(color: Colors.white)),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade800,
+        duration: const Duration(seconds: 3),
+        margin: const EdgeInsets.all(12),
+        borderRadius: 12,
+        icon: const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 28),
+      );
     } catch (e) {
       if (e is VisitApiException) {
+        // 1. Handle VISIT_ALREADY_MARKED (HTTP 409)
+        if (e.code == 'VISIT_ALREADY_MARKED' ||
+            (e.statusCode == 409 &&
+                (e.message.toLowerCase().contains('already visited') ||
+                    e.message.toLowerCase().contains('already marked')))) {
+          _showErrorSnackbar('Already Visited', e.message, backgroundColor: Colors.orange.shade900,
+            duration: const Duration(seconds: 3),);
+          isSubmitting.value = false;
+          if (Get.isRegistered<TicketsViewModel>()) {
+            Get.find<TicketsViewModel>().fetchTickets();
+          }
+        //  Get.back(result: true);
+          return;
+        }
+
+        // 2. Handle LOCATION_STALE (HTTP 422) - Automatic GPS Refresh & Retry Once
+        if ((e.code == 'LOCATION_STALE' ||
+                (e.statusCode == 422 && e.message.toLowerCase().contains('stale'))) &&
+            !_hasRetriedLocationStale) {
+          _hasRetriedLocationStale = true;
+          isSubmitting.value = false;
+          statusMessage.value = 'Location data is stale. Fetching fresh GPS coordinates...';
+          final bool gpsOk = await fetchGPSLocationAndValidate();
+          if (gpsOk && withinRange.value && state.value != CheckInState.outsideRadius) {
+            await markVisit();
+            return;
+          } else {
+            _showErrorSnackbar(
+              'Location Error',
+              statusMessage.value.isNotEmpty
+                  ? statusMessage.value
+                  : 'Failed to obtain fresh GPS location for check-in.',
+            );
+            state.value = CheckInState.locationFixed;
+            return;
+          }
+        }
+
+        // 3. Handle CUSTOMER_LOCATION_ALREADY_EXISTS (HTTP 409 fallback to regular check-in)
         if ((e.code == 'CUSTOMER_LOCATION_ALREADY_EXISTS' ||
-            e.code == 'LOCATION_ALREADY_EXISTS' ||
-            e.code == '409' ||
-            e.message.toLowerCase().contains('already exist')) &&
+                e.code == 'LOCATION_ALREADY_EXISTS' ||
+                (e.statusCode == 409 && e.message.toLowerCase().contains('already exist'))) &&
             !_hasRetriedRegularCheckIn) {
           _hasRetriedRegularCheckIn = true;
           isFirstTimeCheckIn.value = false;
           isSubmitting.value = false;
           await markVisit();
           return;
-        } else if (e.code == 'OUT_OF_RADIUS') {
+        }
+
+        // 4. Handle OUT_OF_RADIUS
+        if (e.code == 'OUT_OF_RADIUS') {
           withinRange.value = false;
           if (e.distanceM != null) distanceM.value = e.distanceM!;
           if (e.allowedRadiusM != null) allowedRadiusM.value = e.allowedRadiusM!;
           state.value = CheckInState.outsideRadius;
           statusMessage.value = e.message;
+          _showErrorSnackbar('Outside Radius', e.message);
           isSubmitting.value = false;
-          return;
-        } else if (e.code == 'DAY_CHECKIN_REQUIRED') {
-          state.value = CheckInState.attendanceBlocked;
-          statusMessage.value = 'Check in for the day first';
-          isSubmitting.value = false;
-          return;
-        } else if (e.code == 'PHOTO_REQUIRED' || e.code == 'FIRST_VISIT_PHOTO_REQUIRED' || e.message.toLowerCase().contains('photo')) {
-          Get.snackbar(
-            'Photo Required',
-            'First visit to this customer requires a check-in photo. Please capture a live photo to complete check-in.',
-            snackPosition: SnackPosition.BOTTOM,
-            duration: const Duration(seconds: 4),
-          );
-          isSubmitting.value = false;
-          state.value = CheckInState.locationFixed;
           return;
         }
 
-        Get.snackbar('Check-In Failed', e.message);
+        // 5. Handle DAY_CHECKIN_REQUIRED
+        if (e.code == 'DAY_CHECKIN_REQUIRED') {
+          state.value = CheckInState.attendanceBlocked;
+          statusMessage.value = e.message.isNotEmpty ? e.message : 'Check in for the day first';
+          _showErrorSnackbar('Attendance Required', statusMessage.value);
+          isSubmitting.value = false;
+          return;
+        }
+
+        _showErrorSnackbar(
+          'Check-In Failed',
+          e.message.trim().isNotEmpty ? e.message : 'Check-in failed. Please try again.',
+        );
       } else {
-        Get.snackbar('Check-In Failed', e.toString().replaceAll('Exception: ', ''));
+        _showErrorSnackbar('Check-In Failed',
+          e.toString().replaceAll('Exception: ', ''),
+        );
       }
       state.value = CheckInState.locationFixed;
     } finally {

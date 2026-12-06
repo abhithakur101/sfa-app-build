@@ -1,7 +1,8 @@
+import '../../../config/api_config.dart';
 import '../../models/leave_models.dart';
 
 class LeaveApiService {
-  final String baseUrl = "https://api-staging.rahulpatel.online";
+  String get baseUrl => ApiConfig.baseUrl;
 
   // Mocking all endpoints to allow the UI to flow without crashing
   Future<LeaveBalance> getLeaveBalance() async {

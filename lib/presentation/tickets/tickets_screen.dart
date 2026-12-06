@@ -394,16 +394,35 @@ class TicketsScreen extends StatelessWidget {
 
                         final outlet = tickets[index];
                         final bool isPlanned = viewModel.selectedTabIndex.value == 0;
-                        final VoidCallback onCheckIn = () {
-                          Get.toNamed(
+                        void onCheckIn() async {
+                          if (isPlanned) {
+                            final planId = outlet.planId?.trim();
+                            if (planId == null || planId.isEmpty) {
+                              Get.snackbar(
+                                'Validation Error',
+                                'Visit plan ID is missing for planned visit. Cannot proceed with check-in.',
+                                snackPosition: SnackPosition.BOTTOM,
+                                backgroundColor: Colors.red,
+                                colorText: Colors.white,
+                              );
+                              return;
+                            }
+                          }
+
+                          final res = await Get.toNamed(
                             RoutesName.visit_check_in_view,
                             arguments: {
                               'outlet': outlet,
                               'visitType': isPlanned ? 'PLANNED' : 'UNPLANNED',
-                              'visitPlanId': isPlanned ? outlet.id : null,
+                              'visitPlanId': (isPlanned && outlet.planId != null && outlet.planId!.trim().isNotEmpty)
+                                  ? outlet.planId!.trim()
+                                  : null,
                             },
                           );
-                        };
+                          if (res == true) {
+                            viewModel.fetchTickets();
+                          }
+                        }
 
                         return TicketCard(
                           outlet: tickets[index],

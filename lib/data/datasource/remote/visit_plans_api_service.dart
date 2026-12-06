@@ -8,10 +8,11 @@ import '../../models/my_geographies_response.dart';
 import '../../models/visit_plan_customers_response.dart';
 import '../../models/create_visit_plan_models.dart';
 import '../../models/my_visits_response.dart';
+import '../../../config/api_config.dart';
 import '../../models/visit_plan_models.dart';
 
 class VisitPlansApiService {
-  final String baseUrl = "https://api-staging.rahulpatel.online";
+  String get baseUrl => ApiConfig.baseUrl;
 
   Future<Map<String, String>> _getHeaders() async {
     final token = SharedPrefsManager.getToken();
@@ -86,12 +87,6 @@ class VisitPlansApiService {
     if (response.statusCode == 200) {
       return VisitPlanCustomersResponse.fromJson(jsonDecode(response.body));
     } else {
-      final fallbackUri = Uri.parse("$baseUrl/api/v1/sfa/visit-plans/customers")
-          .replace(queryParameters: queryParams);
-      final fallbackResponse = await http.get(fallbackUri, headers: await _getHeaders());
-      if (fallbackResponse.statusCode == 200) {
-        return VisitPlanCustomersResponse.fromJson(jsonDecode(fallbackResponse.body));
-      }
       throw Exception(
           "Failed to load customers: ${response.statusCode} - ${response.body}");
     }

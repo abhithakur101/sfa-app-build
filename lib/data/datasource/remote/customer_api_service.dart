@@ -9,10 +9,11 @@ import '../../models/customer_create_request.dart';
 import '../../models/customer_create_response.dart';
 import '../../models/customer_mobile_verification_models.dart';
 import '../../models/customer_detail_response.dart';
+import '../../../config/api_config.dart';
 import '../../../core/utils/shared_prefs_manager.dart';
 
 class CustomerApiService {
-  final String baseUrl = "https://api-staging.rahulpatel.online";
+  String get baseUrl => ApiConfig.baseUrl;
 
   String generateUuidV4() {
     final random = Random();

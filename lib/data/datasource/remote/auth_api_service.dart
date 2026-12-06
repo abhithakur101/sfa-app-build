@@ -7,10 +7,11 @@ import '../../models/forgot_password_request.dart';
 import '../../models/forgot_password_response.dart';
 import '../../models/sfa_otp_models.dart';
 import 'package:flutter_practice_sr_level/data/models/employee_profile_model.dart';
+import '../../../config/api_config.dart';
 import '../../../core/utils/shared_prefs_manager.dart';
 
 class AuthApiService {
-  final String baseUrl = "https://api-staging.rahulpatel.online";
+  String get baseUrl => ApiConfig.baseUrl;
 
   void _logApiCall({
     required String method,

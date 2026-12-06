@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import '../../../config/api_config.dart';
 import '../../../core/utils/shared_prefs_manager.dart';
 import '../../models/product_catalog_response.dart';
 import '../../models/place_order_models.dart';
 
 class ProductApiService {
-  final String baseUrl = "https://api-staging.rahulpatel.online";
+  String get baseUrl => ApiConfig.baseUrl;
   late final Dio _dio = Dio(
     BaseOptions(
       baseUrl: baseUrl,

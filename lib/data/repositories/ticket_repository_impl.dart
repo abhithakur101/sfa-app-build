@@ -21,43 +21,46 @@ class TicketRepositoryImpl implements TicketRepository {
 
   @override
   Future<List<Outlet>> getPlannedTickets() async {
-    try {
-      final dateStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
-      final response = await apiService.getCustomers(
-        planType: 'LOCAL',
-        planned: true,
-        date: dateStr,
-        page: 0,
-        size: 50,
-      );
+    final dateStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final response = await apiService.getCustomers(
+      planType: 'LOCAL',
+      planned: true,
+      date: dateStr,
+      page: 0,
+      size: 50,
+    );
 
-      if (response.data == null) return [];
-
-      return response.data!.content.map((c) {
-        final name = c.shopName?.isNotEmpty == true ? c.shopName! : 'Not Available';
-        return Outlet(
-          id: c.uuid,
-          customerType: c.customerType ?? 'Retailer',
-          firstName: name,
-          lastName: '',
-          firmName: name,
-          mobileNumber: c.customerCode ?? '',
-          email: '',
-          address: '',
-          state: '',
-          district: '',
-          city: c.city ?? '',
-          pinCode: '',
-          photos: [],
-          area: c.area,
-          latitude: c.latitude,
-          longitude: c.longitude,
-          alreadyVisited: c.isAlreadyVisited,
-        );
-      }).toList();
-    } catch (_) {
-      return [];
+    if (!response.success && response.message.isNotEmpty) {
+      throw Exception(response.message);
     }
+
+    if (response.data == null) return [];
+
+    return response.data!.content.map((c) {
+      final name = c.shopName?.isNotEmpty == true ? c.shopName! : 'Not Available';
+      return Outlet(
+        id: c.uuid,
+        customerType: c.customerType ?? 'Retailer',
+        firstName: name,
+        lastName: '',
+        firmName: name,
+        mobileNumber: c.customerCode ?? '',
+        email: '',
+        address: '',
+        state: '',
+        district: '',
+        city: c.city ?? '',
+        pinCode: '',
+        photos: [],
+        area: c.area,
+        latitude: c.latitude,
+        longitude: c.longitude,
+        alreadyVisited: c.isAlreadyVisited,
+        planned: c.planned ?? true,
+        planId: c.planUuid,
+        photoRequired: c.isPhotoRequired,
+      );
+    }).toList();
   }
 
   @override
@@ -76,6 +79,10 @@ class TicketRepositoryImpl implements TicketRepository {
       size: size,
       search: searchQuery,
     );
+
+    if (!response.success && response.message.isNotEmpty) {
+      throw Exception(response.message);
+    }
 
     if (response.data == null) {
       return PaginatedOutlets(
@@ -109,6 +116,9 @@ class TicketRepositoryImpl implements TicketRepository {
         latitude: c.latitude,
         longitude: c.longitude,
         alreadyVisited: c.isAlreadyVisited,
+        planned: c.planned ?? false,
+        planId: c.planUuid,
+        photoRequired: c.isPhotoRequired,
       );
     }).toList();
 

@@ -267,7 +267,7 @@ class VisitCheckInScreen extends StatelessWidget {
                           children: [
                             Text(
                               controller.isPhotoRequired
-                                  ? 'Capture Live Shop Photo (Required)'
+                                  ? 'Capture Live Shop Photo (Mandatory)'
                                   : 'Capture Live Shop Photo (Optional)',
                               style: const TextStyle(
                                 fontSize: 14.5,
@@ -607,22 +607,50 @@ class VisitCheckInScreen extends StatelessWidget {
               );
             }
 
-            if (st == CheckInState.errorWeakGps || st == CheckInState.errorPermissionDenied || st == CheckInState.errorServer) {
-              return Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      controller.statusMessage.value,
-                      style: const TextStyle(fontSize: 11.5, color: Colors.red, fontWeight: FontWeight.w500),
+            final msg = controller.statusMessage.value;
+            final isError = st == CheckInState.errorWeakGps ||
+                st == CheckInState.errorPermissionDenied ||
+                st == CheckInState.errorServer ||
+                st == CheckInState.outsideRadius ||
+                (msg.isNotEmpty &&
+                    !msg.startsWith('Location fixed') &&
+                    !msg.startsWith('Validating location') &&
+                    !msg.startsWith('Fetching fresh'));
+
+            if (isError && msg.isNotEmpty) {
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFCE8E6),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.shade200),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded, color: Colors.red, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        msg,
+                        style: const TextStyle(fontSize: 12, color: Colors.red, fontWeight: FontWeight.w600),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  TextButton.icon(
-                    onPressed: controller.retryLocation,
-                    icon: const Icon(Icons.refresh, size: 16, color: Color(0xFF555ABC)),
-                    label: const Text('Retry', style: TextStyle(color: Color(0xFF555ABC), fontWeight: FontWeight.bold)),
-                  ),
-                ],
+                    if (st == CheckInState.errorWeakGps ||
+                        st == CheckInState.errorPermissionDenied ||
+                        st == CheckInState.errorServer) ...[
+                      const SizedBox(width: 8),
+                      TextButton.icon(
+                        onPressed: controller.retryLocation,
+                        icon: const Icon(Icons.refresh, size: 14, color: Color(0xFF555ABC)),
+                        label: const Text('Retry',
+                            style: TextStyle(
+                                color: Color(0xFF555ABC),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ],
+                ),
               );
             }
 
@@ -807,8 +835,8 @@ class VisitCheckInScreen extends StatelessWidget {
           st == CheckInState.readyToCapturePhoto ||
           st == CheckInState.submitting;
 
-      // Photo is required for first-time visits, optional for repeat visits
-      final canCheckIn = (isPhotoTaken || !isPhotoRequired) && isLocOk && !isSubmitting;
+      // Photo validation & location OK condition
+      final canCheckIn = (!isPhotoRequired || isPhotoTaken) && isLocOk && !isSubmitting;
 
       String footerNote = 'Location is required to check in';
       if (isSubmitting) {
@@ -817,10 +845,10 @@ class VisitCheckInScreen extends StatelessWidget {
         if (isPhotoTaken) {
           footerNote = 'Live photo captured. Tap to mark your visit';
         } else {
-          footerNote = 'Photo is optional for repeat visit. Tap to mark visit';
+          footerNote = 'Photo is optional. Tap to mark visit';
         }
       } else if (!isPhotoTaken && isPhotoRequired) {
-        footerNote = 'Photo is required for first visit to this customer';
+        footerNote = 'Mandatory photo is required to check in';
       }
 
       return Container(

@@ -38,8 +38,15 @@ class CustomerDetailData {
   final String? pinCode;
   final double? latitude;
   final double? longitude;
+  final bool? photoRequired;
   final FirstVisitPhotoData? firstVisitPhoto;
   final CustomerDataAvailability? dataAvailability;
+
+  bool get isPhotoRequired {
+    if (photoRequired != null) return photoRequired!;
+    if (dataAvailability != null) return dataAvailability!.photoRequired;
+    return false;
+  }
 
   CustomerDetailData({
     this.uuid,
@@ -54,6 +61,7 @@ class CustomerDetailData {
     this.pinCode,
     this.latitude,
     this.longitude,
+    this.photoRequired,
     this.firstVisitPhoto,
     this.dataAvailability,
   });
@@ -72,6 +80,13 @@ class CustomerDetailData {
       pinCode: json['pinCode']?.toString(),
       latitude: (json['latitude'] as num?)?.toDouble() ?? (json['savedLatitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble() ?? (json['savedLongitude'] as num?)?.toDouble(),
+      photoRequired: json['photoRequired'] is bool
+          ? json['photoRequired'] as bool
+          : (json['photoRequired']?.toString().toLowerCase() == 'true'
+              ? true
+              : (json['photoRequired']?.toString().toLowerCase() == 'false'
+                  ? false
+                  : null)),
       firstVisitPhoto: json['firstVisitPhoto'] != null && json['firstVisitPhoto'] is Map<String, dynamic>
           ? FirstVisitPhotoData.fromJson(json['firstVisitPhoto'])
           : null,
@@ -115,9 +130,11 @@ class FirstVisitPhotoData {
 
 class CustomerDataAvailability {
   final bool firstVisitPhoto;
+  final bool photoRequired;
 
   CustomerDataAvailability({
     this.firstVisitPhoto = false,
+    this.photoRequired = false,
   });
 
   factory CustomerDataAvailability.fromJson(Map<String, dynamic> json) {
@@ -125,6 +142,9 @@ class CustomerDataAvailability {
       firstVisitPhoto: json['firstVisitPhoto'] is bool
           ? json['firstVisitPhoto'] as bool
           : (json['firstVisitPhoto']?.toString().toLowerCase() == 'true'),
+      photoRequired: json['photoRequired'] is bool
+          ? json['photoRequired'] as bool
+          : (json['photoRequired']?.toString().toLowerCase() == 'true'),
     );
   }
 }

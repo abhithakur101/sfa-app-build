@@ -8,10 +8,11 @@ import 'package:flutter_practice_sr_level/core/utils/shared_prefs_manager.dart';
 import 'package:flutter_practice_sr_level/data/models/visit_check_in_models.dart';
 import 'package:flutter_practice_sr_level/data/models/visit_details_models.dart';
 import 'package:flutter_practice_sr_level/data/models/order_suppliers_models.dart';
+import 'package:flutter_practice_sr_level/config/api_config.dart';
 import 'package:flutter_practice_sr_level/data/models/active_visit_response.dart';
 
 class VisitApiService {
-  final String baseUrl = "https://api-staging.rahulpatel.online";
+  String get baseUrl => ApiConfig.baseUrl;
   late final Dio _dio;
 
   VisitApiService() {
@@ -98,7 +99,14 @@ class VisitApiService {
           ? Map<String, dynamic>.from(jsonDecode(data))
           : Map<String, dynamic>.from(data);
 
-      return ValidateLocationResponse.fromJson(json);
+      final res = ValidateLocationResponse.fromJson(json);
+      if (!res.success) {
+        throw _parseErrorPayload(
+          statusCode: response.statusCode ?? 200,
+          json: json,
+        );
+      }
+      return res;
     } on DioException catch (e) {
       throw _parseDioError(e);
     } catch (e) {
@@ -188,17 +196,25 @@ class VisitApiService {
 
     request.headers.addAll(headers);
 
+    if (visitType.trim() == 'PLANNED' && (visitPlanId == null || visitPlanId.trim().isEmpty)) {
+      throw VisitApiException(
+        code: 'VALIDATION_ERROR',
+        message: 'Visit plan ID is missing for planned visit. Cannot proceed with check-in.',
+        statusCode: 400,
+      );
+    }
+
     final fields = <String, String>{
       'customerId': customerId.trim(),
       'visitType': visitType.trim(),
       'latitude': latitude.toString(),
       'longitude': longitude.toString(),
-      'accuracy': accuracy.round().toString(),
+      'accuracy': accuracy.toString(),
       'photoCapturedAt': photoCapturedAt,
       'isMockLocation': isMockLocation.toString(),
     };
 
-    if (visitType == 'PLANNED' && visitPlanId != null && visitPlanId.trim().isNotEmpty) {
+    if (visitType.trim() == 'PLANNED' && visitPlanId != null && visitPlanId.trim().isNotEmpty) {
       fields['visitPlanId'] = visitPlanId.trim();
     }
     if (deviceId != null && deviceId.trim().isNotEmpty) {
@@ -207,9 +223,32 @@ class VisitApiService {
 
     request.fields.addAll(fields);
 
-    if (photoPath != null && photoPath.trim().isNotEmpty) {
-      final file = File(photoPath);
-      if (file.existsSync()) {
+    try {
+      if (photoPath != null && photoPath.trim().isNotEmpty) {
+        final file = File(photoPath);
+        if (!file.existsSync()) {
+          throw VisitApiException(
+            code: 'VALIDATION_ERROR',
+            message: 'Captured photo file not found on device.',
+            statusCode: 400,
+          );
+        }
+        final length = await file.length();
+        if (length == 0) {
+          throw VisitApiException(
+            code: 'VALIDATION_ERROR',
+            message: 'Captured photo file is empty.',
+            statusCode: 400,
+          );
+        }
+        if (length > 5 * 1024 * 1024) {
+          throw VisitApiException(
+            code: 'VALIDATION_ERROR',
+            message: 'Photo size exceeds 5 MB limit.',
+            statusCode: 400,
+          );
+        }
+
         final ext = photoPath.split('.').last.toLowerCase();
         final subType = (ext == 'png') ? 'png' : 'jpeg';
         request.files.add(await http.MultipartFile.fromPath(
@@ -218,18 +257,20 @@ class VisitApiService {
           contentType: MediaType('image', subType),
         ));
       }
-    }
 
-    if (kDebugMode) {
-      print("========== [MULTIPART CHECK-IN REQUEST] ==========");
-      print("Endpoint       : POST $endpoint");
-      print("Headers        : $headers");
-      print("Fields         : ${request.fields}");
-      print("Files Count    : ${request.files.length}");
-      print("===================================================");
-    }
+      if (kDebugMode) {
+        final maskedHeaders = Map<String, String>.from(headers);
+        if (maskedHeaders.containsKey('Authorization')) {
+          maskedHeaders['Authorization'] = 'Bearer ****';
+        }
+        print("========== [MULTIPART CHECK-IN REQUEST] ==========");
+        print("Endpoint       : POST $endpoint");
+        print("Headers        : $maskedHeaders");
+        print("Fields         : ${request.fields}");
+        print("Files Count    : ${request.files.length}");
+        print("===================================================");
+      }
 
-    try {
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
 
@@ -252,7 +293,11 @@ class VisitApiService {
       }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        return VisitCheckInResponse.fromJson(json);
+        final res = VisitCheckInResponse.fromJson(json);
+        if (!res.success || res.data == null) {
+          throw _parseHttpError(response.statusCode, json);
+        }
+        return res;
       } else {
         throw _parseHttpError(response.statusCode, json);
       }
@@ -272,74 +317,9 @@ class VisitApiService {
   }
 
   VisitApiException _parseHttpError(int statusCode, Map<String, dynamic> json) {
-    String code = json['code']?.toString() ?? 'SERVER_ERROR';
-    String message = json['message']?.toString() ?? 'Request failed ($statusCode)';
-    double? distanceM;
-    double? allowedRadiusM;
-
-    final data = json['data'];
-    if (data is Map<String, dynamic>) {
-      if (data.containsKey('distanceM')) {
-        distanceM = (data['distanceM'] as num?)?.toDouble();
-      }
-      if (data.containsKey('allowedRadiusM')) {
-        allowedRadiusM = (data['allowedRadiusM'] as num?)?.toDouble();
-      }
-    }
-
-    switch (code) {
-      case '404':
-      case 'CUSTOMER_LOCATION_NOT_FOUND':
-        message = message.isNotEmpty ? message : 'Customer location not found.';
-        break;
-      case 'DAY_CHECKIN_REQUIRED':
-        message = 'Please check in your attendance before starting a customer visit.';
-        break;
-      case 'PLAN_LINE_NOT_AVAILABLE':
-        message = 'The selected plan or customer is not available for this visit.';
-        break;
-      case 'VISIT_ALREADY_ACTIVE':
-        message = 'This customer already has an active visit.';
-        break;
-      case 'EMPLOYEE_HAS_ACTIVE_VISIT':
-        message = 'You already have another active visit in progress.';
-        break;
-      case 'VISIT_ALREADY_MARKED':
-        message = 'This customer has already been visited today.';
-        break;
-      case 'CUSTOMER_LOCATION_ALREADY_EXISTS':
-        message = 'Customer location already exists. Switching to location validation flow.';
-        break;
-      case 'LOW_GPS_ACCURACY':
-        message = 'GPS accuracy is low. Please wait for a better GPS fix or move to an open area.';
-        break;
-      case 'LOCATION_STALE':
-        message = 'Location data is stale. Please refresh your location.';
-        break;
-      case 'OUT_OF_RADIUS':
-        message = message.isNotEmpty ? message : 'You are outside the allowed customer radius.';
-        break;
-      case 'MASTER_DATA_UNAVAILABLE':
-        message = 'Master data service is temporarily unavailable. Please try again later.';
-        break;
-      case 'STORAGE_UNAVAILABLE':
-        message = 'Image storage service is temporarily unavailable. Please try again later.';
-        break;
-      case 'VALIDATION_ERROR':
-        message = message.isNotEmpty ? message : 'Validation failed for request data.';
-        break;
-      default:
-        if (message.isEmpty) {
-          message = 'Server Error ($statusCode). Please try again.';
-        }
-    }
-
-    return VisitApiException(
-      code: code,
-      message: message,
+    return _parseErrorPayload(
       statusCode: statusCode,
-      distanceM: distanceM,
-      allowedRadiusM: allowedRadiusM,
+      json: json,
     );
   }
 
@@ -588,24 +568,10 @@ class VisitApiService {
       if (kDebugMode) {
         print("Error fetching order suppliers: ${e.message}");
       }
-      String errMsg = 'Failed to load suppliers.';
-      if (e.response?.data != null) {
-        try {
-          final resData = e.response!.data;
-          final Map<String, dynamic> json = resData is String
-              ? Map<String, dynamic>.from(jsonDecode(resData))
-              : Map<String, dynamic>.from(resData);
-          if (json.containsKey('message') && json['message']?.toString().isNotEmpty == true) {
-            errMsg = json['message'].toString();
-          }
-        } catch (_) {}
-      } else if (e.message != null && e.message!.isNotEmpty) {
-        errMsg = e.message!;
-      }
-
+      final parsed = _parseDioError(e);
       return OrderSuppliersResponse(
         success: false,
-        message: errMsg,
+        message: parsed.message,
       );
     } catch (e) {
       return OrderSuppliersResponse(
@@ -620,82 +586,92 @@ class VisitApiService {
     final statusCode = e.response?.statusCode ?? 500;
     final responseData = e.response?.data;
 
-    String code = 'SERVER_ERROR';
-    String message = 'An error occurred while connecting to the server.';
-    double? distanceM;
-    double? allowedRadiusM;
-
+    Map<String, dynamic>? json;
     if (responseData != null) {
       try {
-        final Map<String, dynamic> json = responseData is String
-            ? Map<String, dynamic>.from(jsonDecode(responseData))
-            : Map<String, dynamic>.from(responseData);
-
-        if (json.containsKey('code')) {
-          code = json['code'].toString();
-        }
-        if (json.containsKey('message')) {
-          message = json['message'].toString();
-        }
-
-        final data = json['data'];
-        if (data is Map<String, dynamic>) {
-          if (data.containsKey('distanceM')) {
-            distanceM = (data['distanceM'] as num?)?.toDouble();
-          }
-          if (data.containsKey('allowedRadiusM')) {
-            allowedRadiusM = (data['allowedRadiusM'] as num?)?.toDouble();
+        if (responseData is Map<String, dynamic>) {
+          json = responseData;
+        } else if (responseData is Map) {
+          json = Map<String, dynamic>.from(responseData);
+        } else if (responseData is String && responseData.trim().isNotEmpty) {
+          final decoded = jsonDecode(responseData);
+          if (decoded is Map<String, dynamic>) {
+            json = decoded;
+          } else if (decoded is Map) {
+            json = Map<String, dynamic>.from(decoded);
           }
         }
       } catch (_) {}
     }
 
-    // Custom user-friendly messages according to error code specs
-    switch (code) {
-      case '404':
-      case 'CUSTOMER_LOCATION_NOT_FOUND':
-        message = message.isNotEmpty ? message : 'Customer location not found.';
-        break;
-      case 'DAY_CHECKIN_REQUIRED':
-        message = 'Please check in your attendance before starting a customer visit.';
-        break;
-      case 'PLAN_LINE_NOT_AVAILABLE':
-        message = 'The selected plan or customer is not available for this visit.';
-        break;
-      case 'VISIT_ALREADY_ACTIVE':
-        message = 'This customer already has an active visit.';
-        break;
-      case 'EMPLOYEE_HAS_ACTIVE_VISIT':
-        message = 'You already have another active visit in progress.';
-        break;
-      case 'VISIT_ALREADY_MARKED':
-        message = 'This customer has already been visited today.';
-        break;
-      case 'CUSTOMER_LOCATION_ALREADY_EXISTS':
-        message = 'Customer location already exists. Switching to location validation flow.';
-        break;
-      case 'LOW_GPS_ACCURACY':
-        message = 'GPS accuracy is low. Please wait for a better GPS fix or move to an open area.';
-        break;
-      case 'LOCATION_STALE':
-        message = 'Location data is stale. Please refresh your location.';
-        break;
-      case 'OUT_OF_RADIUS':
-        message = message.isNotEmpty ? message : 'You are outside the allowed customer radius.';
-        break;
-      case 'MASTER_DATA_UNAVAILABLE':
-        message = 'Master data service is temporarily unavailable. Please try again later.';
-        break;
-      case 'STORAGE_UNAVAILABLE':
-        message = 'Image storage service is temporarily unavailable. Please try again later.';
-        break;
-      case 'VALIDATION_ERROR':
-        message = message.isNotEmpty ? message : 'Validation failed for request data.';
-        break;
-      default:
-        if (message.isEmpty) {
-          message = 'Server Error ($statusCode). Please try again.';
+    return _parseErrorPayload(
+      statusCode: statusCode,
+      json: json,
+      rawDioMessage: e.message,
+    );
+  }
+
+  VisitApiException _parseErrorPayload({
+    required int statusCode,
+    Map<String, dynamic>? json,
+    String? rawDioMessage,
+  }) {
+    String code = json?['code']?.toString() ?? _defaultCodeForStatusCode(statusCode);
+    String? fieldErrorMsg;
+    String? topLevelMsg = json?['message']?.toString();
+
+    // 1. Extract field-level error message from errors[] list
+    if (json != null && json.containsKey('errors')) {
+      final errorsRaw = json['errors'];
+      if (errorsRaw is List && errorsRaw.isNotEmpty) {
+        for (final item in errorsRaw) {
+          if (item is Map) {
+            final itemMap = Map<String, dynamic>.from(item);
+            final msg = itemMap['message']?.toString() ?? itemMap['msg']?.toString();
+            if (msg != null && msg.trim().isNotEmpty) {
+              fieldErrorMsg = msg.trim();
+              break;
+            }
+          } else if (item is String && item.trim().isNotEmpty) {
+            fieldErrorMsg = item.trim();
+            break;
+          }
         }
+      }
+    }
+
+    double? distanceM;
+    double? allowedRadiusM;
+    if (json != null && json['data'] is Map) {
+      final dataMap = Map<String, dynamic>.from(json['data'] as Map);
+      if (dataMap.containsKey('distanceM')) {
+        distanceM = (dataMap['distanceM'] as num?)?.toDouble();
+      }
+      if (dataMap.containsKey('allowedRadiusM')) {
+        allowedRadiusM = (dataMap['allowedRadiusM'] as num?)?.toDouble();
+      }
+    }
+
+    // Determine primary message precedence:
+    // 1. Field error from errors[]
+    // 2. Top-level message from JSON
+    // 3. Domain-specific mapped code message
+    // 4. HTTP status code default message
+    String message = '';
+
+    if (fieldErrorMsg != null && fieldErrorMsg.isNotEmpty) {
+      message = fieldErrorMsg;
+    } else if (topLevelMsg != null && topLevelMsg.trim().isNotEmpty) {
+      message = topLevelMsg.trim();
+    } else {
+      final specialMsg = _getSpecialCodeMessage(code, topLevelMsg);
+      if (specialMsg != null && specialMsg.isNotEmpty) {
+        message = specialMsg;
+      }
+    }
+
+    if (message.trim().isEmpty) {
+      message = _getDefaultMessageForStatus(statusCode, rawDioMessage);
     }
 
     return VisitApiException(
@@ -705,5 +681,84 @@ class VisitApiService {
       distanceM: distanceM,
       allowedRadiusM: allowedRadiusM,
     );
+  }
+
+  String _defaultCodeForStatusCode(int statusCode) {
+    switch (statusCode) {
+      case 400:
+        return 'BAD_REQUEST';
+      case 401:
+        return 'UNAUTHORIZED';
+      case 403:
+        return 'FORBIDDEN';
+      case 404:
+        return 'NOT_FOUND';
+      case 409:
+        return 'CONFLICT';
+      case 422:
+        return 'VALIDATION_ERROR';
+      case 500:
+        return 'INTERNAL_SERVER_ERROR';
+      default:
+        return 'SERVER_ERROR';
+    }
+  }
+
+  String? _getSpecialCodeMessage(String code, String? serverMessage) {
+    switch (code) {
+      case 'DAY_CHECKIN_REQUIRED':
+        return 'Please check in your attendance before starting a customer visit.';
+      case 'PLAN_LINE_NOT_AVAILABLE':
+        return 'The selected plan or customer is not available for this visit.';
+      case 'VISIT_ALREADY_ACTIVE':
+        return 'This customer already has an active visit.';
+      case 'EMPLOYEE_HAS_ACTIVE_VISIT':
+        return 'You already have another active visit in progress.';
+      case 'VISIT_ALREADY_MARKED':
+        return 'This customer has already been visited today.';
+      case 'CUSTOMER_LOCATION_ALREADY_EXISTS':
+        return 'Customer location already exists. Switching to location validation flow.';
+      case 'LOW_GPS_ACCURACY':
+        return 'GPS accuracy is low. Please wait for a better GPS fix or move to an open area.';
+      case 'LOCATION_STALE':
+        return 'Location data is stale. Please refresh your location.';
+      case 'OUT_OF_RADIUS':
+        return (serverMessage != null && serverMessage.trim().isNotEmpty)
+            ? serverMessage.trim()
+            : 'You are outside the allowed customer radius.';
+      case 'MASTER_DATA_UNAVAILABLE':
+        return 'Master data service is temporarily unavailable. Please try again later.';
+      case 'STORAGE_UNAVAILABLE':
+        return 'Image storage service is temporarily unavailable. Please try again later.';
+      default:
+        return null;
+    }
+  }
+
+  String _getDefaultMessageForStatus(int statusCode, String? rawDioMessage) {
+    switch (statusCode) {
+      case 400:
+        return 'Bad request. Please verify your input data.';
+      case 401:
+        return 'Session expired or unauthorized. Please log in again.';
+      case 403:
+        return 'Access denied. You do not have permission to perform this action.';
+      case 404:
+        return 'Customer location or requested resource not found.';
+      case 409:
+        return 'Resource conflict. The requested action could not be completed.';
+      case 422:
+        return 'Validation failed for request data.';
+      case 500:
+      case 502:
+      case 503:
+      case 504:
+        return 'Server error ($statusCode). Please try again later.';
+      default:
+        if (rawDioMessage != null && rawDioMessage.trim().isNotEmpty) {
+          return rawDioMessage.trim();
+        }
+        return 'An error occurred while connecting to the server. Please check your internet connection and try again.';
+    }
   }
 }
