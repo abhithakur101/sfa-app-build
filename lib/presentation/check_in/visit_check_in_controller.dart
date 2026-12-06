@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
-import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../data/datasource/remote/attendance_api_service.dart';
@@ -56,6 +55,7 @@ class VisitCheckInController extends GetxController {
 
   // Photo state
   final isPhotoTaken = false.obs;
+  final userCapturedPhoto = false.obs;
   final capturedPhotoPath = RxnString();
   DateTime? photoCapturedAtTime;
   String photoCapturedAtIso = '';
@@ -70,7 +70,13 @@ class VisitCheckInController extends GetxController {
   final withinRange = true.obs;
   final distanceM = 0.0.obs;
   final allowedRadiusM = 100.0.obs;
-  final isFirstTimeCheckIn = false.obs;
+  final isFirstTimeCheckIn = true.obs;
+
+  /// Photo is MANDATORY for first-time visits (customer has not been visited yet).
+  /// Photo is OPTIONAL for already visited customers (repeat visit).
+  bool get isPhotoRequired {
+    return outlet.value?.alreadyVisited != true;
+  }
 
   // Success API response values
   final visitId = ''.obs;
@@ -88,6 +94,10 @@ class VisitCheckInController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+
+    isPhotoTaken.value = false;
+    userCapturedPhoto.value = false;
+    capturedPhotoPath.value = null;
 
     // Parse arguments
     if (Get.arguments != null) {
@@ -108,47 +118,12 @@ class VisitCheckInController extends GetxController {
     }
 
     if (outlet.value?.alreadyVisited == true) {
-      _setupAlreadyVisitedPhoto();
+      isFirstTimeCheckIn.value = false;
+    } else {
+      isFirstTimeCheckIn.value = true;
     }
 
     checkAttendanceAndFetchLocation();
-  }
-
-  Future<void> _setupAlreadyVisitedPhoto() async {
-    try {
-      final tempDir = await getTemporaryDirectory();
-      final tempFile = File('${tempDir.path}/saved_shop_${outlet.value?.id ?? "customer"}.jpg');
-      if (!await tempFile.exists()) {
-        final dummyJpgBytes = Uint8List.fromList([
-          0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
-          0x01, 0x01, 0x00, 0x48, 0x00, 0x48, 0x00, 0x00, 0xFF, 0xDB, 0x00, 0x43,
-          0x00, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01,
-          0x11, 0x00, 0xFF, 0xC4, 0x00, 0x1F, 0x00, 0x00, 0x01, 0x05, 0x01, 0x01,
-          0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-          0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0xFF,
-          0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0xBF, 0x00, 0xFF, 0xD9
-        ]);
-        await tempFile.writeAsBytes(dummyJpgBytes);
-      }
-      capturedPhotoPath.value = tempFile.path;
-      isPhotoTaken.value = true;
-      photoCapturedAtTime = DateTime.now().toUtc().toIso8601String() as DateTime?;
-
-     // 'photoCapturedAt': DateTime.now().toUtc().toIso8601String(),
-
-      final now = photoCapturedAtTime!;
-      final offsetHours = now.timeZoneOffset.inHours.toString().padLeft(2, '0');
-      final offsetMins = (now.timeZoneOffset.inMinutes % 60).toString().padLeft(2, '0');
-      final sign = now.timeZoneOffset.isNegative ? '-' : '+';
-      final tzString = "$sign$offsetHours:$offsetMins";
-
-      final baseIso = DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(now);
-      photoCapturedAtIso = "$baseIso$tzString";
-    } catch (e) {
-      if (kDebugMode) {
-        print("Error setting up already visited photo: $e");
-      }
-    }
   }
 
   /// 1. Attendance Pre-Check Rule
@@ -278,7 +253,9 @@ class VisitCheckInController extends GetxController {
 
       final res = await _ticketRepository.validateCustomerLocation(req);
 
-      isFirstTimeCheckIn.value = false; // Server validated location exists -> repeat visit
+      if (outlet.value?.alreadyVisited == true) {
+        isFirstTimeCheckIn.value = false;
+      }
 
       if (res.data != null) {
         withinRange.value = res.data!.withinRange;
@@ -349,10 +326,12 @@ class VisitCheckInController extends GetxController {
     capturedPhotoPath.value = finalPath;
     _updateGpsTimestamp(DateTime.now());
     isPhotoTaken.value = true;
+    userCapturedPhoto.value = true;
   }
 
   void retakePhoto() {
     isPhotoTaken.value = false;
+    userCapturedPhoto.value = false;
     capturedPhotoPath.value = null;
   }
 
@@ -368,7 +347,7 @@ class VisitCheckInController extends GetxController {
     }
 
     // Verify photo / GPS timestamp freshness (< 60 seconds)
-    if (outlet.value?.alreadyVisited != true && photoCapturedAtTime != null) {
+    if (photoCapturedAtTime != null) {
       final diff = DateTime.now().difference(photoCapturedAtTime!);
       if (diff.inSeconds > 60 || diff.inSeconds < -5) {
         Get.snackbar('Location Stale', 'GPS location timestamp is older than 60 seconds. Please refresh your location.');
@@ -382,12 +361,27 @@ class VisitCheckInController extends GetxController {
       return;
     }
 
+    if (isPhotoRequired && (!userCapturedPhoto.value || !isPhotoTaken.value)) {
+      Get.snackbar(
+        'Photo Required',
+        'First visit to this customer requires a check-in photo. Please capture a live photo to complete check-in.',
+        snackPosition: SnackPosition.BOTTOM,
+        duration: const Duration(seconds: 4),
+      );
+      return;
+    }
+
     isSubmitting.value = true;
     state.value = CheckInState.submitting;
 
     try {
       VisitCheckInResponse response;
-      final String? photoPath = isPhotoTaken.value ? capturedPhotoPath.value : null;
+      final String? photoPath = (userCapturedPhoto.value &&
+              isPhotoTaken.value &&
+              capturedPhotoPath.value != null &&
+              File(capturedPhotoPath.value!).existsSync())
+          ? capturedPhotoPath.value
+          : null;
 
       if (isFirstTimeCheckIn.value) {
         response = await _ticketRepository.firstTimeCustomerCheckIn(

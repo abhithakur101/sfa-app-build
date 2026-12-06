@@ -219,12 +219,12 @@ class VisitCheckInScreen extends StatelessWidget {
                 ),
                 Obx(() {
                   final taken = controller.isPhotoTaken.value;
-                  if (outlet?.alreadyVisited == true) {
-                    return _buildBadge('Already Visited', color: primaryPurple, bg: Colors.white);
+                  if (taken) {
+                    return _buildBadge('✓ Captured', color: const Color(0xFF1B6B2F), bg: const Color(0xFFE3F4E7));
                   }
-                  return taken
-                      ? _buildBadge('✓ Captured', color: const Color(0xFF1B6B2F), bg: const Color(0xFFE3F4E7))
-                      : _buildBadge('Step 1 of 2', color: primaryPurple, bg: Colors.white);
+                  return controller.isPhotoRequired
+                      ? _buildBadge('Step 1 of 2', color: primaryPurple, bg: Colors.white)
+                      : _buildBadge('Optional', color: primaryPurple, bg: Colors.white);
                 }),
               ],
             ),
@@ -266,7 +266,7 @@ class VisitCheckInScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              controller.isFirstTimeCheckIn.value
+                              controller.isPhotoRequired
                                   ? 'Capture Live Shop Photo (Required)'
                                   : 'Capture Live Shop Photo (Optional)',
                               style: const TextStyle(
@@ -298,10 +298,6 @@ class VisitCheckInScreen extends StatelessWidget {
                       // Camera Icon Button (No "Capture Photo" text)
                       InkWell(
                         onTap: () async {
-                          if (outlet?.alreadyVisited == true) {
-                            Get.snackbar('Already Visited', 'Reusing saved customer shop image.');
-                            return;
-                          }
                           final String? result = await Get.to(() => const ShopCameraPreviewScreen());
                           if (result != null && result.isNotEmpty) {
                             controller.setCapturedPhoto(result);
@@ -397,9 +393,9 @@ class VisitCheckInScreen extends StatelessWidget {
                               color: Colors.white.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Text(
-                              outlet?.alreadyVisited == true ? 'Saved photo' : 'Live photo',
-                              style: const TextStyle(
+                            child: const Text(
+                              'Live photo',
+                              style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 11.0,
                                 fontWeight: FontWeight.w600,
@@ -410,13 +406,12 @@ class VisitCheckInScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // Retake Option Button Top Right (hidden for already visited customers)
-                  if (outlet?.alreadyVisited != true)
-                    Positioned(
-                      top: 8,
-                      right: 12,
-                      child: InkWell(
-                        onTap: controller.retakePhoto,
+                  // Retake Option Button Top Right
+                  Positioned(
+                    top: 8,
+                    right: 12,
+                    child: InkWell(
+                      onTap: controller.retakePhoto,
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -806,28 +801,25 @@ class VisitCheckInScreen extends StatelessWidget {
       final st = controller.state.value;
       final isPhotoTaken = controller.isPhotoTaken.value;
       final isSubmitting = controller.isSubmitting.value;
-      final isFirstTime = controller.isFirstTimeCheckIn.value;
+      final isPhotoRequired = controller.isPhotoRequired;
 
       final isLocOk = st == CheckInState.locationFixed ||
           st == CheckInState.readyToCapturePhoto ||
           st == CheckInState.submitting;
 
       // Photo is required for first-time visits, optional for repeat visits
-      final canCheckIn = (isPhotoTaken || !isFirstTime) && isLocOk && !isSubmitting;
+      final canCheckIn = (isPhotoTaken || !isPhotoRequired) && isLocOk && !isSubmitting;
 
-      final isAlreadyVisited = controller.outlet.value?.alreadyVisited == true;
       String footerNote = 'Location is required to check in';
       if (isSubmitting) {
         footerNote = 'Submitting visit check-in...';
       } else if (canCheckIn) {
-        if (isAlreadyVisited) {
-          footerNote = 'Saved photo reused. Tap to mark your visit';
-        } else if (isPhotoTaken) {
+        if (isPhotoTaken) {
           footerNote = 'Live photo captured. Tap to mark your visit';
         } else {
           footerNote = 'Photo is optional for repeat visit. Tap to mark visit';
         }
-      } else if (!isPhotoTaken && isFirstTime) {
+      } else if (!isPhotoTaken && isPhotoRequired) {
         footerNote = 'Photo is required for first visit to this customer';
       }
 
