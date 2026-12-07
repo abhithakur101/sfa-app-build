@@ -32,8 +32,8 @@ class ApplyRegularizationScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Selected Date Card
-                    _buildSelectedDateCard(viewModel),
+                    // Selected Date Card (Tap to pick date)
+                    _buildSelectedDateCard(viewModel, context),
                     const SizedBox(height: 12),
 
                     // Reason Selector
@@ -250,37 +250,43 @@ class ApplyRegularizationScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSelectedDateCard(ApplyRegularizationViewModel viewModel) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: primaryLightBlue,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cardBorderColor),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
+  Widget _buildSelectedDateCard(ApplyRegularizationViewModel viewModel, BuildContext context) {
+    return GestureDetector(
+      onTap: () => viewModel.selectDate(context),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: primaryLightBlue,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: cardBorderColor),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.calendar_today_outlined, color: primaryBlue, size: 20),
             ),
-            child: const Icon(Icons.calendar_today_outlined, color: primaryBlue, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Selected date', style: TextStyle(color: secondaryTextColor, fontSize: 11)),
-              const SizedBox(height: 1),
-              Obx(() => Text(
-                viewModel.date.value,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: primaryDarkBlue),
-              )),
-            ],
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Selected date', style: TextStyle(color: secondaryTextColor, fontSize: 11)),
+                  const SizedBox(height: 1),
+                  Obx(() => Text(
+                    viewModel.date.value,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: primaryDarkBlue),
+                  )),
+                ],
+              ),
+            ),
+            const Icon(Icons.edit_calendar_outlined, color: primaryBlue, size: 20),
+          ],
+        ),
       ),
     );
   }

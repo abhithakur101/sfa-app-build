@@ -1,6 +1,9 @@
 import '../../domain/repositories/attendance_repository.dart';
 import '../datasource/remote/attendance_api_service.dart';
 import '../models/attendance_history_response.dart';
+import '../models/attendance_calendar_response.dart';
+import '../models/day_status_response.dart';
+import '../models/attendance_correction_models.dart';
 import '../models/attendance_request.dart';
 import '../models/attendance_response.dart';
 import '../models/regularization_request.dart';
@@ -28,6 +31,16 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   }
 
   @override
+  Future<AttendanceCalendarResponse> getAttendanceCalendar(String month) {
+    return _apiService.getAttendanceCalendar(month);
+  }
+
+  @override
+  Future<DayStatusResponse> getDayStatus(String date) {
+    return _apiService.getDayStatus(date);
+  }
+
+  @override
   Future<TodayAttendanceResponse> getTodayAttendance() {
     return _apiService.getTodayAttendance();
   }
@@ -35,6 +48,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   @override
   Future<RegularizationStatusResponse> applyRegularization(RegularizationRequest request) {
     return _apiService.applyRegularization(request);
+  }
+
+  @override
+  Future<AttendanceCorrectionResponse> submitAttendanceCorrection(AttendanceCorrectionRequest request) {
+    return _apiService.submitAttendanceCorrection(request);
   }
 
   @override

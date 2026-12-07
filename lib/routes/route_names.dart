@@ -36,7 +36,7 @@ class RoutesName {
   // Menu Routes
   static const String attendance_list_view = '/attendance_list_view';
   static const String attendance_calendar_view = '/attendance_calendar_view';
-  static const String attendance_regularization_view = '/attendance_regularization_view';
+  static const String attendance_regularization_view = '/apply_regularization_view';
   static const String apply_regularization_view = '/apply_regularization_view';
   static const String regularization_request_status_view = '/regularization_request_status_view';
   static const String leave_management_view = '/leave_management_view';

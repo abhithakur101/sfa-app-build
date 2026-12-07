@@ -5,31 +5,67 @@ import '../../data/datasource/remote/geocoding_service.dart';
 import '../../data/models/attendance_response.dart';
 import '../../domain/repositories/attendance_repository.dart';
 
+// Attendance Record Data Model for New Design
 class AttendanceRecord {
+  final DateTime businessDateObj;
+  final String status;
+  final String? checkInTimeStr;
+  final String? checkOutTimeStr;
+  final String? checkInCapturedAtStr;
+  final String? checkOutCapturedAtStr;
+  final double? checkInLat;
+  final double? checkInLon;
+  final double? checkInAccuracy;
+  final double? checkOutLat;
+  final double? checkOutLon;
+  final double? checkOutAccuracy;
+  final bool carriedFromPrevious;
+  final String? workedDurationStr;
+
   final String date;
   final String checkInTime;
   final String checkOutTime;
   final String duration;
-  final String status;
   final bool isPresent;
-  final String? photoUrl;
 
-  // Locations are observable to update asynchronously
   final RxString checkInLocation;
   final RxString checkOutLocation;
+  final RxBool isExpanded;
 
   AttendanceRecord({
-    required this.date,
-    required this.checkInTime,
-    required this.checkOutTime,
+    required this.businessDateObj,
+    required this.status,
+    this.checkInTimeStr,
+    this.checkOutTimeStr,
+    this.checkInCapturedAtStr,
+    this.checkOutCapturedAtStr,
+    this.checkInLat,
+    this.checkInLon,
+    this.checkInAccuracy,
+    this.checkOutLat,
+    this.checkOutLon,
+    this.checkOutAccuracy,
+    this.carriedFromPrevious = false,
+    this.workedDurationStr,
     required String checkInLocation,
     required String checkOutLocation,
-    required this.duration,
-    required this.status,
-    this.isPresent = true,
-    this.photoUrl,
-  }) : checkInLocation = checkInLocation.obs,
-       checkOutLocation = checkOutLocation.obs;
+    bool initiallyExpanded = false,
+  })  : date = DateFormat('dd MMM yyyy').format(businessDateObj),
+        checkInTime = checkInTimeStr ?? 'Not recorded',
+        checkOutTime = checkOutTimeStr ?? 'Not recorded',
+        duration = workedDurationStr ?? '',
+        isPresent = (status.toUpperCase() == 'CHECKED_IN' ||
+            status.toUpperCase() == 'CHECKED_OUT' ||
+            status.toUpperCase() == 'PRESENT'),
+        checkInLocation = checkInLocation.obs,
+        checkOutLocation = checkOutLocation.obs,
+        isExpanded = initiallyExpanded.obs;
+
+  bool get hasLocationDetails =>
+      (checkInLat != null && checkInLon != null) ||
+      (checkOutLat != null && checkOutLon != null) ||
+      (checkInLocation.value.isNotEmpty && checkInLocation.value != "Location not available") ||
+      (checkOutLocation.value.isNotEmpty && checkOutLocation.value != "Location not available");
 }
 
 class AttendanceViewModel extends GetxController {
@@ -62,6 +98,7 @@ class AttendanceViewModel extends GetxController {
     if (isRefresh) {
       _currentPage = 0;
       errorMessage.value = '';
+      GeocodingService.clearCache();
     } else {
       if (!hasMoreData || isLoading.value || isPaginating.value) return;
     }
@@ -80,8 +117,11 @@ class AttendanceViewModel extends GetxController {
         totalElements.value = data.totalElements;
         _totalPages = data.totalPages;
 
-        final List<AttendanceRecord> newRecords = data.content.map((item) {
-          return _mapToRecord(item);
+        final List<AttendanceRecord> newRecords = data.content.asMap().entries.map((entry) {
+          final index = entry.key;
+          final item = entry.value;
+          // Expand the first card initially like in the HTML design preview
+          return _mapToRecord(item, initiallyExpanded: (_currentPage == 0 && index == 0));
         }).toList();
 
         if (_currentPage == 0) {
@@ -110,120 +150,181 @@ class AttendanceViewModel extends GetxController {
     if (trimmed.contains('lat') || trimmed.contains('lng') || trimmed.contains('gps')) {
       return true;
     }
-    final coordRegex = RegExp(r'^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?),\s*[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$');
+    final coordRegex = RegExp(
+        r'^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?),\s*[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$');
     return coordRegex.hasMatch(input.trim());
   }
 
-  AttendanceRecord _mapToRecord(AttendanceData data) {
-    // 1. Format dates (API returns UTC: 2026-09-14T15:20:08.898226Z)
-    String displayDate = '';
-    String checkInStr = '';
-    String checkOutStr = 'Not Checked Out';
-
-    if (data.checkInAt != null) {
+  AttendanceRecord _mapToRecord(AttendanceData data, {bool initiallyExpanded = false}) {
+    // 1. Business Date parsing
+    DateTime bDate = DateTime.now();
+    if (data.businessDate.isNotEmpty) {
       try {
-        DateTime checkInUtc = DateTime.parse(data.checkInAt!).toUtc();
-        DateTime checkInLocal = checkInUtc.toLocal();
+        bDate = DateTime.parse(data.businessDate);
+      } catch (_) {}
+    } else if (data.checkInAt != null) {
+      try {
+        bDate = DateTime.parse(data.checkInAt!).toLocal();
+      } catch (_) {}
+    }
 
-        displayDate = DateFormat('dd MMM yyyy').format(checkInLocal);
-        checkInStr = DateFormat('hh:mm a').format(checkInLocal);
+    // 2. Check-in and Check-out Times
+    String? checkInTimeStr;
+    DateTime? checkInDt;
+    if (data.checkInAt != null && data.checkInAt!.isNotEmpty) {
+      try {
+        checkInDt = DateTime.parse(data.checkInAt!).toLocal();
+        checkInTimeStr = DateFormat('hh:mm a').format(checkInDt);
+      } catch (_) {}
+    }
 
-        if (data.checkOutAt != null) {
-          DateTime checkOutUtc = DateTime.parse(data.checkOutAt!).toUtc();
-          DateTime checkOutLocal = checkOutUtc.toLocal();
-          checkOutStr = DateFormat('hh:mm a').format(checkOutLocal);
+    String? checkOutTimeStr;
+    DateTime? checkOutDt;
+    if (data.checkOutAt != null && data.checkOutAt!.isNotEmpty) {
+      try {
+        checkOutDt = DateTime.parse(data.checkOutAt!).toLocal();
+        checkOutTimeStr = DateFormat('hh:mm a').format(checkOutDt);
+      } catch (_) {}
+    }
+
+    // 3. Captured At Times
+    String? checkInCapturedAtStr;
+    if (data.checkInLocationCapturedAt != null && data.checkInLocationCapturedAt!.isNotEmpty) {
+      try {
+        final dt = DateTime.parse(data.checkInLocationCapturedAt!).toLocal();
+        checkInCapturedAtStr = DateFormat('hh:mm a').format(dt);
+      } catch (_) {}
+    }
+    checkInCapturedAtStr ??= checkInTimeStr;
+
+    String? checkOutCapturedAtStr;
+    if (data.checkOutLocationCapturedAt != null && data.checkOutLocationCapturedAt!.isNotEmpty) {
+      try {
+        final dt = DateTime.parse(data.checkOutLocationCapturedAt!).toLocal();
+        checkOutCapturedAtStr = DateFormat('hh:mm a').format(dt);
+      } catch (_) {}
+    }
+    checkOutCapturedAtStr ??= checkOutTimeStr;
+
+    // 4. Worked Duration calculation
+    String? workedDurationStr;
+    if (checkInDt != null && checkOutDt != null) {
+      final diffMinutes = checkOutDt.difference(checkInDt).inMinutes;
+      if (diffMinutes >= 0 && diffMinutes < 1440) {
+        if (diffMinutes < 1) {
+          workedDurationStr = '<1m';
+        } else {
+          final hours = diffMinutes ~/ 60;
+          final mins = diffMinutes % 60;
+          if (hours > 0 && mins > 0) {
+            workedDurationStr = '${hours}h ${mins}m';
+          } else if (hours > 0) {
+            workedDurationStr = '${hours}h';
+          } else {
+            workedDurationStr = '${mins}m';
+          }
         }
-      } catch (e) {
-        checkInStr = 'Invalid Date';
-      }
-    } else {
-      try {
-        DateTime bDate = DateTime.parse(data.businessDate);
-        displayDate = DateFormat('dd MMM yyyy').format(bDate);
-      } catch (_) {
-        displayDate = data.businessDate;
       }
     }
 
-    // 2. Resolve Check-In & Check-Out location addresses independently
-    final bool hasCheckInAddress = data.checkInAddress != null &&
+    // 5. Check-In Location
+
+    final bool hasCheckInAddr = data.checkInAddress != null &&
         data.checkInAddress!.trim().isNotEmpty &&
         !_isCoordinateString(data.checkInAddress!);
 
-    String initialCheckInLoc;
-    if (hasCheckInAddress) {
-      initialCheckInLoc = data.checkInAddress!.trim();
+    String checkInLoc;
+
+    if (hasCheckInAddr) {
+      checkInLoc = data.checkInAddress!.trim();
+    } else if (data.checkInLatitude != null &&
+        data.checkInLongitude != null &&
+        (data.checkInLatitude != 0 || data.checkInLongitude != 0)) {
+      checkInLoc = "Fetching address...";
     } else {
-      initialCheckInLoc = "Location not available";
+      checkInLoc = "Location not available";
     }
 
-    final bool hasCheckedOut = data.checkOutAt != null ||
-        data.status == 'CHECKED_OUT' ||
-        data.checkOutLatitude != null;
 
-    final bool hasCheckOutAddress = data.checkOutAddress != null &&
+    // 6. Check-Out Location
+    final bool hasCheckOutAddr = data.checkOutAddress != null &&
         data.checkOutAddress!.trim().isNotEmpty &&
         !_isCoordinateString(data.checkOutAddress!);
 
-    String initialCheckOutLoc;
-    if (!hasCheckedOut && data.status != 'CHECKED_OUT') {
-      initialCheckOutLoc = "Not Checked Out";
-    } else if (hasCheckOutAddress) {
-      initialCheckOutLoc = data.checkOutAddress!.trim();
+    String checkOutLoc;
+
+    if (hasCheckOutAddr) {
+      checkOutLoc = data.checkOutAddress!.trim();
+    } else if (data.checkOutLatitude != null &&
+        data.checkOutLongitude != null &&
+        (data.checkOutLatitude != 0 || data.checkOutLongitude != 0)) {
+      checkOutLoc = "Fetching address...";
     } else {
-      initialCheckOutLoc = "Location not available";
+      checkOutLoc = "Location not available";
     }
 
-    // 3. Status mapping
-    bool isPresent = data.status == 'CHECKED_IN' || data.status == 'CHECKED_OUT';
-    String displayStatus = isPresent
-        ? 'Present'
-        : (data.status.isNotEmpty ? data.status : 'Absent');
-
     final record = AttendanceRecord(
-      date: displayDate,
-      checkInTime: checkInStr,
-      checkOutTime: checkOutStr,
-      checkInLocation: initialCheckInLoc,
-      checkOutLocation: initialCheckOutLoc,
-      duration: '',
-      status: displayStatus,
-      isPresent: isPresent,
-      photoUrl: null,
+      businessDateObj: bDate,
+      status: data.status,
+      checkInTimeStr: checkInTimeStr,
+      checkOutTimeStr: checkOutTimeStr,
+      checkInCapturedAtStr: checkInCapturedAtStr,
+      checkOutCapturedAtStr: checkOutCapturedAtStr,
+      checkInLat: data.checkInLatitude,
+      checkInLon: data.checkInLongitude,
+      checkInAccuracy: data.checkInAccuracyMeters,
+      checkOutLat: data.checkOutLatitude,
+      checkOutLon: data.checkOutLongitude,
+      checkOutAccuracy: data.checkOutAccuracyMeters,
+      carriedFromPrevious: data.carriedFromPreviousBusinessDate,
+      workedDurationStr: workedDurationStr,
+      checkInLocation: checkInLoc,
+      checkOutLocation: checkOutLoc,
+      initiallyExpanded: initiallyExpanded,
     );
 
-    // Reverse geocode if readable address string is missing but coordinates are available
-    if (!hasCheckInAddress &&
+    // Perform background reverse geocoding if readable address is missing
+    // Fetch Check-In Address
+    if (!hasCheckInAddr &&
         data.checkInLatitude != null &&
         data.checkInLongitude != null &&
         (data.checkInLatitude != 0 || data.checkInLongitude != 0)) {
       _geocodingService
           .getAddressFromCoordinates(
-            data.checkInLatitude!,
-            data.checkInLongitude!,
-          )
+        data.checkInLatitude!,
+        data.checkInLongitude!,
+      )
           .then((address) {
-            if (address.isNotEmpty && !_isCoordinateString(address)) {
-              record.checkInLocation.value = address;
-            }
-          });
+        record.checkInLocation.value = address;
+      }).catchError((error) {
+        if (kDebugMode) {
+          debugPrint("Check-in geocoding failed: $error");
+        }
+        record.checkInLocation.value = "Location details unavailable";
+      });
     }
 
-    if (hasCheckedOut &&
-        !hasCheckOutAddress &&
+    // Fetch Check-In Address
+
+
+// Fetch Check-Out Address
+    if (!hasCheckOutAddr &&
         data.checkOutLatitude != null &&
         data.checkOutLongitude != null &&
         (data.checkOutLatitude != 0 || data.checkOutLongitude != 0)) {
       _geocodingService
           .getAddressFromCoordinates(
-            data.checkOutLatitude!,
-            data.checkOutLongitude!,
-          )
+        data.checkOutLatitude!,
+        data.checkOutLongitude!,
+      )
           .then((address) {
-            if (address.isNotEmpty && !_isCoordinateString(address)) {
-              record.checkOutLocation.value = address;
-            }
-          });
+        record.checkOutLocation.value = address;
+      }).catchError((error) {
+        if (kDebugMode) {
+          debugPrint("Check-out geocoding failed: $error");
+        }
+        record.checkOutLocation.value = "Location details unavailable";
+      });
     }
 
     return record;

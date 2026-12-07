@@ -33,18 +33,24 @@ class RegularizationRequestStatusScreen extends StatelessWidget {
                   );
                 }
 
-                if (viewModel.errorMessage.isNotEmpty) {
+                if (viewModel.errorMessage.value.isNotEmpty) {
                   return Center(
-                    child: Text(
-                      viewModel.errorMessage.value,
-                      style: const TextStyle(color: Colors.red),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Text(
+                        viewModel.errorMessage.value,
+                        style: const TextStyle(color: Colors.red),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   );
                 }
 
-                final data = viewModel.statusData.value;
+                final data = viewModel.displayData.value;
                 if (data == null) {
-                  return const Center(child: Text('No data found', style: TextStyle(color: secondaryTextColor)));
+                  return const Center(
+                    child: Text('No details found', style: TextStyle(color: secondaryTextColor)),
+                  );
                 }
 
                 return SingleChildScrollView(
@@ -184,14 +190,30 @@ class RegularizationRequestStatusScreen extends StatelessWidget {
     );
   }
 
+  // Row Item with RenderFlex Overflow Fix
   Widget _buildDetailRow(String label, String value, {bool isLast = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: secondaryTextColor, fontSize: 12)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: primaryDarkBlue)),
+          Text(
+            label,
+            style: const TextStyle(color: secondaryTextColor, fontSize: 12),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13.5,
+                color: primaryDarkBlue,
+              ),
+            ),
+          ),
         ],
       ),
     );

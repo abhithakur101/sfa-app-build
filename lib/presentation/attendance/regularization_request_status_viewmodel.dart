@@ -1,26 +1,105 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import '../../domain/repositories/attendance_repository.dart';
 import '../../data/models/regularization_status_response.dart';
+import '../../data/models/attendance_correction_models.dart';
+
+class RegularizationDisplayData {
+  final String requestId;
+  final String attendanceDate;
+  final String correctedTime;
+  final String reason;
+  final String approverName;
+  final String status;
+
+  RegularizationDisplayData({
+    required this.requestId,
+    required this.attendanceDate,
+    required this.correctedTime,
+    required this.reason,
+    required this.approverName,
+    required this.status,
+  });
+}
 
 class RegularizationRequestStatusViewModel extends GetxController {
   final AttendanceRepository _repository;
 
   RegularizationRequestStatusViewModel(this._repository);
 
-  final isLoading = true.obs;
-  final statusData = Rxn<RegularizationStatusData>();
+  final isLoading = false.obs;
+  final displayData = Rxn<RegularizationDisplayData>();
   final errorMessage = ''.obs;
 
   @override
   void onInit() {
     super.onInit();
-    final String? requestId = Get.arguments as String?;
-    if (requestId != null) {
-      fetchStatus(requestId);
+    _parseArguments();
+  }
+
+  void _parseArguments() {
+    final args = Get.arguments;
+    if (args == null) {
+      fetchStatus('REG-240922');
+      return;
+    }
+
+    if (args is AttendanceCorrectionData) {
+      _populateFromCorrectionData(args);
+    } else if (args is RegularizationStatusData) {
+      _populateFromRegularizationData(args);
+    } else if (args is Map<String, dynamic> || args is Map) {
+      final reqId = args['requestId']?.toString() ?? args['uuid']?.toString();
+      if (reqId != null && reqId.isNotEmpty) {
+        fetchStatus(reqId);
+      } else {
+        fetchStatus('REG-240922');
+      }
+    } else if (args is String) {
+      fetchStatus(args);
     } else {
-      // Mocking fetch for testing flow
       fetchStatus('REG-240922');
     }
+  }
+
+  void _populateFromCorrectionData(AttendanceCorrectionData data) {
+    isLoading.value = false;
+    errorMessage.value = '';
+
+    String dateStr = data.businessDate;
+    try {
+      final dt = DateTime.parse(data.businessDate);
+      dateStr = DateFormat('dd MMM yyyy').format(dt);
+    } catch (_) {}
+
+    final correctedTimeStr = _buildFormattedCorrectedTime(
+      data.requestedCheckInAt,
+      data.requestedCheckOutAt,
+    );
+
+    displayData.value = RegularizationDisplayData(
+      requestId: data.uuid.isNotEmpty ? data.uuid : 'N/A',
+      attendanceDate: dateStr,
+      correctedTime: correctedTimeStr,
+      reason: data.reason.isNotEmpty ? data.reason : 'Not Specified',
+      approverName: 'Reporting Manager',
+      status: data.status.isNotEmpty ? data.status : 'PENDING',
+    );
+  }
+
+  void _populateFromRegularizationData(RegularizationStatusData data) {
+    isLoading.value = false;
+    errorMessage.value = '';
+
+    displayData.value = RegularizationDisplayData(
+      requestId: data.requestId,
+      attendanceDate: data.attendanceDate,
+      correctedTime: data.correctedTime.isNotEmpty ? data.correctedTime : 'Not Available',
+      reason: data.reason.isNotEmpty ? data.reason : 'Not Specified',
+      approverName: data.approverName.isNotEmpty ? data.approverName : 'Reporting Manager',
+      status: data.status,
+    );
   }
 
   Future<void> fetchStatus(String requestId) async {
@@ -29,19 +108,53 @@ class RegularizationRequestStatusViewModel extends GetxController {
     try {
       final response = await _repository.getRegularizationStatus(requestId);
       if (response.success && response.data != null) {
-        statusData.value = response.data;
+        _populateFromRegularizationData(response.data!);
       } else {
-        errorMessage.value = response.message;
+        errorMessage.value = response.message.isNotEmpty
+            ? response.message
+            : 'Request details unavailable';
       }
     } catch (e) {
-      errorMessage.value = e.toString();
+      if (kDebugMode) {
+        debugPrint("Error fetching status: $e");
+      }
+      errorMessage.value = e.toString().replaceAll('Exception: ', '');
     } finally {
       isLoading.value = false;
     }
   }
 
+  String _formatTimeOrNotAvailable(String? isoTime) {
+    if (isoTime == null || isoTime.trim().isEmpty) {
+      return "Not Available";
+    }
+    try {
+      final dt = DateTime.parse(isoTime.trim()).toLocal();
+      return DateFormat('hh:mm a').format(dt);
+    } catch (_) {
+      return "Not Available";
+    }
+  }
+
+  String _buildFormattedCorrectedTime(String? checkInIso, String? checkOutIso) {
+    final checkInTime = _formatTimeOrNotAvailable(checkInIso);
+    final checkOutTime = _formatTimeOrNotAvailable(checkOutIso);
+
+    if (checkInTime != "Not Available" && checkOutTime != "Not Available") {
+      return "In: $checkInTime | Out: $checkOutTime";
+    } else if (checkInTime != "Not Available") {
+      return "In: $checkInTime | Out: Not Available";
+    } else if (checkOutTime != "Not Available") {
+      return "In: Not Available | Out: $checkOutTime";
+    } else {
+      return "Not Available";
+    }
+  }
+
   void done() {
-    // Navigate back to the calendar
-    Get.until((route) => route.settings.name == '/attendance_calendar_view' || route.settings.name == '/dashboard_view');
+    Get.until((route) =>
+        route.settings.name == '/attendance_calendar_view' ||
+        route.settings.name == '/dashboard_view' ||
+        route.isFirst);
   }
 }

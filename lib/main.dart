@@ -5,6 +5,7 @@ import 'routes/routes.dart';
 import 'routes/route_names.dart';
 import 'core/colors/app_colors.dart';
 import 'core/utils/shared_prefs_manager.dart';
+import 'core/services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,7 @@ void main() async {
   String initialRoute = RoutesName.login_view;
   try {
     await SharedPrefsManager.init();
+    await NotificationService.instance.initialize();
 
     if (!SharedPrefsManager.isOnboardingComplete()) {
       initialRoute = RoutesName.onboarding_view;

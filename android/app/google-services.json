@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "452743554675",
+    "project_id": "microlence-digital",
+    "storage_bucket": "microlence-digital.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:452743554675:android:5462b5f0002c098b012c06",
+        "android_client_info": {
+          "package_name": "com.microlence.sfa"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyANj5yw4y8aTh5aTVsS4XBWmuGZihX_Q4g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

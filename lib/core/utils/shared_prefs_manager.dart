@@ -22,6 +22,7 @@ class SharedPrefsManager {
   static const String _keyChannel = 'channel';
   static const String _keyMobile = 'mobile_number';
   static const String _keyEmail = 'email';
+  static const String _keyFcmToken = 'fcm_token';
 
   static SharedPreferences? _prefs;
 
@@ -145,6 +146,13 @@ class SharedPrefsManager {
   }
 
   static String? getEmail() => _prefs?.getString(_keyEmail);
+
+  // FCM Token
+  static Future<void> saveFcmToken(String token) async {
+    await _prefs?.setString(_keyFcmToken, token);
+  }
+
+  static String? getFcmToken() => _prefs?.getString(_keyFcmToken);
 
   static Future<void> clearSession() async {
     await _prefs?.remove(_keyToken);

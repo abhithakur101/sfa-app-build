@@ -51,8 +51,6 @@ import 'package:flutter_practice_sr_level/presentation/account/attendance_list_s
 import 'package:flutter_practice_sr_level/presentation/account/attendance_viewmodel.dart';
 import 'package:flutter_practice_sr_level/presentation/attendance/attendance_calendar_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/attendance/attendance_calendar_viewmodel.dart';
-import 'package:flutter_practice_sr_level/presentation/attendance/attendance_regularization_screen.dart';
-import 'package:flutter_practice_sr_level/presentation/attendance/attendance_regularization_viewmodel.dart';
 import 'package:flutter_practice_sr_level/presentation/attendance/apply_regularization_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/attendance/apply_regularization_viewmodel.dart';
 import 'package:flutter_practice_sr_level/presentation/attendance/regularization_request_status_screen.dart';
@@ -364,13 +362,6 @@ class AppRoutes {
       page: () => const AttendanceCalendarScreen(),
       binding: BindingsBuilder(() {
         Get.lazyPut(() => AttendanceCalendarViewModel(Get.find<AttendanceRepository>()));
-      }),
-    ),
-    GetPage(
-      name: RoutesName.attendance_regularization_view,
-      page: () => const AttendanceRegularizationScreen(),
-      binding: BindingsBuilder(() {
-        Get.lazyPut(() => AttendanceRegularizationViewModel());
       }),
     ),
     GetPage(
