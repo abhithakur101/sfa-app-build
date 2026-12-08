@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import '../../domain/usecases/login_usecase.dart';
 import '../../routes/route_names.dart';
 import '../../core/utils/shared_prefs_manager.dart';
 import '../../core/utils/secure_storage_manager.dart';
+import '../../core/services/notification_service.dart';
 import '../controllers/employee_profile_controller.dart';
 
 class LoginViewModel extends GetxController {
@@ -102,6 +105,42 @@ class LoginViewModel extends GetxController {
 
       // Fetch dynamic profile details immediately
       EmployeeProfileController.instance.fetchProfile(forceRefresh: true);
+
+      // Fetch and print FCM token immediately after successful login
+      try {
+        debugPrint("=== FCM Token Retrieval Started After Login ===");
+        if (Firebase.apps.isEmpty) {
+          debugPrint("FCM: Initializing Firebase in LoginViewModel...");
+          await Firebase.initializeApp();
+          debugPrint("FCM: Firebase initialized successfully.");
+        } else {
+          debugPrint("FCM: Firebase is already initialized (App: ${Firebase.app().name}).");
+        }
+
+        // Check notification permission status
+        final settings = await FirebaseMessaging.instance.getNotificationSettings();
+        debugPrint("FCM Notification Permission Status: ${settings.authorizationStatus}");
+
+        debugPrint("FCM: Calling FirebaseMessaging.instance.getToken()...");
+        String? fcmToken = await FirebaseMessaging.instance.getToken();
+
+        if (fcmToken == null || fcmToken.isEmpty) {
+          debugPrint("FCM: Direct getToken() returned null/empty. Retrying via NotificationService...");
+          fcmToken = await NotificationService.instance.getFcmToken(forceRefresh: true);
+        }
+
+        if (fcmToken != null && fcmToken.isNotEmpty) {
+          await SharedPrefsManager.saveFcmToken(fcmToken);
+          debugPrint("==================================================");
+          debugPrint("FCM Token: $fcmToken");
+          debugPrint("==================================================");
+        } else {
+          debugPrint("FCM Token: null (Unable to retrieve FCM registration token)");
+        }
+      } catch (e, stack) {
+        debugPrint("!!! Exception during FCM Token retrieval after login: $e");
+        debugPrint("Stack trace:\n$stack");
+      }
 
       isLoading.value = false;
 
