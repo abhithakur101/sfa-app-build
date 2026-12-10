@@ -1,80 +1,420 @@
+import 'dart:convert';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../../../config/api_config.dart';
+import '../../../core/utils/shared_prefs_manager.dart';
 import '../../models/leave_models.dart';
 
 class LeaveApiService {
   String get baseUrl => ApiConfig.baseUrl;
 
-  // Mocking all endpoints to allow the UI to flow without crashing
+  late final Dio _dio = Dio(
+    BaseOptions(
+      baseUrl: baseUrl,
+      headers: {"Accept": "application/json"},
+      validateStatus: (status) => status != null,
+    ),
+  );
+
+  String _getMaskedAuthHeader(String? token) {
+    if (token == null || token.isEmpty) return "Bearer ***EMPTY***";
+    if (token.length > 10) {
+      return "Bearer ${token.substring(0, 6)}...***";
+    }
+    return "Bearer ***MASKED***";
+  }
+
+  // ---------------------------------------------------------------------------
+  // A. GET /api/v1/sfa/leave/types
+  // ---------------------------------------------------------------------------
+  Future<List<LeaveType>> getLeaveTypes() async {
+    const endpoint = "/api/v1/sfa/leave/types";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    final fullUrl = "$baseUrl$endpoint";
+    final maskedHeader = _getMaskedAuthHeader(token);
+
+    debugPrint("================================================================================");
+    debugPrint("=== LEAVE API: GET ACTIVE LEAVE TYPES ===");
+    debugPrint("================================================================================");
+    debugPrint("API Name           : Get Active Leave Types");
+    debugPrint("API Endpoint       : $endpoint");
+    debugPrint("HTTP Method        : GET");
+    debugPrint("Complete URL       : $fullUrl");
+    debugPrint("Request Headers    : {Accept: application/json, Authorization: $maskedHeader}");
+    debugPrint("Query Parameters   : N/A");
+    debugPrint("Request Body       : N/A");
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      debugPrint("Response Status Code: ${response.statusCode}");
+      debugPrint("Raw Response Body  : ${response.data}");
+
+      final data = response.data;
+      if (data == null) {
+        throw Exception("Server returned empty body (Status: ${response.statusCode})");
+      }
+
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      if (response.statusCode != null && response.statusCode! >= 200 && response.statusCode! < 300) {
+        List listData = [];
+        if (json['data'] is List) {
+          listData = json['data'] as List;
+        } else if (json['types'] is List) {
+          listData = json['types'] as List;
+        } else if (data is List) {
+          listData = data;
+        }
+
+        final leaveTypes = listData
+            .map((e) => LeaveType.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+
+        debugPrint("Parsed Leave Types Count: ${leaveTypes.length}");
+        for (var t in leaveTypes) {
+          debugPrint(" - Name: ${t.name}, Code: ${t.code}, UUID: ${t.uuid}, IsPaid: ${t.isPaid}");
+        }
+        debugPrint("========================================================================\n");
+        return leaveTypes;
+      } else {
+        final errMsg = json['message']?.toString() ?? "Failed to fetch leave types (${response.statusCode})";
+        debugPrint("Error Code/Message : ${json['code']} - $errMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errMsg);
+      }
+    } catch (e, stack) {
+      debugPrint("=== LEAVE API EXCEPTION/ERROR (getLeaveTypes) ===");
+      debugPrint("Error     : $e");
+      debugPrint("StackTrace: $stack");
+      if (e is Exception) rethrow;
+      if (e is Error) throw Exception("Response parsing error: $e");
+      throw Exception("Failed to connect to server: $e");
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // B. GET /api/v1/sfa/leave/balance
+  // ---------------------------------------------------------------------------
   Future<LeaveBalance> getLeaveBalance() async {
-    await Future.delayed(const Duration(milliseconds: 600));
-    return LeaveBalance(
-      totalAvailable: 18,
-      clAvailable: 5,
-      clTotal: 8,
-      slAvailable: 4,
-      slTotal: 6,
-      elAvailable: 9,
-      elTotal: 12,
-    );
+    const endpoint = "/api/v1/sfa/leave/balance";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    final fullUrl = "$baseUrl$endpoint";
+    final maskedHeader = _getMaskedAuthHeader(token);
+
+    debugPrint("================================================================================");
+    debugPrint("=== LEAVE API: GET LEAVE BALANCE ===");
+    debugPrint("================================================================================");
+    debugPrint("API Name           : Get Leave Balance");
+    debugPrint("API Endpoint       : $endpoint");
+    debugPrint("HTTP Method        : GET");
+    debugPrint("Complete URL       : $fullUrl");
+    debugPrint("Request Headers    : {Accept: application/json, Authorization: $maskedHeader}");
+    debugPrint("Query Parameters   : N/A");
+    debugPrint("Request Body       : N/A");
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      debugPrint("Response Status Code: ${response.statusCode}");
+      debugPrint("Raw Response Body  : ${response.data}");
+
+      final data = response.data;
+      if (data == null) {
+        throw Exception("Server returned empty body (Status: ${response.statusCode})");
+      }
+
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      if (response.statusCode != null && response.statusCode! >= 200 && response.statusCode! < 300) {
+        final rawBalanceData = json['data'] ?? json['balances'] ?? json;
+        final leaveBalance = LeaveBalance.fromJson(rawBalanceData);
+
+        debugPrint("Parsed Total Available Days: ${leaveBalance.totalAvailable}");
+        for (var item in leaveBalance.items) {
+          debugPrint(" - ${item.leaveTypeName}: Quota=${item.quota}, Used=${item.used}, Pending=${item.pending}, Balance=${item.balance}, Available=${item.available ?? 'N/A (Unpaid)'}");
+        }
+        debugPrint("========================================================================\n");
+        return leaveBalance;
+      } else {
+        final errMsg = json['message']?.toString() ?? "Failed to fetch leave balance (${response.statusCode})";
+        debugPrint("Error Code/Message : ${json['code']} - $errMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errMsg);
+      }
+    } catch (e, stack) {
+      debugPrint("=== LEAVE API EXCEPTION/ERROR (getLeaveBalance) ===");
+      debugPrint("Error     : $e");
+      debugPrint("StackTrace: $stack");
+      if (e is Exception) rethrow;
+      if (e is Error) throw Exception("Response parsing error: $e");
+      throw Exception("Failed to connect to server: $e");
+    }
   }
 
-  Future<List<LeaveHistoryItem>> getLeaveHistory() async {
-    await Future.delayed(const Duration(milliseconds: 600));
-    return [
-      LeaveHistoryItem(
-        id: 'LV-260928',
-        leaveType: 'Casual Leave',
-        dateRange: '28 – 29 Sep',
-        status: 'Pending',
-        appliedOn: '22 Sep 2026',
-        reason: 'Personal work',
-        reportingManager: 'Neha Sharma',
-        duration: '2 days · First Half',
-        submittedAt: '22 Sep · 11:32 AM',
-      ),
-      LeaveHistoryItem(
-        id: 'LV-260912',
-        leaveType: 'Sick Leave',
-        dateRange: '12 Sep',
-        status: 'Approved',
-        appliedOn: '10 Sep 2026',
-        reason: 'Fever',
-        reportingManager: 'Neha Sharma',
-        duration: '1 day · Full Day',
-        submittedAt: '10 Sep · 09:00 AM',
-        approvedAt: '11 Sep · 10:00 AM',
-      ),
-      LeaveHistoryItem(
-        id: 'LV-260818',
-        leaveType: 'Earned Leave',
-        dateRange: '18 Aug',
-        status: 'Rejected',
-        appliedOn: '15 Aug 2026',
-        reason: 'Family trip',
-        reportingManager: 'Neha Sharma',
-        duration: '1 day · Full Day',
-        submittedAt: '15 Aug · 08:30 AM',
-      ),
-    ];
+  // ---------------------------------------------------------------------------
+  // C. POST /api/v1/sfa/leave/requests
+  // ---------------------------------------------------------------------------
+  Future<LeaveRequestData> submitLeaveRequest(LeaveRequestPayload request) async {
+    const endpoint = "/api/v1/sfa/leave/requests";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    final fullUrl = "$baseUrl$endpoint";
+    final maskedHeader = _getMaskedAuthHeader(token);
+    final reqBody = request.toJson();
+
+    debugPrint("================================================================================");
+    debugPrint("=== LEAVE API: APPLY FOR LEAVE ===");
+    debugPrint("================================================================================");
+    debugPrint("API Name           : Apply For Leave");
+    debugPrint("API Endpoint       : $endpoint");
+    debugPrint("HTTP Method        : POST");
+    debugPrint("Complete URL       : $fullUrl");
+    debugPrint("Request Headers    : {Accept: application/json, Authorization: $maskedHeader}");
+    debugPrint("Request Body       : $reqBody");
+
+    try {
+      final response = await _dio.post(
+        endpoint,
+        data: reqBody,
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      debugPrint("Response Status Code: ${response.statusCode}");
+      debugPrint("Raw Response Body  : ${response.data}");
+
+      final data = response.data;
+      if (data == null) {
+        throw Exception("Server returned empty body (Status: ${response.statusCode})");
+      }
+
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      if (response.statusCode == 400 || json['code'] == 'VALIDATION_ERROR') {
+        String errorMsg = json['message']?.toString() ?? "Validation Error";
+        if (json['errors'] is List && (json['errors'] as List).isNotEmpty) {
+          final errs = (json['errors'] as List).map((e) => e.toString()).join(", ");
+          errorMsg = "$errorMsg: $errs";
+        }
+        debugPrint("Validation Error (400) : $errorMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errorMsg);
+      }
+
+      if (response.statusCode == 409 ||
+          json['code'] == 'INSUFFICIENT_LEAVE_BALANCE' ||
+          json['code'] == 'LEAVE_OVERLAP') {
+        String errorMsg = json['message']?.toString() ?? "Conflict or insufficient balance";
+        if (json['code'] == 'INSUFFICIENT_LEAVE_BALANCE') {
+          errorMsg = json['message']?.toString() ?? "Insufficient leave balance for the requested leave type.";
+        } else if (json['code'] == 'LEAVE_OVERLAP') {
+          errorMsg = json['message']?.toString() ?? "An existing leave request overlaps with the selected dates.";
+        }
+        debugPrint("Conflict Error (409) : ${json['code']} - $errorMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errorMsg);
+      }
+
+      if (response.statusCode != null && response.statusCode! >= 200 && response.statusCode! < 300) {
+        final rawData = json['data'] ?? json;
+        final result = LeaveRequestData.fromJson(Map<String, dynamic>.from(rawData));
+
+        debugPrint("Parsed Created Request UUID : ${result.uuid}");
+        debugPrint("Parsed Leave Type          : ${result.leaveTypeName}");
+        debugPrint("Parsed Status              : ${result.status}");
+        debugPrint("Parsed Total Days          : ${result.totalDays}");
+        debugPrint("Parsed Reporting Manager   : ${result.reviewerName ?? result.reportingManagerName}");
+        debugPrint("========================================================================\n");
+        return result;
+      } else {
+        final errMsg = json['message']?.toString() ?? "Failed to submit leave request (${response.statusCode})";
+        debugPrint("Error Code/Message         : ${json['code']} - $errMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errMsg);
+      }
+    } catch (e, stack) {
+      debugPrint("=== LEAVE API EXCEPTION/ERROR (submitLeaveRequest) ===");
+      debugPrint("Error     : $e");
+      debugPrint("StackTrace: $stack");
+      if (e is Exception) rethrow;
+      if (e is Error) throw Exception("Response parsing error: $e");
+      throw Exception("Failed to connect to server: $e");
+    }
   }
 
-  Future<LeaveHistoryItem> submitLeaveRequest(LeaveRequestPayload request) async {
-    await Future.delayed(const Duration(seconds: 1));
-    return LeaveHistoryItem(
-      id: 'LV-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}',
-      leaveType: request.leaveType,
-      dateRange: '${request.fromDate} - ${request.toDate}',
-      status: 'Pending',
-      appliedOn: 'Today',
-      reason: request.reason,
-      reportingManager: 'Neha Sharma',
-      duration: request.duration,
-      submittedAt: 'Just now',
-    );
+  // ---------------------------------------------------------------------------
+  // D. GET /api/v1/sfa/leave/requests?page=&size=
+  // ---------------------------------------------------------------------------
+  Future<LeaveHistoryPaginatedResponse> getLeaveHistory({int page = 0, int size = 20}) async {
+    const endpoint = "/api/v1/sfa/leave/requests";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    final queryParams = {'page': page, 'size': size};
+    final fullUrl = "$baseUrl$endpoint?page=$page&size=$size";
+    final maskedHeader = _getMaskedAuthHeader(token);
+
+    debugPrint("================================================================================");
+    debugPrint("=== LEAVE API: GET LEAVE HISTORY ===");
+    debugPrint("================================================================================");
+    debugPrint("API Name           : Get Leave History");
+    debugPrint("API Endpoint       : $endpoint");
+    debugPrint("HTTP Method        : GET");
+    debugPrint("Complete URL       : $fullUrl");
+    debugPrint("Request Headers    : {Accept: application/json, Authorization: $maskedHeader}");
+    debugPrint("Query Parameters   : $queryParams");
+    debugPrint("Request Body       : N/A");
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        queryParameters: queryParams,
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      debugPrint("Response Status Code: ${response.statusCode}");
+      debugPrint("Raw Response Body  : ${response.data}");
+
+      final data = response.data;
+      if (data == null) {
+        throw Exception("Server returned empty body (Status: ${response.statusCode})");
+      }
+
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      if (response.statusCode != null && response.statusCode! >= 200 && response.statusCode! < 300) {
+        final rawHistoryData = json['data'] ?? json;
+        final historyResponse = LeaveHistoryPaginatedResponse.fromJson(rawHistoryData is Map<String, dynamic> ? rawHistoryData : json);
+
+        debugPrint("Parsed History Items Count : ${historyResponse.content.length}");
+        debugPrint("Total Elements             : ${historyResponse.totalElements}");
+        debugPrint("Total Pages                : ${historyResponse.totalPages}");
+        for (var item in historyResponse.content) {
+          debugPrint(" - Request UUID: ${item.uuid}, Type: ${item.leaveTypeName}, Status: ${item.status}, Days: ${item.totalDays}, Dates: ${item.fromDate} to ${item.toDate}");
+        }
+        debugPrint("========================================================================\n");
+        return historyResponse;
+      } else {
+        final errMsg = json['message']?.toString() ?? "Failed to fetch leave history (${response.statusCode})";
+        debugPrint("Error Code/Message         : ${json['code']} - $errMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errMsg);
+      }
+    } catch (e, stack) {
+      debugPrint("=== LEAVE API EXCEPTION/ERROR (getLeaveHistory) ===");
+      debugPrint("Error     : $e");
+      debugPrint("StackTrace: $stack");
+      if (e is Exception) rethrow;
+      if (e is Error) throw Exception("Response parsing error: $e");
+      throw Exception("Failed to connect to server: $e");
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // E. GET /api/v1/sfa/leave/requests/{requestUuid}
+  // ---------------------------------------------------------------------------
+  Future<LeaveRequestData> getLeaveRequestDetails(String requestUuid) async {
+    final endpoint = "/api/v1/sfa/leave/requests/$requestUuid";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    final fullUrl = "$baseUrl$endpoint";
+    final maskedHeader = _getMaskedAuthHeader(token);
+
+    debugPrint("================================================================================");
+    debugPrint("=== LEAVE API: GET LEAVE REQUEST DETAILS ===");
+    debugPrint("================================================================================");
+    debugPrint("API Name           : Get Leave Request Details");
+    debugPrint("API Endpoint       : $endpoint");
+    debugPrint("HTTP Method        : GET");
+    debugPrint("Complete URL       : $fullUrl");
+    debugPrint("Request Headers    : {Accept: application/json, Authorization: $maskedHeader}");
+    debugPrint("Path Parameters    : {requestUuid: $requestUuid}");
+    debugPrint("Request Body       : N/A");
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      debugPrint("Response Status Code: ${response.statusCode}");
+      debugPrint("Raw Response Body  : ${response.data}");
+
+      final data = response.data;
+      if (data == null) {
+        throw Exception("Server returned empty body (Status: ${response.statusCode})");
+      }
+
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      if (response.statusCode != null && response.statusCode! >= 200 && response.statusCode! < 300) {
+        final rawData = json['data'] ?? json;
+        final result = LeaveRequestData.fromJson(Map<String, dynamic>.from(rawData));
+
+        debugPrint("Parsed Request Details:");
+        debugPrint(" - UUID             : ${result.uuid}");
+        debugPrint(" - Leave Type       : ${result.leaveTypeName}");
+        debugPrint(" - From Date        : ${result.fromDate}");
+        debugPrint(" - To Date          : ${result.toDate}");
+        debugPrint(" - Total Days       : ${result.totalDays}");
+        debugPrint(" - Half Day         : ${result.halfDay}");
+        debugPrint(" - Status           : ${result.status}");
+        debugPrint(" - Reason           : ${result.reason}");
+        debugPrint(" - Reviewer Name    : ${result.reviewerName ?? 'N/A'}");
+        debugPrint(" - Reviewer Comment : ${result.reviewerComment ?? 'N/A'}");
+        debugPrint(" - Reviewed At      : ${result.reviewedAt ?? 'N/A'}");
+        debugPrint("========================================================================\n");
+        return result;
+      } else {
+        final errMsg = json['message']?.toString() ?? "Failed to fetch leave request details (${response.statusCode})";
+        debugPrint("Error Code/Message         : ${json['code']} - $errMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errMsg);
+      }
+    } catch (e, stack) {
+      debugPrint("=== LEAVE API EXCEPTION/ERROR (getLeaveRequestDetails) ===");
+      debugPrint("Error     : $e");
+      debugPrint("StackTrace: $stack");
+      if (e is Exception) rethrow;
+      if (e is Error) throw Exception("Response parsing error: $e");
+      throw Exception("Failed to connect to server: $e");
+    }
   }
 
   Future<void> cancelLeaveRequest(String id) async {
-    await Future.delayed(const Duration(milliseconds: 800));
-    // Simulated success
+    // Retained for compatibility if needed
+    debugPrint("[LEAVE API] Cancelling request: $id");
   }
 }

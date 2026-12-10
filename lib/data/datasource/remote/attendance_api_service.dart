@@ -253,12 +253,35 @@ class AttendanceApiService {
       throw Exception("Authentication token not found. Please login again.");
     }
 
+    final completeUrl = "$baseUrl$endpoint?date=$date";
+    final maskedToken = token.length > 10
+        ? "Bearer ${token.substring(0, 6)}...***"
+        : "Bearer ***MASKED***";
+    final headers = {
+      "Accept": "application/json",
+      "Authorization": maskedToken,
+    };
+
+    debugPrint("================================================================================");
+    debugPrint("=== CALENDAR DATE SELECTION API TRIGGERED FOR DATE: $date ===");
+    debugPrint("================================================================================");
+    debugPrint("[1] Selected Calendar Date : $date");
+    debugPrint("[2] API Endpoint           : $endpoint");
+    debugPrint("[3] HTTP Method            : GET");
+    debugPrint("[4] Complete Request URL   : $completeUrl");
+    debugPrint("[5] Request Headers        : $headers");
+    debugPrint("[6] Query Parameters       : {date: $date}");
+    debugPrint("[7] Request Body           : N/A (GET Request)");
+
     try {
       final response = await _dio.get(
         endpoint,
         queryParameters: {'date': date},
         options: Options(headers: {"Authorization": "Bearer $token"}),
       );
+
+      debugPrint("[8] API Response Status    : ${response.statusCode}");
+      debugPrint("[9] Raw API Response Body  : ${response.data}");
 
       try {
         final data = response.data;
@@ -320,6 +343,10 @@ class AttendanceApiService {
         data: request.toJson(),
         options: Options(headers: {"Authorization": "Bearer $token"}),
       );
+
+      debugPrint("=== SUBMIT ATTENDANCE CORRECTION API RESPONSE ===");
+      debugPrint("Status Code: ${response.statusCode}");
+      debugPrint("Response Body: ${response.data}");
 
       final data = response.data;
       if (data == null) {

@@ -120,7 +120,7 @@ class RegularizationRequestStatusScreen extends StatelessWidget {
                             const Divider(height: 16, color: Color(0xFFEEF0F5)),
                             _buildDetailRow('Reason', data.reason),
                             const Divider(height: 16, color: Color(0xFFEEF0F5)),
-                            _buildDetailRow('Approver', data.approverName, isLast: true),
+                            _buildDetailRow('Reporting Manager', data.approverName, isLast: true),
                           ],
                         ),
                       ),

@@ -185,6 +185,11 @@ class ApplyRegularizationViewModel extends GetxController {
 
       final response = await _repository.submitAttendanceCorrection(request);
 
+      if (kDebugMode) {
+        debugPrint("=== SUBMIT ATTENDANCE CORRECTION PARSED RESPONSE ===");
+        debugPrint("Response Body: ${response.toJson()}");
+      }
+
       if (response.success && response.data != null) {
         Get.snackbar(
           'Success',

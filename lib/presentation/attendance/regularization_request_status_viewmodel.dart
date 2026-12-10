@@ -50,7 +50,17 @@ class RegularizationRequestStatusViewModel extends GetxController {
     } else if (args is RegularizationStatusData) {
       _populateFromRegularizationData(args);
     } else if (args is Map<String, dynamic> || args is Map) {
-      final reqId = args['requestId']?.toString() ?? args['uuid']?.toString();
+      final map = Map<String, dynamic>.from(args);
+      if (map.containsKey('businessDate') ||
+          map.containsKey('reviewedByName') ||
+          map.containsKey('uuid')) {
+        try {
+          final corrData = AttendanceCorrectionData.fromJson(map);
+          _populateFromCorrectionData(corrData);
+          return;
+        } catch (_) {}
+      }
+      final reqId = map['requestId']?.toString() ?? map['uuid']?.toString();
       if (reqId != null && reqId.isNotEmpty) {
         fetchStatus(reqId);
       } else {
@@ -78,13 +88,19 @@ class RegularizationRequestStatusViewModel extends GetxController {
       data.requestedCheckOutAt,
     );
 
+    final managerName = (data.reviewedByName != null && data.reviewedByName!.trim().isNotEmpty)
+        ? data.reviewedByName!.trim()
+        : 'Not Available';
+
     displayData.value = RegularizationDisplayData(
       requestId: data.uuid.isNotEmpty ? data.uuid : 'N/A',
       attendanceDate: dateStr,
       correctedTime: correctedTimeStr,
       reason: data.reason.isNotEmpty ? data.reason : 'Not Specified',
-      approverName: 'Reporting Manager',
-      status: data.status.isNotEmpty ? data.status : 'PENDING',
+      approverName: managerName,
+      status: (data.latestStatus != null && data.latestStatus!.isNotEmpty)
+          ? data.latestStatus!
+          : (data.status.isNotEmpty ? data.status : 'PENDING'),
     );
   }
 
@@ -92,12 +108,16 @@ class RegularizationRequestStatusViewModel extends GetxController {
     isLoading.value = false;
     errorMessage.value = '';
 
+    final managerName = (data.approverName.trim().isNotEmpty)
+        ? data.approverName.trim()
+        : 'Not Available';
+
     displayData.value = RegularizationDisplayData(
       requestId: data.requestId,
       attendanceDate: data.attendanceDate,
       correctedTime: data.correctedTime.isNotEmpty ? data.correctedTime : 'Not Available',
       reason: data.reason.isNotEmpty ? data.reason : 'Not Specified',
-      approverName: data.approverName.isNotEmpty ? data.approverName : 'Reporting Manager',
+      approverName: managerName,
       status: data.status,
     );
   }

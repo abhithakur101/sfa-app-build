@@ -30,33 +30,67 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Apply Leave', // Text from screenshot, although 'Leave Request' is better
+              'Leave Details',
               style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
             ),
             Obx(() => Text(
-              viewModel.leaveItem.value?.id ?? '',
+              viewModel.requestData.value?.uuid ?? '',
               style: const TextStyle(color: Colors.grey, fontSize: 12),
             )),
           ],
         ),
       ),
       body: Obx(() {
-        final item = viewModel.leaveItem.value;
-        if (item == null) return const Center(child: Text('No data'));
+        if (viewModel.isLoading.value && viewModel.requestData.value == null) {
+          return const Center(child: CircularProgressIndicator(color: Color(0xFF555ABC)));
+        }
 
+        if (viewModel.errorMessage.value.isNotEmpty && viewModel.requestData.value == null) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Text(
+                viewModel.errorMessage.value,
+                style: const TextStyle(color: Colors.red),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+
+        final item = viewModel.requestData.value;
+        if (item == null) {
+          return const Center(child: Text('No request details found', style: TextStyle(color: Colors.grey)));
+        }
+
+        final statusUpper = item.status.toUpperCase();
         Color statusColor = Colors.green;
         Color statusBg = const Color(0xFFECFDF5);
-        if (item.status.toLowerCase() == 'pending') {
+        if (statusUpper == 'PENDING') {
           statusColor = Colors.orange;
           statusBg = const Color(0xFFFFF7ED);
-        } else if (item.status.toLowerCase() == 'rejected' || item.status.toLowerCase() == 'cancelled') {
-          statusColor = Colors.purple; // According to cancelled screenshot
+        } else if (statusUpper == 'REJECTED') {
+          statusColor = Colors.red;
+          statusBg = const Color(0xFFFEF2F2);
+        } else if (statusUpper == 'CANCELLED') {
+          statusColor = Colors.purple;
           statusBg = const Color(0xFFF3E8FF);
-          if(item.status.toLowerCase() == 'rejected') {
-            statusColor = Colors.red;
-            statusBg = const Color(0xFFFEF2F2);
-          }
         }
+
+        String dateRangeStr = item.fromDate;
+        if (item.toDate.isNotEmpty && item.toDate != item.fromDate) {
+          dateRangeStr = '${item.fromDate} – ${item.toDate}';
+        }
+
+        String durStr = item.totalDays > 0
+            ? '${item.totalDays.toStringAsFixed(item.totalDays % 1 == 0 ? 0 : 1)} ${item.totalDays == 1 ? "day" : "days"}'
+            : '1 day';
+        if (item.halfDay) {
+          durStr += ' · Half Day';
+        }
+
+        final bool hasReviewer = item.reviewerName != null && item.reviewerName!.trim().isNotEmpty;
+        final bool hasReviewerComment = item.reviewerComment != null && item.reviewerComment!.trim().isNotEmpty;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -80,7 +114,7 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(item.leaveType, style: const TextStyle(color: Colors.grey, fontSize: 14)),
+                        Text(item.leaveTypeName, style: const TextStyle(color: Colors.grey, fontSize: 14)),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
@@ -95,25 +129,35 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(item.dateRange, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 24)),
+                    Text(dateRangeStr, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 24)),
                     const SizedBox(height: 4),
-                    Text(item.duration, style: const TextStyle(color: Colors.grey, fontSize: 14)),
-                    
+                    Text(durStr, style: const TextStyle(color: Colors.grey, fontSize: 14)),
+
                     const SizedBox(height: 24),
                     const Divider(color: Color(0xFFF0F0F0)),
                     const SizedBox(height: 24),
-                    
-                    _buildDetailRow('Applied on', item.appliedOn),
-                    const SizedBox(height: 24),
-                    _buildDetailRow('Reason', item.reason),
-                    const SizedBox(height: 24),
-                    _buildDetailRow('Reporting manager', item.reportingManager),
+
+                    if (item.appliedAt != null && item.appliedAt!.isNotEmpty) ...[
+                      _buildDetailRow('Applied on', item.appliedAt!),
+                      const SizedBox(height: 24),
+                    ],
+                    _buildDetailRow('Reason', item.reason.isNotEmpty ? item.reason : 'Not specified'),
+
+                    if (hasReviewer) ...[
+                      const SizedBox(height: 24),
+                      _buildDetailRow('Reviewer', item.reviewerName!),
+                    ],
+
+                    if (hasReviewerComment) ...[
+                      const SizedBox(height: 24),
+                      _buildDetailRow('Review Comment', item.reviewerComment!),
+                    ],
                   ],
                 ),
               ),
-              
+
               const SizedBox(height: 24),
-              
+
               // Timeline Card
               Container(
                 padding: const EdgeInsets.all(24),
@@ -130,47 +174,67 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
                   children: [
                     const Text('Request timeline', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     const SizedBox(height: 24),
-                    
-                    if (item.submittedAt != null) ...[
-                      _buildTimelineItem(
-                        icon: Icons.check,
-                        iconColor: Colors.green,
-                        iconBg: const Color(0xFFECFDF5),
-                        title: 'Request submitted',
-                        subtitle: item.submittedAt!,
-                        isLast: item.status.toLowerCase() == 'pending' ? false : (item.status.toLowerCase() == 'cancelled' ? false : true), // Simplified line drawing logic
-                      ),
-                    ],
-                    
-                    if (item.status.toLowerCase() == 'pending') ...[
+
+                    _buildTimelineItem(
+                      icon: Icons.check,
+                      iconColor: Colors.green,
+                      iconBg: const Color(0xFFECFDF5),
+                      title: 'Request submitted',
+                      subtitle: item.appliedAt ?? item.fromDate,
+                      isLast: statusUpper == 'PENDING',
+                    ),
+
+                    if (statusUpper == 'PENDING') ...[
                       _buildTimelineItem(
                         icon: Icons.access_time,
                         iconColor: Colors.orange,
                         iconBg: const Color(0xFFFFF7ED),
                         title: 'Awaiting approval',
-                        subtitle: '${item.reportingManager} will review your request',
+                        subtitle: hasReviewer
+                            ? '${item.reviewerName} will review your request'
+                            : 'Awaiting manager review',
                         isLast: true,
                       ),
-                    ],
-
-                    if (item.status.toLowerCase() == 'cancelled' && item.cancelledAt != null) ...[
+                    ] else if (statusUpper == 'APPROVED') ...[
+                      _buildTimelineItem(
+                        icon: Icons.check_circle_outline,
+                        iconColor: Colors.green,
+                        iconBg: const Color(0xFFECFDF5),
+                        title: 'Approved',
+                        subtitle: hasReviewer
+                            ? 'Approved by ${item.reviewerName}${item.reviewedAt != null ? " on ${item.reviewedAt}" : ""}'
+                            : (item.reviewedAt ?? 'Approved'),
+                        isLast: true,
+                      ),
+                    ] else if (statusUpper == 'REJECTED') ...[
+                      _buildTimelineItem(
+                        icon: Icons.cancel_outlined,
+                        iconColor: Colors.red,
+                        iconBg: const Color(0xFFFEF2F2),
+                        title: 'Rejected',
+                        subtitle: hasReviewerComment
+                            ? 'Reason: ${item.reviewerComment}'
+                            : (item.reviewedAt ?? 'Rejected'),
+                        isLast: true,
+                      ),
+                    ] else if (statusUpper == 'CANCELLED') ...[
                       _buildTimelineItem(
                         icon: Icons.close,
-                        iconColor: Colors.grey,
-                        iconBg: const Color(0xFFF3F4F6),
+                        iconColor: Colors.purple,
+                        iconBg: const Color(0xFFF3E8FF),
                         title: 'Request cancelled',
-                        subtitle: item.cancelledAt!,
+                        subtitle: 'Cancelled',
                         isLast: true,
                       ),
                     ],
                   ],
                 ),
               ),
-              
+
               const SizedBox(height: 32),
-              
+
               // Cancel Button (only if pending)
-              if (item.status.toLowerCase() == 'pending')
+              if (statusUpper == 'PENDING')
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
@@ -206,7 +270,7 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
         Expanded(
           flex: 3,
           child: Text(
-            value, 
+            value,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             textAlign: TextAlign.right,
           ),

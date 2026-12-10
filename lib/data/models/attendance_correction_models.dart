@@ -47,6 +47,16 @@ class AttendanceCorrectionResponse {
           : null,
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'success': success,
+      'code': code,
+      'message': message,
+      'correlationId': correlationId,
+      'data': data?.toJson(),
+    };
+  }
 }
 
 class AttendanceCorrectionData {
@@ -62,6 +72,12 @@ class AttendanceCorrectionData {
   final String? decisionReason;
   final String? createdAt;
   final String? updatedAt;
+  final String? reviewedByEmployeeUuid;
+  final String? reviewedByName;
+  final String? reviewedAt;
+  final String? reviewComment;
+  final String? latestStatus;
+  final bool? canResubmit;
 
   AttendanceCorrectionData({
     required this.uuid,
@@ -76,6 +92,12 @@ class AttendanceCorrectionData {
     this.decisionReason,
     this.createdAt,
     this.updatedAt,
+    this.reviewedByEmployeeUuid,
+    this.reviewedByName,
+    this.reviewedAt,
+    this.reviewComment,
+    this.latestStatus,
+    this.canResubmit,
   });
 
   factory AttendanceCorrectionData.fromJson(Map<String, dynamic> json) {
@@ -92,6 +114,39 @@ class AttendanceCorrectionData {
       decisionReason: json['decisionReason']?.toString(),
       createdAt: json['createdAt']?.toString(),
       updatedAt: json['updatedAt']?.toString(),
+      reviewedByEmployeeUuid: json['reviewedByEmployeeUuid']?.toString(),
+      reviewedByName: json['reviewedByName']?.toString(),
+      reviewedAt: json['reviewedAt']?.toString(),
+      reviewComment: json['reviewComment']?.toString(),
+      latestStatus: json['latestStatus']?.toString(),
+      canResubmit: json['canResubmit'] is bool
+          ? json['canResubmit'] as bool
+          : (json['canResubmit'] != null
+              ? (json['canResubmit'].toString().toLowerCase() == 'true')
+              : null),
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'uuid': uuid,
+      'employeeUuid': employeeUuid,
+      'businessDate': businessDate,
+      'requestedCheckInAt': requestedCheckInAt,
+      'requestedCheckOutAt': requestedCheckOutAt,
+      'reason': reason,
+      'status': status,
+      'attendanceUuid': attendanceUuid,
+      'decidedAt': decidedAt,
+      'decisionReason': decisionReason,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
+      'reviewedByEmployeeUuid': reviewedByEmployeeUuid,
+      'reviewedByName': reviewedByName,
+      'reviewedAt': reviewedAt,
+      'reviewComment': reviewComment,
+      'latestStatus': latestStatus,
+      'canResubmit': canResubmit,
+    };
   }
 }

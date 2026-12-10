@@ -64,8 +64,10 @@ class AttendanceCalendarViewModel extends GetxController {
   }
 
   void selectDate(DateTime date) {
+    final dateStr = DateFormat('yyyy-MM-dd').format(date);
+    debugPrint("[CALENDAR] User clicked/selected date: $dateStr (${DateFormat('EEEE').format(date)})");
     selectedDate.value = date;
-    fetchDayStatus(DateFormat('yyyy-MM-dd').format(date));
+    fetchDayStatus(dateStr);
   }
 
   Future<void> fetchMonthlyAttendance() async {
@@ -107,19 +109,99 @@ class AttendanceCalendarViewModel extends GetxController {
     dayStatusError.value = '';
     try {
       final response = await _repository.getDayStatus(dateStr);
+
+      // Race-condition guard: check if the selected date has changed while request was in-flight
+      final currentSelectedDateStr = DateFormat('yyyy-MM-dd').format(selectedDate.value);
+      if (currentSelectedDateStr != dateStr) {
+        debugPrint("[CALENDAR WARNING] Ignored API response for $dateStr because user switched to $currentSelectedDateStr");
+        return;
+      }
+
       if (response.success && response.data != null) {
         selectedDayStatus.value = response.data;
+
+        debugPrint("[10] Parsed Model Data ($dateStr):");
+        debugPrint("     - success: ${response.success}");
+        debugPrint("     - code: ${response.code}");
+        debugPrint("     - message: ${response.message}");
+        debugPrint("     - data.date: ${response.data!.date}");
+        debugPrint("     - data.dayStatus: ${response.data!.dayStatus}");
+        debugPrint("     - data.checkInAt: ${response.data!.checkInAt}");
+        debugPrint("     - data.checkOutAt: ${response.data!.checkOutAt}");
+        debugPrint("     - data.workedMinutes: ${response.data!.workedMinutes}");
+        debugPrint("     - data.isLate: ${response.data!.isLate}");
+
+        _logDisplayedCardValues(dateStr, response.data!);
       } else {
         selectedDayStatus.value = null;
         dayStatusError.value = response.message.isNotEmpty
             ? response.message
             : 'No attendance records found for $dateStr';
+
+        debugPrint("[10] Parsed Model Data ($dateStr):");
+        debugPrint("     - success: ${response.success}");
+        debugPrint("     - code: ${response.code}");
+        debugPrint("     - message: ${response.message}");
+
+        _logDisplayedCardValues(dateStr, null);
       }
     } catch (e) {
-      selectedDayStatus.value = null;
-      dayStatusError.value = e.toString().replaceAll('Exception: ', '');
+      final currentSelectedDateStr = DateFormat('yyyy-MM-dd').format(selectedDate.value);
+      if (currentSelectedDateStr == dateStr) {
+        selectedDayStatus.value = null;
+        dayStatusError.value = e.toString().replaceAll('Exception: ', '');
+      }
+      debugPrint("[CALENDAR ERROR] Failed to fetch day status for $dateStr: $e");
     } finally {
-      isDayStatusLoading.value = false;
+      final currentSelectedDateStr = DateFormat('yyyy-MM-dd').format(selectedDate.value);
+      if (currentSelectedDateStr == dateStr) {
+        isDayStatusLoading.value = false;
+      }
+    }
+  }
+
+  void _logDisplayedCardValues(String dateStr, DayStatusData? dayData) {
+    try {
+      final dt = DateTime.parse(dateStr);
+      final dateHeaderStr = DateFormat('EEEE, dd MMM yyyy').format(dt);
+
+      String checkInStr = 'Not recorded';
+      if (dayData?.checkInAt != null && dayData!.checkInAt!.isNotEmpty) {
+        try {
+          final cIn = DateTime.parse(dayData.checkInAt!).toLocal();
+          checkInStr = DateFormat('hh:mm a').format(cIn);
+        } catch (_) {}
+      }
+
+      String checkOutStr = 'Not recorded';
+      if (dayData?.checkOutAt != null && dayData!.checkOutAt!.isNotEmpty) {
+        try {
+          final cOut = DateTime.parse(dayData.checkOutAt!).toLocal();
+          checkOutStr = DateFormat('hh:mm a').format(cOut);
+        } catch (_) {
+          checkOutStr = 'Not recorded';
+        }
+      } else if (dayData?.dayStatus.toUpperCase() == 'CHECKED_IN') {
+        checkOutStr = 'In progress';
+      }
+
+      String durationStr = 'N/A';
+      if (dayData?.workedMinutes != null && dayData!.workedMinutes! > 0) {
+        final hrs = dayData!.workedMinutes! ~/ 60;
+        final mins = dayData.workedMinutes! % 60;
+        durationStr = hrs > 0 ? '${hrs}h ${mins}m' : '${mins}m';
+      }
+
+      debugPrint("[11] Values Displayed In Card Below Calendar:");
+      debugPrint("     - Date Header       : $dateHeaderStr");
+      debugPrint("     - Status Label      : ${dayData?.dayStatus ?? 'NO_RECORD'}");
+      debugPrint("     - Check-in Time     : $checkInStr");
+      debugPrint("     - Check-out Time    : $checkOutStr");
+      debugPrint("     - Worked Duration   : $durationStr");
+      debugPrint("     - Is Late           : ${dayData?.isLate ?? false}");
+      debugPrint("========================================================================\n");
+    } catch (e) {
+      debugPrint("Error logging displayed card values: $e");
     }
   }
 

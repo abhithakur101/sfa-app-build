@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'apply_leave_viewmodel.dart';
+import '../../data/models/leave_models.dart';
 
 class ApplyLeaveScreen extends StatelessWidget {
   const ApplyLeaveScreen({super.key});
@@ -52,7 +53,7 @@ class ApplyLeaveScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Leave Type
+            // Leave Type Dropdown (Dynamic)
             const Text('Leave type', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
             const SizedBox(height: 5),
             Container(
@@ -61,23 +62,67 @@ class ApplyLeaveScreen extends StatelessWidget {
                 border: Border.all(color: Colors.grey.shade300),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Obx(() => DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: viewModel.leaveType.value,
-                  isExpanded: true,
-                  icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey, size: 20),
-                  style: const TextStyle(color: Colors.black, fontSize: 13.5),
-                  items: viewModel.leaveTypes.map((String value) {
-                    return DropdownMenuItem<String>(value: value, child: Text(value));
-                  }).toList(),
-                  onChanged: (String? newValue) {
-                    if (newValue != null) viewModel.leaveType.value = newValue;
-                  },
-                ),
-              )),
+              child: Obx(() {
+                if (viewModel.isFetchingLeaveTypes.value) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12.0),
+                    child: Center(
+                      child: SizedBox(
+                        height: 16,
+                        width: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF555ABC)),
+                      ),
+                    ),
+                  );
+                }
+
+                if (viewModel.leaveTypesList.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12.0),
+                    child: Text('No leave types available', style: TextStyle(color: Colors.grey, fontSize: 13.5)),
+                  );
+                }
+
+                return DropdownButtonHideUnderline(
+                  child: DropdownButton<LeaveType>(
+                    value: viewModel.selectedLeaveType.value,
+                    isExpanded: true,
+                    icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey, size: 20),
+                    style: const TextStyle(color: Colors.black, fontSize: 13.5),
+                    items: viewModel.leaveTypesList.map((LeaveType type) {
+                      return DropdownMenuItem<LeaveType>(
+                        value: type,
+                        child: Row(
+                          children: [
+                            Text(type.name, style: const TextStyle(fontWeight: FontWeight.w500)),
+                            if (!type.isPaid)
+                              Container(
+                                margin: const EdgeInsets.only(left: 6),
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: Colors.orange.shade50,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text(
+                                  'Unpaid',
+                                  style: TextStyle(color: Colors.orange, fontSize: 10, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (LeaveType? newValue) {
+                      if (newValue != null) {
+                        viewModel.selectedLeaveType.value = newValue;
+                      }
+                    },
+                  ),
+                );
+              }),
             ),
             const SizedBox(height: 10),
-            
+
             // Dates
             Row(
               children: [
@@ -100,8 +145,8 @@ class ApplyLeaveScreen extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Obx(() => Text(
-                                viewModel.fromDate.value == null 
-                                    ? 'Select' 
+                                viewModel.fromDate.value == null
+                                    ? 'Select'
                                     : DateFormat('dd MMM yyyy').format(viewModel.fromDate.value!),
                                 style: TextStyle(color: viewModel.fromDate.value == null ? Colors.grey : Colors.black, fontSize: 13.5),
                               )),
@@ -133,8 +178,8 @@ class ApplyLeaveScreen extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Obx(() => Text(
-                                viewModel.toDate.value == null 
-                                    ? 'Select' 
+                                viewModel.toDate.value == null
+                                    ? 'Select'
                                     : DateFormat('dd MMM yyyy').format(viewModel.toDate.value!),
                                 style: TextStyle(color: viewModel.toDate.value == null ? Colors.grey : Colors.black, fontSize: 13.5),
                               )),
@@ -149,7 +194,7 @@ class ApplyLeaveScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            
+
             // Duration
             const Text('Duration', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
             const SizedBox(height: 5),
@@ -163,7 +208,7 @@ class ApplyLeaveScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            
+
             // Reason
             const Text('Reason', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
             const SizedBox(height: 5),
@@ -172,6 +217,8 @@ class ApplyLeaveScreen extends StatelessWidget {
               onChanged: (val) => viewModel.reason.value = val,
               style: const TextStyle(fontSize: 13.5),
               decoration: InputDecoration(
+                hintText: 'Enter reason for leave...',
+                hintStyle: const TextStyle(color: Colors.grey, fontSize: 12.5),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -184,7 +231,7 @@ class ApplyLeaveScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            
+
             // Attachment
             const Text('Attachment (optional)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
             const SizedBox(height: 5),
@@ -224,15 +271,15 @@ class ApplyLeaveScreen extends StatelessWidget {
                           )),
                           const SizedBox(height: 1),
                           Obx(() => Text(
-                            viewModel.attachmentName.value.isEmpty 
-                                ? 'PDF, JPG or PNG · Max 5 MB' 
+                            viewModel.attachmentName.value.isEmpty
+                                ? 'PDF, JPG or PNG · Max 5 MB'
                                 : viewModel.attachmentSize.value,
                             style: const TextStyle(color: Colors.grey, fontSize: 10.5),
                           )),
                         ],
                       ),
                     ),
-                    Obx(() => viewModel.attachmentName.value.isEmpty 
+                    Obx(() => viewModel.attachmentName.value.isEmpty
                       ? const Icon(Icons.add, color: Color(0xFF555ABC), size: 18)
                       : GestureDetector(
                           onTap: () => viewModel.removeAttachment(),
@@ -244,7 +291,7 @@ class ApplyLeaveScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            
+
             // Summary Card
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -259,33 +306,21 @@ class ApplyLeaveScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Requested', style: TextStyle(color: Colors.grey, fontSize: 11.5)),
+                        const Text('Requested Duration', style: TextStyle(color: Colors.grey, fontSize: 11.5)),
                         const SizedBox(height: 2),
                         Obx(() => Text(
-                          viewModel.requestedDurationString.isEmpty ? '—' : viewModel.requestedDurationString,
+                          viewModel.requestedDurationString.isEmpty ? 'Select dates' : viewModel.requestedDurationString,
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                           overflow: TextOverflow.ellipsis,
                         )),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      const Text('Balance after', style: TextStyle(color: Colors.grey, fontSize: 11.5)),
-                      const SizedBox(height: 2),
-                      const Text(
-                        '3 days',
-                        style: TextStyle(color: Color(0xFF555ABC), fontWeight: FontWeight.bold, fontSize: 13.5),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            
+
             // Submit Button
             SizedBox(
               width: double.infinity,
@@ -315,7 +350,7 @@ class ApplyLeaveScreen extends StatelessWidget {
 
   Widget _buildDurationOption(ApplyLeaveViewModel viewModel, String label) {
     return GestureDetector(
-      onTap: () => viewModel.duration.value = label,
+      onTap: () => viewModel.updateDuration(label),
       child: Obx(() {
         final isSelected = viewModel.duration.value == label;
         return Container(
