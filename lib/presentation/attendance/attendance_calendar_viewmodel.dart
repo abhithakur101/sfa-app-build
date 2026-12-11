@@ -130,6 +130,7 @@ class AttendanceCalendarViewModel extends GetxController {
         debugPrint("     - data.checkOutAt: ${response.data!.checkOutAt}");
         debugPrint("     - data.workedMinutes: ${response.data!.workedMinutes}");
         debugPrint("     - data.isLate: ${response.data!.isLate}");
+        debugPrint("     - data.regularizationStatus: ${response.data!.regularizationStatus}");
 
         _logDisplayedCardValues(dateStr, response.data!);
       } else {
@@ -198,6 +199,7 @@ class AttendanceCalendarViewModel extends GetxController {
       debugPrint("     - Check-in Time     : $checkInStr");
       debugPrint("     - Check-out Time    : $checkOutStr");
       debugPrint("     - Worked Duration   : $durationStr");
+      debugPrint("     - Regularization    : ${dayData?.regularizationStatus ?? 'NONE'}");
       debugPrint("     - Is Late           : ${dayData?.isLate ?? false}");
       debugPrint("========================================================================\n");
     } catch (e) {

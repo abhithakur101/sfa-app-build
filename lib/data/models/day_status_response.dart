@@ -43,6 +43,28 @@ class DayStatusResponse {
   }
 }
 
+class DayRegularizationInfo {
+  final String? status;
+  final bool? canResubmit;
+  final String? reason;
+
+  DayRegularizationInfo({
+    this.status,
+    this.canResubmit,
+    this.reason,
+  });
+
+  factory DayRegularizationInfo.fromJson(Map<String, dynamic> json) {
+    return DayRegularizationInfo(
+      status: json['status']?.toString(),
+      canResubmit: json['canResubmit'] is bool
+          ? json['canResubmit'] as bool
+          : (json['canResubmit']?.toString().toLowerCase() == 'true'),
+      reason: json['reason']?.toString(),
+    );
+  }
+}
+
 class DayStatusData {
   final String date;
   final String dayStatus;
@@ -55,6 +77,8 @@ class DayStatusData {
   final String? attendanceUuid;
   final String? checkInAt;
   final String? checkOutAt;
+  final String? regularizationStatus;
+  final DayRegularizationInfo? regularization;
 
   DayStatusData({
     required this.date,
@@ -68,9 +92,21 @@ class DayStatusData {
     this.attendanceUuid,
     this.checkInAt,
     this.checkOutAt,
+    this.regularizationStatus,
+    this.regularization,
   });
 
   factory DayStatusData.fromJson(Map<String, dynamic> json) {
+    DayRegularizationInfo? regInfo;
+    if (json['regularization'] != null && json['regularization'] is Map<String, dynamic>) {
+      regInfo = DayRegularizationInfo.fromJson(json['regularization'] as Map<String, dynamic>);
+    }
+
+    String? regStatus = json['regularizationStatus']?.toString();
+    if ((regStatus == null || regStatus.trim().isEmpty) && regInfo?.status != null) {
+      regStatus = regInfo?.status;
+    }
+
     return DayStatusData(
       date: json['date']?.toString() ?? '',
       dayStatus: json['dayStatus']?.toString() ?? json['status']?.toString() ?? '',
@@ -83,6 +119,8 @@ class DayStatusData {
       attendanceUuid: json['attendanceUuid']?.toString() ?? json['uuid']?.toString(),
       checkInAt: json['checkInAt']?.toString() ?? json['checkIn']?.toString(),
       checkOutAt: json['checkOutAt']?.toString() ?? json['checkOut']?.toString(),
+      regularizationStatus: regStatus,
+      regularization: regInfo,
     );
   }
 }

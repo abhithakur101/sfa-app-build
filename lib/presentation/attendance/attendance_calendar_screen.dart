@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'attendance_calendar_viewmodel.dart';
 import '../account/attendance_viewmodel.dart';
 import '../../routes/route_names.dart';
+import '../../data/models/day_status_response.dart';
 
 class AttendanceCalendarScreen extends StatelessWidget {
   const AttendanceCalendarScreen({super.key});
@@ -344,6 +345,8 @@ class AttendanceCalendarScreen extends StatelessWidget {
           durationStr = hrs > 0 ? '${hrs}h ${mins}m' : '${mins}m';
         }
 
+        final regBadge = _buildRegularizationStatusBadge(dayData);
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -438,9 +441,11 @@ class AttendanceCalendarScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              if (durationStr.isNotEmpty || (dayData?.isLate ?? false)) ...[
+              if (durationStr.isNotEmpty || (dayData?.isLate ?? false) || regBadge != null) ...[
                 const SizedBox(height: 8),
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
                     if (durationStr.isNotEmpty)
                       _buildPill(
@@ -448,14 +453,14 @@ class AttendanceCalendarScreen extends StatelessWidget {
                         icon: Icons.timer_outlined,
                         text: 'Worked $durationStr',
                       ),
-                    if (dayData?.isLate ?? false) ...[
-                      const SizedBox(width: 6),
+                    if (dayData?.isLate ?? false)
                       _buildPill(
                         color: const Color(0xFF8A5D00),
                         icon: Icons.access_time_rounded,
                         text: 'Late Entry',
                       ),
-                    ],
+                    if (regBadge != null)
+                      regBadge,
                   ],
                 ),
               ],
@@ -500,6 +505,44 @@ class AttendanceCalendarScreen extends StatelessWidget {
         'checkOutAt': dayData?.checkOutAt,
         'status': dayData?.dayStatus,
       },
+    );
+  }
+
+  Widget? _buildRegularizationStatusBadge(DayStatusData? dayData) {
+    if (dayData == null) return null;
+
+    final regStatusRaw = dayData.regularizationStatus?.trim();
+    if (regStatusRaw == null || regStatusRaw.isEmpty) return null;
+
+    final regStatus = regStatusRaw.toUpperCase();
+    if (regStatus == 'NONE' || regStatus == 'NULL') return null;
+
+    String text;
+    Color color;
+
+    switch (regStatus) {
+      case 'APPROVED':
+        text = 'REGULARIZATION APPROVED';
+        color = const Color(0xFFB42F2F); // Red colour as requested
+        break;
+      case 'PENDING':
+        text = 'REGULARIZATION PENDING';
+        color = const Color(0xFF8A5D00);
+        break;
+      case 'REJECTED':
+        text = 'REGULARIZATION REJECTED';
+        color = const Color(0xFF6B7090);
+        break;
+      default:
+        text = 'REGULARIZATION $regStatus';
+        color = secondaryTextColor;
+        break;
+    }
+
+    return _buildPill(
+      color: color,
+      icon: Icons.edit_calendar_rounded,
+      text: text,
     );
   }
 
@@ -560,8 +603,7 @@ class AttendanceCalendarScreen extends StatelessWidget {
   }
 
   Widget _buildStatCard(String count, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+    return Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
