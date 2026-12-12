@@ -6,5 +6,5 @@ abstract class LeaveRepository {
   Future<LeaveRequestData> submitLeaveRequest(LeaveRequestPayload request);
   Future<LeaveHistoryPaginatedResponse> getLeaveHistory({int page = 0, int size = 20});
   Future<LeaveRequestData> getLeaveRequestDetails(String requestUuid);
-  Future<void> cancelLeaveRequest(String id);
+  Future<LeaveRequestData> cancelLeaveRequest(String requestUuid, {String? reason});
 }

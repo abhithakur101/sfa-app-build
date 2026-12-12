@@ -33,7 +33,7 @@ class LeaveRepositoryImpl implements LeaveRepository {
   }
 
   @override
-  Future<void> cancelLeaveRequest(String id) {
-    return _apiService.cancelLeaveRequest(id);
+  Future<LeaveRequestData> cancelLeaveRequest(String requestUuid, {String? reason}) {
+    return _apiService.cancelLeaveRequest(requestUuid, reason: reason);
   }
 }

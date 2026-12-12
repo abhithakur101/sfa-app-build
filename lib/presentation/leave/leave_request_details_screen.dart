@@ -113,8 +113,7 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
           );
         }
 
-        final statusUpper = item.status.trim().toUpperCase();
-        final bool isPending = statusUpper == 'PENDING' || statusUpper == 'SUBMITTED' || statusUpper == 'APPLIED';
+        final bool isCancellable = _isCancellable(item);
 
         return Column(
           children: [
@@ -163,8 +162,8 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
               ),
             ),
 
-            // Fixed Bottom Action Bar (Cancel Request - only if Pending)
-            if (isPending)
+            // Fixed Bottom Action Bar (Cancel Request - only if Cancellable)
+            if (isCancellable)
               SafeArea(
                 top: false,
                 child: Container(
@@ -617,7 +616,7 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
             ),
           ] else if (statusUpper == 'CANCELLED') ...[
             _buildTimelineStep(
-              state: _TimelineState.stop,
+              state: _TimelineState.done,
               title: 'Request cancelled',
               subtitle: 'You withdrew this request',
               isLast: true,
@@ -713,6 +712,26 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
   }
 
   // ---------------------------------------------------------------------------
+  // Cancellation Rule Helper
+  // ---------------------------------------------------------------------------
+  bool _isCancellable(LeaveRequestData item) {
+    final statusUpper = item.status.trim().toUpperCase();
+    if (statusUpper == 'PENDING' || statusUpper == 'SUBMITTED' || statusUpper == 'APPLIED') {
+      return true;
+    }
+    if (statusUpper == 'APPROVED' || statusUpper == 'ACCEPT' || statusUpper == 'ACCEPTED') {
+      final fromDt = DateTime.tryParse(item.fromDate);
+      if (fromDt != null) {
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+        final startDate = DateTime(fromDt.year, fromDt.month, fromDt.day);
+        return startDate.isAfter(today);
+      }
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------------------
   // Cancellation Modal Bottom Sheet (.sheet)
   // ---------------------------------------------------------------------------
   void _showCancelBottomSheet(
@@ -722,90 +741,134 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
   ) {
     final String reviewerName = item.reviewerName ?? item.reportingManagerName ?? 'Manager';
     final String dateStr = _formatShortDateRange(item);
+    final TextEditingController reasonController = TextEditingController();
 
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => Container(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE6E8F2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'Cancel this leave request?',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-                color: Color(0xFF14162E),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Your request for $dateStr will be withdrawn and $reviewerName will no longer review it.',
-              style: const TextStyle(
-                color: Color(0xFF6B6F8D),
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 44,
-                    child: TextButton(
-                      onPressed: () => Get.back(),
-                      style: TextButton.styleFrom(
-                        backgroundColor: const Color(0xFFECEBFF),
-                        foregroundColor: const Color(0xFF4F46C8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text(
-                        'Keep request',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                      ),
-                    ),
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE6E8F2),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: SizedBox(
-                    height: 44,
-                    child: ElevatedButton(
-                      onPressed: () => viewModel.cancelLeave(),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFC9344A),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text(
-                        'Cancel request',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                      ),
-                    ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Cancel this leave request?',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: Color(0xFF14162E),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Your request for $dateStr will be withdrawn and $reviewerName will no longer review it.',
+                style: const TextStyle(
+                  color: Color(0xFF6B6F8D),
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: reasonController,
+                maxLength: 500,
+                maxLines: 3,
+                style: const TextStyle(fontSize: 13.5, color: Color(0xFF14162E)),
+                decoration: InputDecoration(
+                  hintText: 'Reason for cancellation (optional)',
+                  hintStyle: const TextStyle(color: Color(0xFF9EA3B8), fontSize: 13.5),
+                  contentPadding: const EdgeInsets.all(12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE6E8F2)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFF4F46C8)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFE6E8F2)),
                   ),
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: 12),
+              Obx(() {
+                final isBusy = viewModel.isLoading.value;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: TextButton(
+                          onPressed: isBusy ? null : () => Get.back(),
+                          style: TextButton.styleFrom(
+                            backgroundColor: const Color(0xFFECEBFF),
+                            foregroundColor: const Color(0xFF4F46C8),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text(
+                            'Keep request',
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: ElevatedButton(
+                          onPressed: isBusy
+                              ? null
+                              : () => viewModel.cancelLeave(
+                                    reason: reasonController.text,
+                                  ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFC9344A),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: isBusy
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text(
+                                  'Cancel request',
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ],
+          ),
         ),
       ),
     );

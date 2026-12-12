@@ -413,8 +413,122 @@ class LeaveApiService {
     }
   }
 
-  Future<void> cancelLeaveRequest(String id) async {
-    // Retained for compatibility if needed
-    debugPrint("[LEAVE API] Cancelling request: $id");
+  // ---------------------------------------------------------------------------
+  // F. POST /api/v1/sfa/leave/requests/{requestUuid}/cancel
+  // ---------------------------------------------------------------------------
+  Future<LeaveRequestData> cancelLeaveRequest(String requestUuid, {String? reason}) async {
+    final endpoint = "/api/v1/sfa/leave/requests/$requestUuid/cancel";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    final fullUrl = "$baseUrl$endpoint";
+    final maskedHeader = _getMaskedAuthHeader(token);
+    final hasReason = reason != null && reason.trim().isNotEmpty;
+    final Map<String, dynamic>? reqBody = hasReason ? {"reason": reason.trim()} : null;
+
+    debugPrint("================================================================================");
+    debugPrint("[LEAVE_CANCEL_REQUEST]");
+    debugPrint("API Name           : Cancel Leave Request");
+    debugPrint("API Endpoint       : $endpoint");
+    debugPrint("HTTP Method        : POST");
+    debugPrint("Complete URL       : $fullUrl");
+    debugPrint("Request Headers    : {Accept: application/json, Authorization: $maskedHeader}");
+    debugPrint("Path Parameters    : {requestUuid: $requestUuid}");
+    debugPrint("Request Body       : ${reqBody != null ? jsonEncode(reqBody) : 'N/A'}");
+    debugPrint("================================================================================");
+
+    try {
+      final response = await _dio.post(
+        endpoint,
+        data: reqBody,
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      debugPrint("================================================================================");
+      debugPrint("[LEAVE_CANCEL_RESPONSE]");
+      debugPrint("Response Status Code: ${response.statusCode}");
+      debugPrint("Complete Response Body: ${response.data}");
+
+      final data = response.data;
+      if (data == null) {
+        throw Exception("Server returned empty body (Status: ${response.statusCode})");
+      }
+
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      final String? errCode = json['code']?.toString();
+
+      if (response.statusCode == 409 || errCode == 'LEAVE_REQUEST_NOT_CANCELLABLE') {
+        final errMsg = json['message']?.toString() ?? "This leave request cannot be cancelled.";
+        debugPrint("================================================================================");
+        debugPrint("[LEAVE_CANCEL_ERROR]");
+        debugPrint("Error Status Code   : 409");
+        debugPrint("Error Code          : ${errCode ?? 'LEAVE_REQUEST_NOT_CANCELLABLE'}");
+        debugPrint("API Error Body      : $json");
+        debugPrint("Error Message       : $errMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errMsg);
+      }
+
+      if (response.statusCode == 404 || errCode == 'LEAVE_REQUEST_NOT_FOUND') {
+        final errMsg = json['message']?.toString() ?? "Leave request was not found.";
+        debugPrint("================================================================================");
+        debugPrint("[LEAVE_CANCEL_ERROR]");
+        debugPrint("Error Status Code   : 404");
+        debugPrint("Error Code          : ${errCode ?? 'LEAVE_REQUEST_NOT_FOUND'}");
+        debugPrint("API Error Body      : $json");
+        debugPrint("Error Message       : $errMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errMsg);
+      }
+
+      if (response.statusCode != null && response.statusCode! >= 200 && response.statusCode! < 300) {
+        final rawData = json['data'] ?? json;
+        LeaveRequestData result;
+        if (rawData is Map<String, dynamic>) {
+          result = LeaveRequestData.fromJson(rawData);
+        } else {
+          result = LeaveRequestData(
+            uuid: requestUuid,
+            leaveTypeName: '',
+            fromDate: '',
+            toDate: '',
+            totalDays: 0,
+            reason: reason ?? '',
+            status: 'CANCELLED',
+          );
+        }
+
+        debugPrint("Parsed Cancelled Request UUID : ${result.uuid}");
+        debugPrint("Parsed Status                 : ${result.status}");
+        debugPrint("========================================================================\n");
+        return result;
+      } else {
+        final errMsg = json['message']?.toString() ?? "Failed to cancel leave request (${response.statusCode})";
+        debugPrint("================================================================================");
+        debugPrint("[LEAVE_CANCEL_ERROR]");
+        debugPrint("Error Status Code   : ${response.statusCode}");
+        debugPrint("Error Code          : ${errCode ?? 'UNKNOWN_ERROR'}");
+        debugPrint("API Error Body      : $json");
+        debugPrint("Error Message       : $errMsg");
+        debugPrint("========================================================================\n");
+        throw Exception(errMsg);
+      }
+    } catch (e, stack) {
+      if (e is! Exception || (!e.toString().contains('LEAVE_CANCEL_ERROR') && !e.toString().contains('cannot be cancelled') && !e.toString().contains('was not found'))) {
+        debugPrint("================================================================================");
+        debugPrint("[LEAVE_CANCEL_ERROR]");
+        debugPrint("Exception Details   : $e");
+        debugPrint("StackTrace          : $stack");
+        debugPrint("========================================================================\n");
+      }
+      if (e is Exception) rethrow;
+      if (e is Error) throw Exception("Response parsing error: $e");
+      throw Exception("Failed to connect to server: $e");
+    }
   }
 }

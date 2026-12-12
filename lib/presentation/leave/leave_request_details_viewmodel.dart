@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import '../../domain/repositories/leave_repository.dart';
 import '../../data/models/leave_models.dart';
 
+import 'leave_dashboard_viewmodel.dart';
+
 class LeaveRequestDetailsViewModel extends GetxController {
   final LeaveRepository _repository;
 
@@ -62,32 +64,44 @@ class LeaveRequestDetailsViewModel extends GetxController {
     }
   }
 
-  Future<void> cancelLeave() async {
-    if (requestData.value == null) return;
+  Future<void> cancelLeave({String? reason}) async {
+    if (requestData.value == null || isLoading.value) return;
 
     isLoading.value = true;
     try {
-      await _repository.cancelLeaveRequest(requestData.value!.uuid);
+      final updatedData = await _repository.cancelLeaveRequest(
+        requestData.value!.uuid,
+        reason: reason,
+      );
 
       final current = requestData.value!;
       requestData.value = LeaveRequestData(
-        uuid: current.uuid,
-        leaveTypeUuid: current.leaveTypeUuid,
-        leaveTypeName: current.leaveTypeName,
-        fromDate: current.fromDate,
-        toDate: current.toDate,
-        halfDay: current.halfDay,
-        totalDays: current.totalDays,
-        reason: current.reason,
+        uuid: updatedData.uuid.isNotEmpty ? updatedData.uuid : current.uuid,
+        leaveTypeUuid: updatedData.leaveTypeUuid ?? current.leaveTypeUuid,
+        leaveTypeName: updatedData.leaveTypeName.isNotEmpty ? updatedData.leaveTypeName : current.leaveTypeName,
+        fromDate: updatedData.fromDate.isNotEmpty ? updatedData.fromDate : current.fromDate,
+        toDate: updatedData.toDate.isNotEmpty ? updatedData.toDate : current.toDate,
+        halfDay: updatedData.halfDay,
+        totalDays: updatedData.totalDays > 0 ? updatedData.totalDays : current.totalDays,
+        reason: updatedData.reason.isNotEmpty ? updatedData.reason : current.reason,
         status: 'CANCELLED',
-        appliedAt: current.appliedAt,
-        reviewerName: current.reviewerName,
-        reviewerComment: current.reviewerComment,
-        reviewedAt: current.reviewedAt,
-        clientReference: current.clientReference,
+        appliedAt: updatedData.appliedAt ?? current.appliedAt,
+        reviewerName: updatedData.reviewerName ?? current.reviewerName,
+        reviewerComment: updatedData.reviewerComment ?? current.reviewerComment,
+        reviewedAt: updatedData.reviewedAt ?? current.reviewedAt,
+        reportingManagerName: updatedData.reportingManagerName ?? current.reportingManagerName,
+        reportingManagerUuid: updatedData.reportingManagerUuid ?? current.reportingManagerUuid,
+        pendingWith: updatedData.pendingWith ?? current.pendingWith,
+        clientReference: updatedData.clientReference ?? current.clientReference,
       );
 
-      Get.back(); // Close bottom sheet
+      if (Get.isRegistered<LeaveDashboardViewModel>()) {
+        Get.find<LeaveDashboardViewModel>().fetchData();
+      }
+
+      // Close bottom sheet immediately on success
+      Get.back();
+
       Get.snackbar(
         'Success',
         'Leave request cancelled successfully.',
@@ -96,9 +110,10 @@ class LeaveRequestDetailsViewModel extends GetxController {
         colorText: Colors.white,
       );
     } catch (e) {
+      final errStr = e.toString().replaceAll('Exception: ', '');
       Get.snackbar(
         'Error',
-        'Failed to cancel leave request.',
+        errStr.isNotEmpty ? errStr : 'Failed to cancel leave request.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.redAccent,
         colorText: Colors.white,
