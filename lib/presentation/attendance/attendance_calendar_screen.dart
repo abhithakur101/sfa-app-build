@@ -313,7 +313,6 @@ class AttendanceCalendarScreen extends StatelessWidget {
 
         final dayData = viewModel.selectedDayStatus.value;
         final hasError = viewModel.dayStatusError.value.isNotEmpty;
-
         final statusStr = dayData?.dayStatus ?? 'NO_RECORD';
         final statusColor = _getStatusColor(statusStr);
         final statusLabel = _getStatusLabel(statusStr);
@@ -323,7 +322,8 @@ class AttendanceCalendarScreen extends StatelessWidget {
           try {
             final dt = DateTime.parse(dayData.checkInAt!).toLocal();
             checkInStr = DateFormat('hh:mm a').format(dt);
-          } catch (_) {}
+          } catch (_) {
+          }
         }
 
         String checkOutStr = 'Not recorded';

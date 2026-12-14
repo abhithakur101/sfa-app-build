@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../routes/route_names.dart';
+import '../dashboard/dashboard_viewmodel.dart';
 import '../explore/widgets/shop_camera_preview_screen.dart';
 import 'visit_check_in_controller.dart';
 import 'widgets/evisit_map_widget.dart';
@@ -112,7 +113,10 @@ class VisitCheckInScreen extends StatelessWidget {
               height: 48,
               child: ElevatedButton.icon(
                 onPressed: () {
-                  Get.toNamed(RoutesName.attendance_list_view);
+                  if (Get.isRegistered<DashboardViewModel>()) {
+                    Get.find<DashboardViewModel>().changeTabIndex(0);
+                  }
+                  Get.offAllNamed(RoutesName.dashboard_view);
                 },
                 icon: const Icon(Icons.touch_app_rounded, color: Colors.white),
                 label: const Text(

@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'create_tour_plan_viewmodel.dart';
@@ -17,6 +19,9 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.88,
+      ),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
@@ -25,6 +30,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
         ),
       ),
       child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,7 +59,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // Tabs Switcher
+            // Tabs Switcher (Local / Outstation)
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
@@ -81,9 +87,11 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
-            // Date Selection Row
+            // Section: Dates
+            _buildSectionLabel('Date Range *'),
+            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
@@ -110,52 +118,280 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
 
-            // Travel Purpose
-            _buildInputField(
-              hint: 'Travel purpose',
-              maxLines: 2,
-              onChanged: (val) => viewModel.travelPurpose.value = val,
-            ),
-            const SizedBox(height: 10),
-
-            // Outstation Specific: Places to Visit
+            // Section: Expense Type (Multi-Select)
+            _buildSectionLabel('Expense Type * (Select Multiple)'),
+            const SizedBox(height: 6),
             Obx(
-              () => viewModel.selectedTabIndex.value == 1
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Places to Visit',
+              () => Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: viewModel.availableExpenseTypes.map((type) {
+                  final isSelected = viewModel.selectedExpenseTypes.contains(type);
+                  return FilterChip(
+                    label: Text(
+                      type,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected ? Colors.white : primaryDarkBlue,
+                      ),
+                    ),
+                    selected: isSelected,
+                    onSelected: (_) => viewModel.toggleExpenseType(type),
+                    backgroundColor: const Color(0xFFF8FAFC),
+                    selectedColor: primaryBlue,
+                    checkmarkColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(
+                        color: isSelected ? primaryBlue : cardBorderColor,
+                      ),
+                    ),
+                    showCheckmark: true,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Section: Places to Visit (Dynamic)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildSectionLabel('Place to Visit *'),
+                InkWell(
+                  onTap: () => viewModel.addPlace(),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(Icons.add_circle_outline_rounded, size: 16, color: primaryBlue),
+                        SizedBox(width: 4),
+                        Text(
+                          'Add Place',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.bold,
+                            color: primaryBlue,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Obx(
+              () => Column(
+                children: List.generate(viewModel.placesToVisit.length, (index) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8.0),
+                    child: _PlaceInputRow(
+                      key: ValueKey('place_$index'),
+                      index: index,
+                      initialValue: viewModel.placesToVisit[index],
+                      onChanged: (val) => viewModel.updatePlace(index, val),
+                      onRemove: () => viewModel.removePlace(index),
+                      showRemove: viewModel.placesToVisit.length > 1,
+                    ),
+                  );
+                }),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Section: Travel Purpose
+            _buildSectionLabel('Travel Purpose *'),
+            const SizedBox(height: 6),
+            _buildInputField(
+              hint: 'Enter travel purpose...',
+              maxLines: 2,
+              onChanged: (val) => viewModel.travelPurpose.value = val,
+            ),
+            const SizedBox(height: 14),
+
+            // Section: Document Attachment (Mandatory, Multiple Upload)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: _buildSectionLabel('Document Attachment * (Mandatory)'),
+                ),
+                InkWell(
+                  onTap: () => viewModel.pickDocument(),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(Icons.upload_file_rounded, size: 16, color: primaryBlue),
+                        SizedBox(width: 4),
+                        Text(
+                          '+ Upload',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: primaryBlue,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+
+            // Upload Box / File List
+            Obx(() {
+              if (viewModel.attachedFiles.isEmpty) {
+                return InkWell(
+                  onTap: () => viewModel.pickDocument(),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: cardBorderColor,
+                        style: BorderStyle.solid,
+                      ),
+                    ),
+                    child: Column(
+                      children: const [
+                        Icon(Icons.cloud_upload_outlined, size: 28, color: primaryBlue),
+                        SizedBox(height: 4),
+                        Text(
+                          'Tap to attach document(s) *',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
                             color: primaryDarkBlue,
                           ),
                         ),
-                        const SizedBox(height: 5),
-                        _buildInputField(
-                          hint: 'Tap to select cities...',
-                          icon: Icons.keyboard_arrow_down_rounded,
-                          onTap: () {
-                            // Logic for city selection
-                          },
+                        SizedBox(height: 2),
+                        Text(
+                          'At least one document is required (PDF, JPG, PNG)',
+                          style: TextStyle(fontSize: 11, color: secondaryTextColor),
                         ),
-                        const SizedBox(height: 10),
                       ],
-                    )
-                  : const SizedBox.shrink(),
-            ),
+                    ),
+                  ),
+                );
+              }
 
-            // Create Plan Button
+              return Column(
+                children: [
+                  ...List.generate(viewModel.attachedFiles.length, (index) {
+                    final file = viewModel.attachedFiles[index];
+                    int sizeInBytes = 0;
+                    if (file.path != null) {
+                      try {
+                        sizeInBytes = File(file.path!).lengthSync();
+                      } catch (_) {}
+                    }
+                    final sizeKb = (sizeInBytes / 1024).toStringAsFixed(1);
+                    final ext = file.extension?.toLowerCase() ?? '';
+                    final isImage = ['jpg', 'jpeg', 'png'].contains(ext);
+
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: primaryLightBlue,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: primaryBlue.withAlpha(76)),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: primaryBlue.withAlpha(30),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                isImage ? Icons.image_outlined : Icons.picture_as_pdf_outlined,
+                                color: primaryBlue,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    file.name,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: primaryDarkBlue,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '$sizeKb KB • ${ext.toUpperCase()}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: secondaryTextColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => _previewFile(file, sizeKb, isImage),
+                              icon: const Icon(Icons.visibility_outlined, size: 20, color: primaryBlue),
+                              tooltip: 'Preview File',
+                            ),
+                            IconButton(
+                              onPressed: () => viewModel.removeDocumentAt(index),
+                              icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Colors.red),
+                              tooltip: 'Remove File',
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 4),
+                  OutlinedButton.icon(
+                    onPressed: () => viewModel.pickDocument(),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Add Another Document', style: TextStyle(fontSize: 12.5)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: primaryBlue,
+                      side: const BorderSide(color: primaryBlue),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                    ),
+                  ),
+                ],
+              );
+            }),
+            const SizedBox(height: 20),
+
+            // Submit Button
             SizedBox(
               width: double.infinity,
               height: 48,
               child: ElevatedButton(
                 onPressed: () => viewModel.createPlan(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryBlue,
+                  backgroundColor: primaryDarkBlue,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -163,7 +399,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                   ),
                 ),
                 child: const Text(
-                  'Create Plan',
+                  'Create Expense and Claim',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -171,6 +407,99 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             const SizedBox(height: 12),
           ],
         ),
+      ),
+    );
+  }
+
+  void _previewFile(PlatformFile file, String sizeKb, bool isImage) {
+    Get.dialog(
+      Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      file.name,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: primaryDarkBlue,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Get.back(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+                ],
+              ),
+              Text(
+                'Size: $sizeKb KB | Format: ${file.extension?.toUpperCase() ?? 'N/A'}',
+                style: const TextStyle(fontSize: 12, color: secondaryTextColor),
+              ),
+              const SizedBox(height: 12),
+              if (isImage && file.path != null && File(file.path!).existsSync())
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 250),
+                    child: Image.file(
+                      File(file.path!),
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: primaryLightBlue,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    children: const [
+                      Icon(Icons.picture_as_pdf_rounded, size: 48, color: primaryBlue),
+                      SizedBox(height: 8),
+                      Text(
+                        'Document Preview Ready',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: primaryDarkBlue),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Get.back(),
+                  child: const Text('Close', style: TextStyle(color: primaryBlue, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionLabel(String label) {
+    return Text(
+      label,
+      style: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.bold,
+        color: primaryDarkBlue,
       ),
     );
   }
@@ -231,11 +560,12 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                         color:
                             hint.contains('date') ||
                                 hint.contains('select') ||
-                                hint.contains('purpose')
+                                hint.contains('purpose') ||
+                                hint.contains('Enter')
                             ? secondaryTextColor
                             : primaryDarkBlue,
                         fontSize: 13,
-                        fontWeight: hint.contains('date') || hint.contains('select')
+                        fontWeight: hint.contains('date') || hint.contains('select') || hint.contains('Enter')
                             ? FontWeight.normal
                             : FontWeight.w500,
                       ),
@@ -262,6 +592,107 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PlaceInputRow extends StatefulWidget {
+  final int index;
+  final String initialValue;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onRemove;
+  final bool showRemove;
+
+  const _PlaceInputRow({
+    super.key,
+    required this.index,
+    required this.initialValue,
+    required this.onChanged,
+    required this.onRemove,
+    required this.showRemove,
+  });
+
+  @override
+  State<_PlaceInputRow> createState() => _PlaceInputRowState();
+}
+
+class _PlaceInputRowState extends State<_PlaceInputRow> {
+  late TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void didUpdateWidget(covariant _PlaceInputRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialValue != _controller.text) {
+      _controller.text = widget.initialValue;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: CreateTourPlanBottomSheet.cardBorderColor),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.location_on_outlined,
+            size: 18,
+            color: CreateTourPlanBottomSheet.primaryBlue,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _controller,
+              onChanged: widget.onChanged,
+              style: const TextStyle(
+                fontSize: 13,
+                color: CreateTourPlanBottomSheet.primaryDarkBlue,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Enter place name (e.g. City / Branch)...',
+                hintStyle: const TextStyle(
+                  color: CreateTourPlanBottomSheet.secondaryTextColor,
+                  fontSize: 12.5,
+                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+              ),
+            ),
+          ),
+          if (widget.showRemove) ...[
+            const SizedBox(width: 4),
+            InkWell(
+              onTap: widget.onRemove,
+              borderRadius: BorderRadius.circular(12),
+              child: const Padding(
+                padding: EdgeInsets.all(4.0),
+                child: Icon(
+                  Icons.remove_circle_outline_rounded,
+                  size: 18,
+                  color: Colors.redAccent,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

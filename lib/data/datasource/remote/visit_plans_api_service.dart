@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/network/api_exception.dart';
@@ -13,6 +14,42 @@ import '../../models/visit_plan_models.dart';
 
 class VisitPlansApiService {
   String get baseUrl => ApiConfig.baseUrl;
+
+  void _logChunked(String tag, String message, {int chunkSize = 800}) {
+    if (message.length <= chunkSize) {
+      developer.log(message, name: tag);
+      print("[$tag] $message");
+    } else {
+      int totalChunks = (message.length / chunkSize).ceil();
+      for (int i = 0; i < message.length; i += chunkSize) {
+        final end = (i + chunkSize < message.length) ? i + chunkSize : message.length;
+        final chunk = message.substring(i, end);
+        final chunkIndex = (i / chunkSize).floor() + 1;
+        final chunkHeader = "--- Chunk [$chunkIndex/$totalChunks] ---\n";
+        developer.log("$chunkHeader$chunk", name: tag);
+        print("[$tag] $chunkHeader$chunk");
+      }
+    }
+  }
+
+  Map<String, String> _maskHeaders(Map<String, String> headers) {
+    final masked = Map<String, String>.from(headers);
+    if (masked.containsKey('Authorization')) {
+      final token = masked['Authorization']!;
+      if (token.startsWith('Bearer ')) {
+        final actualToken = token.substring(7);
+        if (actualToken.length > 10) {
+          masked['Authorization'] =
+              'Bearer ${actualToken.substring(0, 6)}...${actualToken.substring(actualToken.length - 4)} [MASKED]';
+        } else {
+          masked['Authorization'] = 'Bearer [MASKED]';
+        }
+      } else {
+        masked['Authorization'] = '[MASKED]';
+      }
+    }
+    return masked;
+  }
 
   Future<Map<String, String>> _getHeaders() async {
     final token = SharedPrefsManager.getToken();
@@ -74,21 +111,74 @@ class VisitPlansApiService {
     final uri = Uri.parse("$baseUrl/api/v1/sfa/customers")
         .replace(queryParameters: queryParams);
 
+    final headers = await _getHeaders();
+    final maskedHeaders = _maskHeaders(headers);
+
+    final requestLogBuffer = StringBuffer();
+    requestLogBuffer.writeln("==================== BUSINESS PARTNER CUSTOMER REQUEST ====================");
+    requestLogBuffer.writeln("HTTP Method: GET");
+    requestLogBuffer.writeln("Complete API URL: $uri");
+    requestLogBuffer.writeln("Request Headers:");
+    maskedHeaders.forEach((key, value) {
+      requestLogBuffer.writeln("  $key: $value");
+    });
+    requestLogBuffer.writeln("Query Parameters:");
+    queryParams.forEach((key, value) {
+      requestLogBuffer.writeln("  $key: $value");
+    });
+    requestLogBuffer.writeln("Complete Request Body: None (GET Request)");
+    requestLogBuffer.writeln("==========================================================================");
+
+    _logChunked("BUSINESS_PARTNER_CUSTOMER_REQUEST", requestLogBuffer.toString());
+
     if (kDebugMode) {
       print("GET /api/v1/sfa/customers request URL: $uri");
     }
 
-    final response = await http.get(uri, headers: await _getHeaders());
+    try {
+      final response = await http.get(uri, headers: headers);
 
-    if (kDebugMode) {
-      print("GET /api/v1/sfa/customers status: ${response.statusCode}, body: ${response.body}");
-    }
+      final responseLogBuffer = StringBuffer();
+      responseLogBuffer.writeln("==================== BUSINESS PARTNER CUSTOMER RESPONSE ====================");
+      responseLogBuffer.writeln("HTTP Status Code: ${response.statusCode}");
+      responseLogBuffer.writeln("Complete API URL: $uri");
+      responseLogBuffer.writeln("Complete Response Body:");
+      responseLogBuffer.writeln(response.body);
+      responseLogBuffer.writeln("===========================================================================");
 
-    if (response.statusCode == 200) {
-      return VisitPlanCustomersResponse.fromJson(jsonDecode(response.body));
-    } else {
-      throw Exception(
-          "Failed to load customers: ${response.statusCode} - ${response.body}");
+      _logChunked("BUSINESS_PARTNER_CUSTOMER_RESPONSE", responseLogBuffer.toString());
+
+      if (kDebugMode) {
+        print("GET /api/v1/sfa/customers status: ${response.statusCode}, body: ${response.body}");
+      }
+
+      if (response.statusCode == 200) {
+        return VisitPlanCustomersResponse.fromJson(jsonDecode(response.body));
+      } else {
+        final errorLogBuffer = StringBuffer();
+        errorLogBuffer.writeln("==================== BUSINESS PARTNER CUSTOMER ERROR ====================");
+        errorLogBuffer.writeln("HTTP Status Code: ${response.statusCode}");
+        errorLogBuffer.writeln("Complete API URL: $uri");
+        errorLogBuffer.writeln("API Error Response Body:");
+        errorLogBuffer.writeln(response.body);
+        errorLogBuffer.writeln("=========================================================================");
+
+        _logChunked("BUSINESS_PARTNER_CUSTOMER_ERROR", errorLogBuffer.toString());
+
+        throw Exception(
+            "Failed to load customers: ${response.statusCode} - ${response.body}");
+      }
+    } catch (e) {
+      if (e is! Exception || !e.toString().contains("Failed to load customers")) {
+        final errorLogBuffer = StringBuffer();
+        errorLogBuffer.writeln("==================== BUSINESS PARTNER CUSTOMER ERROR ====================");
+        errorLogBuffer.writeln("Exception: ${e.toString()}");
+        errorLogBuffer.writeln("Complete API URL: $uri");
+        errorLogBuffer.writeln("=========================================================================");
+
+        _logChunked("BUSINESS_PARTNER_CUSTOMER_ERROR", errorLogBuffer.toString());
+      }
+      rethrow;
     }
   }
 
