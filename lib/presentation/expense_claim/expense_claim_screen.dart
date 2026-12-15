@@ -703,20 +703,7 @@ class ExpenseClaimScreen extends StatelessWidget {
               const SizedBox(height: 14),
 
               // Place to Visit
-              _buildDetailLabel('Place to Visit'),
-              Row(
-                children: [
-                  const Icon(Icons.location_on_outlined,
-                      size: 16, color: primaryBlue),
-                  const SizedBox(width: 6),
-                  Text(
-                    claim.placesToVisit.join(', '),
-                    style: const TextStyle(
-                        fontSize: 13.5, color: Color(0xFF14163A)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
+              //////remove from sagar panse ////
 
               // Travel Purpose
               _buildDetailLabel('Travel Purpose'),
