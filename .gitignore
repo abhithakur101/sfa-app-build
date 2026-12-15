@@ -63,3 +63,7 @@ build/
 /gradle/wrapper/dists/
 .gradle/
 **/build/
+
+# Java Heap Dumps
+*.hprof
+android/*.hprof
