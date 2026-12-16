@@ -89,6 +89,8 @@ import 'package:flutter_practice_sr_level/presentation/order/primary_order_contr
 import 'package:flutter_practice_sr_level/presentation/order/take_primary_order_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/order/primary_order_list_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/order/primary_order_detail_screen.dart';
+import 'package:flutter_practice_sr_level/presentation/tickets/actions/mechanic_coupon_scanner_screen.dart';
+import 'package:flutter_practice_sr_level/presentation/tickets/actions/mechanic_coupon_scanner_viewmodel.dart';
 import 'package:flutter_practice_sr_level/presentation/help_support/help_support_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/help_support/help_support_viewmodel.dart';
 import 'package:flutter_practice_sr_level/presentation/profile/profile_screen.dart';
@@ -531,6 +533,13 @@ class AppRoutes {
               () => PrimaryOrderRepositoryImpl(Get.find<PrimaryOrderApiService>()));
         }
         Get.lazyPut(() => PrimaryOrderDetailController());
+      }),
+    ),
+    GetPage(
+      name: RoutesName.mechanic_coupon_scanner_view,
+      page: () => const MechanicCouponScannerScreen(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => MechanicCouponScannerViewModel());
       }),
     ),
     GetPage(

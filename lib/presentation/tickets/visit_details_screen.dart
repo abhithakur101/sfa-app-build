@@ -927,6 +927,10 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   Widget _buildBottomFooterBar(Outlet? outlet, VisitDetailsViewModel viewModel) {
     final hasCart = _addedItemIds.isNotEmpty;
 
+    final detailsData = viewModel.visitDetailsData.value;
+    final isMechanic = detailsData?.effectiveCustomerTypeCode == 'MECHANIC' ||
+        outlet?.customerTypeCode == 'MECHANIC';
+
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 14),
       decoration: const BoxDecoration(
@@ -936,7 +940,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 6 Quick Action Buttons Grid
+          // Quick Action Buttons Grid
           Row(
             children: [
               Expanded(
@@ -952,11 +956,17 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
               const SizedBox(width: 5),
               Expanded(
                 child: _buildQuickActionButton(
-                  label: 'Collect',
-                  icon: Icons.credit_card_outlined,
+                  label: isMechanic ? 'Scan' : 'Collect',
+                  icon: isMechanic
+                      ? Icons.qr_code_scanner_rounded
+                      : Icons.credit_card_outlined,
                   bg: const Color(0xFFDFF4E9),
                   fg: const Color(0xFF15774A),
-                  onTap: () => Get.toNamed(RoutesName.collect_payment_view, arguments: outlet),
+                  onTap: () => isMechanic
+                      ? Get.toNamed(RoutesName.mechanic_coupon_scanner_view,
+                          arguments: outlet)
+                      : Get.toNamed(RoutesName.collect_payment_view,
+                          arguments: outlet),
                 ),
               ),
               const SizedBox(width: 5),
@@ -966,7 +976,8 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                   icon: Icons.inventory_2_outlined,
                   bg: primaryLightBlue,
                   fg: primaryBlue,
-                  onTap: () => Get.toNamed(RoutesName.stock_audit_view, arguments: outlet),
+                  onTap: () =>
+                      Get.toNamed(RoutesName.stock_audit_view, arguments: outlet),
                 ),
               ),
               const SizedBox(width: 5),
@@ -976,7 +987,8 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                   icon: Icons.card_giftcard_outlined,
                   bg: primaryLightBlue,
                   fg: primaryBlue,
-                  onTap: () => Get.toNamed(RoutesName.scheme_claims_view, arguments: outlet),
+                  onTap: () =>
+                      Get.toNamed(RoutesName.scheme_claims_view, arguments: outlet),
                 ),
               ),
               const SizedBox(width: 5),
@@ -986,19 +998,23 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                   icon: Icons.description_outlined,
                   bg: primaryLightBlue,
                   fg: primaryBlue,
-                  onTap: () => Get.toNamed(RoutesName.visit_note_view, arguments: outlet),
+                  onTap: () =>
+                      Get.toNamed(RoutesName.visit_note_view, arguments: outlet),
                 ),
               ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: _buildQuickActionButton(
-                  label: 'Display',
-                  icon: Icons.photo_camera_outlined,
-                  bg: const Color(0xFFDFF4E9),
-                  fg: const Color(0xFF15774A),
-                  onTap: () => Get.toNamed(RoutesName.display_photos_view, arguments: outlet),
+              if (!isMechanic) ...[
+                const SizedBox(width: 5),
+                Expanded(
+                  child: _buildQuickActionButton(
+                    label: 'Display',
+                    icon: Icons.photo_camera_outlined,
+                    bg: const Color(0xFFDFF4E9),
+                    fg: const Color(0xFF15774A),
+                    onTap: () => Get.toNamed(RoutesName.display_photos_view,
+                        arguments: outlet),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 10),

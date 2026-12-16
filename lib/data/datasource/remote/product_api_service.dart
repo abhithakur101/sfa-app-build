@@ -26,6 +26,10 @@ class ProductApiService {
       throw Exception("Authentication token not found. Please login again.");
     }
 
+    if (kDebugMode) {
+      print("GET $endpoint query: page=$page, size=$size");
+    }
+
     try {
       final response = await _dio.get(
         endpoint,
@@ -44,6 +48,10 @@ class ProductApiService {
         final Map<String, dynamic> json = data is String
             ? Map<String, dynamic>.from(jsonDecode(data))
             : Map<String, dynamic>.from(data);
+
+        if (kDebugMode) {
+          print("GET $endpoint Response (${response.statusCode}): ${jsonEncode(json)}");
+        }
 
         final catalogResponse = ProductCatalogResponse.fromJson(json);
 

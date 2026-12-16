@@ -97,16 +97,6 @@ class TakeOrderProduct {
   }
 }
 
-class ShippingAddressOption {
-  final String type;
-  final String address;
-
-  ShippingAddressOption({
-    required this.type,
-    required this.address,
-  });
-}
-
 class OrderCalculationResult {
   final double gross;
   final double discount;
@@ -156,7 +146,7 @@ class _OrderScreenState extends State<OrderScreen> {
   // Supplier API state & Pagination
   final VisitApiService _visitApiService = VisitApiService();
   List<DistributorItem> _apiSuppliers = [];
-  bool _isLoadingSuppliers = false;
+  bool _isLoadingSuppliers = true;
   int _supplierCurrentPage = 0;
   int _supplierTotalPages = 1;
   static const int _supplierPageSize = 10;
@@ -290,9 +280,47 @@ class _OrderScreenState extends State<OrderScreen> {
       _fetchSuppliers(_activeCustomerUuid!);
     } else {
       setState(() {
+        _isLoadingSuppliers = false;
         _supplierErrorMessage = 'Please select a customer to view suppliers.';
       });
     }
+  }
+
+  void _onSupplierSelected(int index) {
+    if (index < 0 || index >= _apiSuppliers.length) return;
+    final supplier = _apiSuppliers[index];
+    if (supplier.isDisabled) {
+      Get.snackbar(
+        'Supplier Unavailable',
+        'Cannot select ${supplier.name}. ${supplier.disabledReason}.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.amber.shade100,
+        colorText: Colors.amber.shade900,
+      );
+      return;
+    }
+
+    setState(() {
+      _selectedSupplierIndex = index;
+      activeDistributorUuid = supplier.distributorUuid;
+      activeBranchUuid = supplier.defaultBranch?.branchUuid;
+    });
+
+    if (kDebugMode) {
+      print("================ SECONDARY ORDER DEBUG ================");
+      print("Selected Retailer Customer UUID: $_activeCustomerUuid");
+      print("Selected Distributor UUID: ${supplier.distributorUuid}");
+      print("Selected Distributor Name: ${supplier.name}");
+      print("Selected Distributor Code: ${supplier.distributorCode ?? 'N/A'}");
+      print("Default Branch UUID: ${supplier.defaultBranch?.branchUuid ?? 'NULL'}");
+      print("Default Branch Name: ${supplier.defaultBranch?.name ?? 'NULL'}");
+      print("Status: ${supplier.status ?? 'ACTIVE'}");
+      print("Region Match: ${supplier.regionMatch}");
+      print("Selected Supplier Shipping Address: ${supplier.displayAddress}");
+      print("=======================================================");
+    }
+
+    _fetchProducts();
   }
 
   Future<void> _fetchSuppliers(String customerUuid, {int page = 0, String? query}) async {
@@ -316,32 +344,32 @@ class _OrderScreenState extends State<OrderScreen> {
         size: _supplierPageSize,
       );
       if (res.success && res.data != null) {
-        final activeItems = res.data!.content
-            .where((s) => s.status == null || s.status!.toUpperCase() == 'ACTIVE')
-            .toList();
+        final allItems = res.data!.content;
 
         // Sort distributors with regionMatch = true first
-        activeItems.sort((a, b) {
+        allItems.sort((a, b) {
           if (a.regionMatch && !b.regionMatch) return -1;
           if (!a.regionMatch && b.regionMatch) return 1;
           return 0;
         });
 
         setState(() {
-          _apiSuppliers = activeItems;
+          _apiSuppliers = allItems;
           _supplierCurrentPage = res.data!.page;
           _supplierTotalPages = res.data!.totalPages > 0 ? res.data!.totalPages : 1;
 
           if (_apiSuppliers.isNotEmpty) {
-            final firstValidIndex = _apiSuppliers.indexWhere((s) => s.defaultBranch != null);
+            final firstValidIndex = _apiSuppliers.indexWhere((s) => !s.isDisabled);
             if (firstValidIndex != -1) {
               _selectedSupplierIndex = firstValidIndex;
               activeDistributorUuid = _apiSuppliers[firstValidIndex].distributorUuid;
               activeBranchUuid = _apiSuppliers[firstValidIndex].defaultBranch?.branchUuid;
+              _onSupplierSelected(firstValidIndex);
             } else {
               _selectedSupplierIndex = 0;
               activeDistributorUuid = _apiSuppliers[0].distributorUuid;
               activeBranchUuid = _apiSuppliers[0].defaultBranch?.branchUuid;
+              _onSupplierSelected(0);
             }
           } else {
             activeDistributorUuid = null;
@@ -379,17 +407,6 @@ class _OrderScreenState extends State<OrderScreen> {
   static const Color primaryLightBlue = Color(0xFFEFF6FF);
   static const Color cardBorderColor = Color(0xFFE6E8F0);
   static const Color secondaryTextColor = Color(0xFF5B6478);
-
-  final List<ShippingAddressOption> _addresses = [
-    ShippingAddressOption(
-      type: 'Shop',
-      address: '1st Cross A Block, Bhopal 462001',
-    ),
-    ShippingAddressOption(
-      type: 'Godown',
-      address: 'Plot 14, Mandideep Industrial Area',
-    ),
-  ];
 
   final List<TakeOrderProduct> _products = [
     TakeOrderProduct(
@@ -718,10 +735,11 @@ class _OrderScreenState extends State<OrderScreen> {
       final response = await _productApiService.placeOrder(request);
 
       String supplierName = 'Selected Supplier';
+      String shippingAdr = 'Address Not Available';
       if (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length) {
         supplierName = _apiSuppliers[_selectedSupplierIndex].name;
+        shippingAdr = _apiSuppliers[_selectedSupplierIndex].displayAddress;
       }
-      final address = _addresses[_selectedAddressIndex];
 
       final data = response.data;
       final orderNo = data?.orderNumber ?? data?.orderUuid ?? _persistedSfaReference!;
@@ -739,7 +757,7 @@ class _OrderScreenState extends State<OrderScreen> {
           'supplier': supplierName,
           'distributorUuid': activeDistributorUuid,
           'branchUuid': activeBranchUuid,
-          'address': '${address.type} · ${address.address}',
+          'address': shippingAdr,
           'freeRewards': calc.freeRewards,
           'discountSavings': calc.discountSavings,
           'replayed': isReplayed,
@@ -797,9 +815,9 @@ class _OrderScreenState extends State<OrderScreen> {
   }
 
   Widget _buildHeaderBar() {
-    String stepTitle = 'Take order';
-    if (_currentStep == 2) stepTitle = 'Order preview';
-    if (_currentStep == 3) stepTitle = 'Order confirmation';
+    String stepTitle = 'Take Secondary Order';
+    if (_currentStep == 2) stepTitle = 'Secondary Order Preview';
+    if (_currentStep == 3) stepTitle = 'Secondary Order Confirmation';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -976,15 +994,12 @@ class _OrderScreenState extends State<OrderScreen> {
             ...List.generate(_apiSuppliers.length, (index) {
               final apiSup = _apiSuppliers[index];
               final name = apiSup.name;
-              final isDisabled = apiSup.defaultBranch == null;
+              final code = apiSup.distributorCode?.isNotEmpty == true ? apiSup.distributorCode! : 'N/A';
+              final isDisabled = apiSup.isDisabled;
               final isSelected = _selectedSupplierIndex == index;
-              final loc = apiSup.address?.line1 ?? (apiSup.distributorCode ?? 'Branch');
-              final cred = apiSup.credit?.available != null
-                  ? 'Credit ₹${apiSup.credit!.available} available'
-                  : (apiSup.credit?.limit != null
-                      ? 'Credit limit ₹${apiSup.credit!.limit}'
-                      : 'Credit available');
-              final info = '$loc · $cred';
+              final addressText = apiSup.displayAddress;
+              final branchName = apiSup.defaultBranch?.name ?? 'No Default Branch';
+              final mobileStr = apiSup.mobile?.isNotEmpty == true ? apiSup.mobile! : 'N/A';
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -1005,64 +1020,122 @@ class _OrderScreenState extends State<OrderScreen> {
                       ? () {
                           Get.snackbar(
                             'Supplier Disabled',
-                            'This supplier has no default branch configured.',
+                            '${apiSup.name} is unavailable: ${apiSup.disabledReason}.',
                             snackPosition: SnackPosition.BOTTOM,
+                            backgroundColor: Colors.amber.shade100,
+                            colorText: Colors.amber.shade900,
                           );
                         }
-                      : () {
-                          setState(() {
-                            _selectedSupplierIndex = index;
-                            activeDistributorUuid = apiSup.distributorUuid;
-                            activeBranchUuid = apiSup.defaultBranch?.branchUuid;
-                          });
-                        },
+                      : () => _onSupplierSelected(index),
                   borderRadius: BorderRadius.circular(14),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: isDisabled
-                                ? Colors.grey.shade200
-                                : (isSelected
-                                    ? primaryBlue.withValues(alpha: 0.15)
-                                    : const Color(0xFFF3F5FA)),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.factory_outlined,
-                            color: isDisabled ? Colors.grey : primaryDarkBlue,
-                            size: 22,
-                          ),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: isDisabled
+                                    ? Colors.grey.shade200
+                                    : (isSelected
+                                        ? primaryBlue.withValues(alpha: 0.15)
+                                        : const Color(0xFFF3F5FA)),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                Icons.factory_outlined,
+                                color: isDisabled ? Colors.grey : primaryDarkBlue,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          name,
+                                          style: TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: isDisabled ? Colors.grey : primaryDarkBlue,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (apiSup.regionMatch) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFDCFCE7),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: const Text(
+                                            'Region Matched',
+                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Code: $code · Mobile: $mobileStr',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isDisabled ? Colors.grey.shade500 : secondaryTextColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isSelected && !isDisabled)
+                              const Icon(Icons.check_circle_rounded, color: primaryBlue, size: 20),
+                          ],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: isDisabled ? Colors.grey : primaryDarkBlue,
+                        const SizedBox(height: 8),
+                        const Divider(height: 1, color: cardBorderColor),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Branch: $branchName',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: isDisabled ? Colors.red.shade700 : primaryDarkBlue,
+                              ),
+                            ),
+                            if (isDisabled)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.amber.shade100,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  apiSup.disabledReason,
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.amber.shade900),
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                info,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: isDisabled ? Colors.grey.shade500 : secondaryTextColor,
-                                ),
-                              ),
-                            ],
-                          ),
+                          ],
                         ),
-                        if (isSelected && !isDisabled)
-                          const Icon(Icons.check_circle_rounded, color: primaryBlue, size: 20),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Address: $addressText',
+                          style: const TextStyle(fontSize: 11.5, color: secondaryTextColor),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
@@ -1135,68 +1208,96 @@ class _OrderScreenState extends State<OrderScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          ...List.generate(_addresses.length, (index) {
-            final adr = _addresses[index];
-            final isSelected = _selectedAddressIndex == index;
+          Builder(
+            builder: (context) {
+              final selectedSup = (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length)
+                  ? _apiSuppliers[_selectedSupplierIndex]
+                  : null;
+              final addressText = selectedSup?.displayAddress ?? 'Address Not Available';
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: isSelected ? primaryLightBlue : Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isSelected ? primaryBlue : cardBorderColor,
-                  width: isSelected ? 2 : 1,
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: primaryLightBlue,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: primaryBlue, width: 1.5),
                 ),
-              ),
-              child: InkWell(
-                onTap: () => setState(() => _selectedAddressIndex = index),
-                borderRadius: BorderRadius.circular(14),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: isSelected ? primaryBlue.withValues(alpha: 0.15) : const Color(0xFFF3F5FA),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          index == 0 ? Icons.storefront_outlined : Icons.apartment_outlined,
-                          color: primaryDarkBlue,
-                          size: 22,
-                        ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: primaryBlue.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              adr.type,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.bold,
-                                color: primaryDarkBlue,
+                      child: const Icon(
+                        Icons.local_shipping_outlined,
+                        color: primaryDarkBlue,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  selectedSup != null ? '${selectedSup.name} Address' : 'Supplier Address',
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: primaryDarkBlue,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: primaryBlue,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'Auto-Selected',
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            addressText,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: primaryDarkBlue,
+                              height: 1.3,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              adr.address,
-                              style: const TextStyle(fontSize: 11.5, color: secondaryTextColor),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Automatically updated based on selected supplier',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: secondaryTextColor,
+                              fontStyle: FontStyle.italic,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      if (isSelected)
-                        const Icon(Icons.check_circle_rounded, color: primaryBlue, size: 20),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ),
-            );
-          }),
+              );
+            },
+          ),
 
           const SizedBox(height: 20),
           SizedBox(
@@ -1302,7 +1403,9 @@ class _OrderScreenState extends State<OrderScreen> {
     final String supplierName = (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length)
         ? _apiSuppliers[_selectedSupplierIndex].name
         : 'Selected Supplier';
-    final adr = _addresses[_selectedAddressIndex];
+    final String shippingAddressText = (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length)
+        ? _apiSuppliers[_selectedSupplierIndex].displayAddress
+        : 'Address Not Available';
     final calc = _calculateTotals();
 
     final activeProducts = _apiProducts.isNotEmpty ? _apiProducts : _products;
@@ -1364,8 +1467,10 @@ class _OrderScreenState extends State<OrderScreen> {
                               style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: primaryDarkBlue),
                             ),
                             Text(
-                              'Ship to: ${adr.type}',
+                              'Ship to: $shippingAddressText',
                               style: const TextStyle(fontSize: 11, color: secondaryTextColor),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
@@ -1710,7 +1815,12 @@ class _OrderScreenState extends State<OrderScreen> {
     final String supplierName = (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length)
         ? _apiSuppliers[_selectedSupplierIndex].name
         : 'Selected Supplier';
-    final adr = _addresses[_selectedAddressIndex];
+    final String branchName = (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length)
+        ? (_apiSuppliers[_selectedSupplierIndex].defaultBranch?.name ?? 'Main Branch')
+        : 'Main Branch';
+    final String shippingAddressText = (_apiSuppliers.isNotEmpty && _selectedSupplierIndex < _apiSuppliers.length)
+        ? _apiSuppliers[_selectedSupplierIndex].displayAddress
+        : 'Address Not Available';
     final calc = _calculateTotals();
 
     final activeProducts = _apiProducts.isNotEmpty ? _apiProducts : _products;
@@ -1734,7 +1844,8 @@ class _OrderScreenState extends State<OrderScreen> {
                 child: Column(
                   children: [
                     _buildPreviewKvRow('Supplier', supplierName),
-                    _buildPreviewKvRow('Ship to', adr.type, isLast: true),
+                    _buildPreviewKvRow('Default Branch', branchName),
+                    _buildPreviewKvRow('Ship to', shippingAddressText, isLast: true),
                   ],
                 ),
               ),
@@ -1909,7 +2020,7 @@ class _OrderScreenState extends State<OrderScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
                       : Text(
-                          _orderSubmitError != null ? 'Retry submit order' : 'Submit order',
+                          _orderSubmitError != null ? 'Retry Submit Secondary Order' : 'Submit Secondary Order',
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                         ),
                 ),
@@ -1933,12 +2044,16 @@ class _OrderScreenState extends State<OrderScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(key, style: TextStyle(fontSize: 12.5, color: isBold ? primaryDarkBlue : secondaryTextColor, fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: isBold ? 16 : 13,
-              fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
-              color: valColor ?? primaryDarkBlue,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: isBold ? 16 : 13,
+                fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+                color: valColor ?? primaryDarkBlue,
+              ),
             ),
           ),
         ],
@@ -1998,12 +2113,12 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                hasSavings ? 'Congratulations!' : 'Order Placed Successfully',
+                hasSavings ? 'Secondary Order Placed!' : 'Secondary Order Placed Successfully',
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: primaryDarkBlue),
               ),
               const SizedBox(height: 4),
               Text(
-                hasSavings ? 'You unlocked scheme benefits on this order' : 'Order $orderNo sent to ${res['supplier']}',
+                hasSavings ? 'You unlocked scheme benefits on this secondary order' : 'Secondary Order $orderNo sent to ${res['supplier']}',
                 style: const TextStyle(fontSize: 12.5, color: secondaryTextColor),
               ),
               if (isReplayed) ...[

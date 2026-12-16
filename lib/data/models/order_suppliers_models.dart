@@ -92,10 +92,10 @@ class DistributorItem {
   factory DistributorItem.fromJson(Map<String, dynamic> json) {
     return DistributorItem(
       distributorUuid: json['distributorUuid']?.toString() ?? json['id']?.toString() ?? '',
-      distributorCode: json['distributorCode']?.toString(),
-      name: json['name']?.toString() ?? 'Supplier',
+      distributorCode: json['distributorCode']?.toString() ?? json['code']?.toString(),
+      name: json['name']?.toString() ?? json['firmName']?.toString() ?? 'Supplier',
       address: json['address'] != null ? DistributorAddress.fromJson(json['address']) : null,
-      mobile: json['mobile']?.toString(),
+      mobile: json['mobile']?.toString() ?? json['phone']?.toString() ?? json['contactNumber']?.toString(),
       status: json['status']?.toString() ?? 'ACTIVE',
       defaultBranch: json['defaultBranch'] != null
           ? DefaultBranchInfo.fromJson(json['defaultBranch'])
@@ -104,22 +104,58 @@ class DistributorItem {
       regionMatch: json['regionMatch'] as bool? ?? true,
     );
   }
+
+  bool get isDisabled => defaultBranch == null || status?.toUpperCase() != 'ACTIVE';
+
+  String get disabledReason {
+    if (status?.toUpperCase() != 'ACTIVE') return 'Inactive Supplier';
+    if (defaultBranch == null) return 'Default Branch Required';
+    return 'Unavailable';
+  }
+
+  String get displayAddress {
+    if (address != null && address!.displayAddress != 'Address Not Available') {
+      return address!.displayAddress;
+    }
+    return 'Address Not Available';
+  }
 }
 
 class DistributorAddress {
   final String? line1;
+  final String? line2;
+  final String? area;
+  final String? city;
+  final String? state;
   final String? postalCode;
 
   DistributorAddress({
     this.line1,
+    this.line2,
+    this.area,
+    this.city,
+    this.state,
     this.postalCode,
   });
 
   factory DistributorAddress.fromJson(Map<String, dynamic> json) {
     return DistributorAddress(
-      line1: json['line1']?.toString(),
-      postalCode: json['postalCode']?.toString(),
+      line1: json['line1']?.toString() ?? json['addressLine1']?.toString() ?? json['street']?.toString(),
+      line2: json['line2']?.toString() ?? json['addressLine2']?.toString(),
+      area: json['area']?.toString() ?? json['locality']?.toString(),
+      city: json['city']?.toString() ?? json['district']?.toString(),
+      state: json['state']?.toString(),
+      postalCode: json['postalCode']?.toString() ?? json['pinCode']?.toString() ?? json['pincode']?.toString(),
     );
+  }
+
+  String get displayAddress {
+    final parts = [line1, line2, area, city, state, postalCode]
+        .where((s) => s != null && s.trim().isNotEmpty)
+        .map((s) => s!.trim())
+        .toList();
+    if (parts.isNotEmpty) return parts.join(', ');
+    return 'Address Not Available';
   }
 }
 

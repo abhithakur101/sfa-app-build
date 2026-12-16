@@ -563,6 +563,11 @@ class VisitApiService {
           ? Map<String, dynamic>.from(jsonDecode(data))
           : Map<String, dynamic>.from(data);
 
+      if (kDebugMode) {
+        print("GET $endpoint query: $queryParams");
+        print("GET $endpoint Response (${response.statusCode}): ${jsonEncode(json)}");
+      }
+
       return OrderSuppliersResponse.fromJson(json);
     } on DioException catch (e) {
       if (kDebugMode) {
