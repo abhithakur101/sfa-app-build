@@ -149,6 +149,8 @@ class LoginViewModel extends GetxController {
         Get.offAllNamed(
           RoutesName.reset_password_view,
           arguments: {
+            'flow': 'change_password',
+            'oldPassword': password,
             'resetToken': user.accessToken,
             'identifier': user.username,
           },

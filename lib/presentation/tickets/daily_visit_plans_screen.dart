@@ -331,17 +331,24 @@ class DailyVisitPlansScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 ...plan.customers.map(
                   (customer) => Padding(
-                    padding: const EdgeInsets.only(left: 22, top: 3, bottom: 3),
+                    padding: const EdgeInsets.only(left: 22, top: 4, bottom: 4),
                     child: Row(
                       children: [
+                        _buildCustomerTypeBadge(
+                            customer.customerTypeCode, customer.customerTypeLabel),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            customer.role,
+                            customer.name.isNotEmpty && customer.name != 'Not Available'
+                                ? customer.name
+                                : customer.customerTypeLabel,
                             style: const TextStyle(
                               color: primaryDarkBlue,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w500,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         Text(
@@ -396,6 +403,42 @@ class DailyVisitPlansScreen extends StatelessWidget {
           ),
           const SizedBox(height: 40),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCustomerTypeBadge(String code, String label) {
+    Color bg;
+    Color fg;
+    switch (code.toUpperCase()) {
+      case 'DISTRIBUTOR':
+        bg = const Color(0xFFF3E8FF);
+        fg = const Color(0xFF7E22CE);
+        break;
+      case 'MECHANIC':
+        bg = const Color(0xFFFEF3C7);
+        fg = const Color(0xFFB45309);
+        break;
+      case 'RETAILER':
+      default:
+        bg = const Color(0xFFE0F2FE);
+        fg = const Color(0xFF0369A1);
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.bold,
+          color: fg,
+        ),
       ),
     );
   }

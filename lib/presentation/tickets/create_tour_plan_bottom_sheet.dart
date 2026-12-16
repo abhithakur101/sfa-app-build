@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'create_tour_plan_viewmodel.dart';
@@ -50,16 +49,20 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             ),
 
             // Header Title
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  'Create Expenses And Claim',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: primaryNavy,
+                child: Obx(
+                  () => Text(
+                    viewModel.isResubmitMode.value
+                        ? 'Resubmit Expense Claim'
+                        : 'Create Expenses And Claim',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: primaryNavy,
+                    ),
                   ),
                 ),
               ),
@@ -143,7 +146,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                                     viewModel.endDate.value != null &&
                                     viewModel.endDate.value!.isBefore(viewModel.startDate.value!)
                                 ? 'End date must be on or after start date'
-                                : 'Required',
+                                : 'Required (Max ${viewModel.maxClaimDays} days)',
                             style: const TextStyle(color: errorRed, fontSize: 11),
                           ),
                         );
@@ -161,56 +164,110 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                       () => Column(
                         children: viewModel.selectedExpenseTypeIds.map((id) {
                           final def = CreateTourPlanViewModel.allCategoryDefinitions
-                              .firstWhere((c) => c.id == id);
-                          return _buildCategorySectionCard(context, viewModel, def);
+                              .firstWhere((c) => c.id == id,
+                                  orElse: () => ExpenseCategoryDefinition(
+                                        id: id,
+                                        title: id.replaceAll('_', ' '),
+                                        icon: Icons.receipt_long_rounded,
+                                      ));
+                          return _CategorySectionCardWidget(def: def, viewModel: viewModel);
                         }).toList(),
                       ),
                     ),
 
-                    ///////remover from sagar panse /////
-
-                    // Place to Visit Section
-
+                    // Place to Visit / Location Section
+                    _buildLabel('Location / Places to Visit'),
                     const SizedBox(height: 6),
                     Obx(
                       () => Column(
                         children: List.generate(viewModel.placesToVisit.length, (index) {
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8),
-                            child: _PlaceInputRow(
-                              index: index,
-                              initialValue: viewModel.placesToVisit[index],
-                              onChanged: (val) => viewModel.updatePlace(index, val),
-                              onRemove: () => viewModel.removePlace(index),
-                              showRemove: viewModel.placesToVisit.length > 1,
-                              isError: viewModel.placeError.value &&
-                                  viewModel.placesToVisit[index].trim().isEmpty,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    initialValue: viewModel.placesToVisit[index],
+                                    onChanged: (val) => viewModel.updatePlace(index, val),
+                                    style: const TextStyle(fontSize: 13, color: primaryNavy),
+                                    decoration: InputDecoration(
+                                      hintText: 'Place / Location name',
+                                      hintStyle: const TextStyle(
+                                          color: secondaryTextColor, fontSize: 12.5),
+                                      fillColor: fieldBgColor,
+                                      filled: true,
+                                      isDense: true,
+                                      contentPadding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 10),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: const BorderSide(color: cardBorderColor),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: const BorderSide(color: cardBorderColor),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: const BorderSide(color: primaryBlue),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (viewModel.placesToVisit.length > 1) ...[
+                                  const SizedBox(width: 6),
+                                  InkWell(
+                                    onTap: () => viewModel.removePlace(index),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(4),
+                                      child: Icon(Icons.close_rounded,
+                                          size: 18, color: secondaryTextColor),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           );
                         }),
                       ),
                     ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => viewModel.addPlace(),
+                        icon: const Icon(Icons.add, size: 16, color: primaryBlue),
+                        label: const Text('+ Add Place',
+                            style: TextStyle(
+                                color: primaryBlue,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12)),
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    ),
                     Obx(() {
-                      if (viewModel.placeError.value) {
+                      if (viewModel.locationError.value) {
                         return const Padding(
                           padding: EdgeInsets.only(bottom: 8),
                           child: Text(
-                            'Enter at least one place',
+                            'Enter at least one location / place',
                             style: TextStyle(color: errorRed, fontSize: 11),
                           ),
                         );
                       }
                       return const SizedBox.shrink();
                     }),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
 
                     // Travel Purpose Section
                     _buildLabel('Travel Purpose'),
                     const SizedBox(height: 6),
                     Obx(
-                      () => TextField(
-                        controller: TextEditingController(text: viewModel.travelPurpose.value)
-                          ..selection = TextSelection.collapsed(offset: viewModel.travelPurpose.value.length),
+                      () => TextFormField(
+                        initialValue: viewModel.travelPurpose.value,
                         onChanged: (val) {
                           viewModel.travelPurpose.value = val;
                           if (val.trim().isNotEmpty) viewModel.purposeError.value = false;
@@ -219,7 +276,8 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                         style: const TextStyle(fontSize: 14, color: primaryNavy),
                         decoration: InputDecoration(
                           hintText: 'Enter travel purpose…',
-                          hintStyle: const TextStyle(color: secondaryTextColor, fontSize: 13),
+                          hintStyle:
+                              const TextStyle(color: secondaryTextColor, fontSize: 13),
                           fillColor: fieldBgColor,
                           filled: true,
                           contentPadding: const EdgeInsets.all(12),
@@ -256,6 +314,44 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                     }),
                     const SizedBox(height: 14),
 
+                    // Policy Exception Selection
+                    Obx(() {
+                      if (viewModel.requiresExceptionSelection.value ||
+                          viewModel.policyExceptionChecked.value) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.amber.shade300),
+                          ),
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                value: viewModel.policyExceptionChecked.value,
+                                onChanged: (val) {
+                                  viewModel.policyExceptionChecked.value = val ?? false;
+                                },
+                                activeColor: primaryBlue,
+                              ),
+                              Expanded(
+                                child: Text(
+                                  'Request Policy Exception (Applicable limits warning)',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.amber.shade900,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    }),
+
                     // Document Attachment Section
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -272,7 +368,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                               children: [
                                 TextSpan(text: '*', style: TextStyle(color: errorRed)),
                                 TextSpan(
-                                  text: ' (Mandatory)',
+                                  text: ' (Mandatory, 1-10 files, max 5 MB)',
                                   style: TextStyle(
                                     fontWeight: FontWeight.normal,
                                     color: secondaryTextColor,
@@ -286,10 +382,12 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                           onTap: () => viewModel.pickDocument(),
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                             child: Row(
                               children: const [
-                                Icon(Icons.insert_drive_file_outlined, size: 16, color: primaryBlue),
+                                Icon(Icons.insert_drive_file_outlined,
+                                    size: 16, color: primaryBlue),
                                 SizedBox(width: 4),
                                 Text(
                                   '+ Upload',
@@ -312,7 +410,8 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                       child: Obx(
                         () => Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 16, horizontal: 12),
                           decoration: BoxDecoration(
                             color: fieldBgColor,
                             borderRadius: BorderRadius.circular(14),
@@ -324,10 +423,11 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                           ),
                           child: Column(
                             children: const [
-                              Icon(Icons.cloud_upload_outlined, size: 30, color: primaryBlue),
+                              Icon(Icons.cloud_upload_outlined,
+                                  size: 30, color: primaryBlue),
                               SizedBox(height: 6),
                               Text(
-                                'Tap to upload bills, tickets or receipts',
+                                'Tap to upload bills, tickets or receipts (JPEG, PNG, PDF)',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -340,7 +440,68 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                       ),
                     ),
 
-                    // Document List
+                    // Existing Documents (in Resubmit Mode)
+                    Obx(() {
+                      if (viewModel.existingDocuments.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Existing Documents',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: secondaryTextColor),
+                            ),
+                            const SizedBox(height: 4),
+                            ...viewModel.existingDocuments.map((doc) {
+                              final isMarked = viewModel.removeDocumentUuids.contains(doc.documentUuid);
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: isMarked ? Colors.red.shade50 : const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: cardBorderColor),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.insert_drive_file_outlined,
+                                        size: 18, color: primaryBlue),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        doc.fileName,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: isMarked ? errorRed : primaryNavy,
+                                          decoration: isMarked ? TextDecoration.lineThrough : null,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    InkWell(
+                                      onTap: () => viewModel.markExistingDocumentForDeletion(doc.documentUuid),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(4),
+                                        child: Icon(Icons.delete_outline_rounded,
+                                            size: 18, color: errorRed),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      );
+                    }),
+
+                    // Newly Attached Documents List
                     Obx(() {
                       if (viewModel.attachedFiles.isEmpty) {
                         return viewModel.documentError.value
@@ -369,7 +530,8 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
 
                             return Container(
                               margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(12),
@@ -400,14 +562,6 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  InkWell(
-                                    onTap: () => _previewFile(context, file, sizeKb),
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(4),
-                                      child: Icon(Icons.visibility_outlined,
-                                          size: 16, color: primaryBlue),
-                                    ),
-                                  ),
                                   InkWell(
                                     onTap: () => viewModel.removeDocumentAt(index),
                                     child: const Padding(
@@ -474,18 +628,35 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                     child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: () => viewModel.createPlan(),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryNavy,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                  Obx(
+                    () => ElevatedButton(
+                      onPressed: viewModel.isSubmitting.value
+                          ? null
+                          : () => viewModel.createPlan(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryNavy,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                      child: viewModel.isSubmitting.value
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              viewModel.isResubmitMode.value ? 'Resubmit' : 'Submit',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
                     ),
-                    child: const Text('Submit', style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -496,7 +667,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     );
   }
 
-  // --- Sub-Widgets ---
+  // Sub-Widgets
   Widget _buildLabel(String title, {bool isRequired = true}) {
     return RichText(
       text: TextSpan(
@@ -574,8 +745,9 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     );
   }
 
-  // --- Expense Type Multi-Select Dropdown ---
-  Widget _buildExpenseTypeDropdown(BuildContext context, CreateTourPlanViewModel viewModel) {
+  // Expense Type Dropdown
+  Widget _buildExpenseTypeDropdown(
+      BuildContext context, CreateTourPlanViewModel viewModel) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -668,17 +840,22 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                     return InkWell(
                       onTap: () => viewModel.toggleExpenseTypeById(cat.id),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         decoration: const BoxDecoration(
-                          border: Border(bottom: BorderSide(color: cardBorderColor, width: 0.5)),
+                          border: Border(
+                              bottom: BorderSide(
+                                  color: cardBorderColor, width: 0.5)),
                         ),
                         child: Row(
                           children: [
                             Checkbox(
                               value: isChecked,
-                              onChanged: (_) => viewModel.toggleExpenseTypeById(cat.id),
+                              onChanged: (_) =>
+                                  viewModel.toggleExpenseTypeById(cat.id),
                               activeColor: primaryBlue,
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
                               visualDensity: VisualDensity.compact,
                             ),
                             const SizedBox(width: 8),
@@ -715,7 +892,8 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    child: const Text('Done', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: const Text('Done',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
@@ -744,7 +922,12 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
               runSpacing: 6,
               children: viewModel.selectedExpenseTypeIds.map((id) {
                 final def = CreateTourPlanViewModel.allCategoryDefinitions
-                    .firstWhere((c) => c.id == id);
+                    .firstWhere((c) => c.id == id,
+                        orElse: () => ExpenseCategoryDefinition(
+                              id: id,
+                              title: id.replaceAll('_', ' '),
+                              icon: Icons.receipt_long_rounded,
+                            ));
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
@@ -771,7 +954,8 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                             color: primaryBlue.withAlpha(30),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.close_rounded, size: 12, color: primaryBlue),
+                          child: const Icon(Icons.close_rounded,
+                              size: 12, color: primaryBlue),
                         ),
                       ),
                     ],
@@ -784,19 +968,26 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
       ],
     );
   }
+}
 
-  // --- Category Section Card Builder ---
-  Widget _buildCategorySectionCard(
-    BuildContext context,
-    CreateTourPlanViewModel viewModel,
-    ExpenseCategoryDefinition def,
-  ) {
+// Extracted Category Section Card as a separate StatelessWidget
+class _CategorySectionCardWidget extends StatelessWidget {
+  final ExpenseCategoryDefinition def;
+  final CreateTourPlanViewModel viewModel;
+
+  const _CategorySectionCardWidget({
+    required this.def,
+    required this.viewModel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cardBorderColor),
+        border: Border.all(color: CreateTourPlanBottomSheet.cardBorderColor),
       ),
       child: Column(
         children: [
@@ -807,7 +998,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: softBlue,
+                color: CreateTourPlanBottomSheet.softBlue,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -816,7 +1007,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                     width: 30,
                     height: 30,
                     decoration: BoxDecoration(
-                      color: primaryBlue,
+                      color: CreateTourPlanBottomSheet.primaryBlue,
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: Icon(def.icon, size: 16, color: Colors.white),
@@ -827,7 +1018,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: primaryNavy,
+                      color: CreateTourPlanBottomSheet.primaryNavy,
                     ),
                   ),
                   const Spacer(),
@@ -841,21 +1032,21 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: primaryBlue,
+                                color: CreateTourPlanBottomSheet.primaryBlue,
                               ),
                             ),
                           )
                         : const SizedBox.shrink();
                   }),
                   Obx(() {
-                    final hasErr = viewModel.sectionErrorState[def.id]?.value ?? false;
+                    final hasErr = viewModel.hasSectionError(def.id);
                     return hasErr
                         ? Container(
                             margin: const EdgeInsets.only(right: 6),
                             width: 18,
                             height: 18,
                             decoration: const BoxDecoration(
-                              color: errorRed,
+                              color: CreateTourPlanBottomSheet.errorRed,
                               shape: BoxShape.circle,
                             ),
                             alignment: Alignment.center,
@@ -871,12 +1062,12 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                         : const SizedBox.shrink();
                   }),
                   Obx(() {
-                    final isExpanded = viewModel.sectionExpandedState[def.id]?.value ?? true;
+                    final isExpanded = viewModel.isSectionExpanded(def.id);
                     return Icon(
                       isExpanded
                           ? Icons.keyboard_arrow_up_rounded
                           : Icons.keyboard_arrow_down_rounded,
-                      color: secondaryTextColor,
+                      color: CreateTourPlanBottomSheet.secondaryTextColor,
                     );
                   }),
                 ],
@@ -886,71 +1077,89 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
 
           // Body Form Fields
           Obx(() {
-            final isExpanded = viewModel.sectionExpandedState[def.id]?.value ?? true;
+            final isExpanded = viewModel.isSectionExpanded(def.id);
             if (!isExpanded) return const SizedBox.shrink();
 
-            return Padding(
-              padding: const EdgeInsets.all(12),
-              child: _buildCategoryFormBody(context, viewModel, def.id),
+            return _CategoryFormBodyWidget(
+              categoryId: def.id,
+              viewModel: viewModel,
             );
           }),
         ],
       ),
     );
   }
+}
 
-  // --- Category Specific Forms ---
-  Widget _buildCategoryFormBody(
-    BuildContext context,
-    CreateTourPlanViewModel viewModel,
-    String categoryId,
-  ) {
-    switch (categoryId) {
-      case 'travel':
+// Extracted Category Form Body as a separate StatelessWidget
+class _CategoryFormBodyWidget extends StatelessWidget {
+  final String categoryId;
+  final CreateTourPlanViewModel viewModel;
+
+  const _CategoryFormBodyWidget({
+    required this.categoryId,
+    required this.viewModel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    switch (categoryId.toUpperCase()) {
+      case 'TRAVEL':
         return _buildTravelForm(context, viewModel);
-      case 'lodging':
+      case 'LODGING':
         return _buildLodgingForm(context, viewModel);
-      case 'food':
+      case 'FOOD_MEAL':
+      case 'FOOD':
         return _buildFoodForm(context, viewModel);
-      case 'da':
+      case 'DAILY_ALLOWANCE':
+      case 'DA':
         return _buildDailyAllowanceForm(context, viewModel);
-      case 'fuel':
+      case 'FUEL':
         return _buildFuelForm(context, viewModel);
-      case 'local':
+      case 'LOCAL_CONVEYANCE':
+      case 'LOCAL':
         return _buildLocalConveyanceForm(context, viewModel);
-      case 'other':
+      case 'OTHER':
         return _buildOtherExpensesForm(context, viewModel);
       default:
         return const SizedBox.shrink();
     }
   }
 
-  // 1. Travel Form
-  Widget _buildTravelForm(BuildContext context, CreateTourPlanViewModel viewModel) {
+  Widget _buildTravelForm(
+      BuildContext context, CreateTourPlanViewModel viewModel) {
     final d = viewModel.travelData;
     return Column(
       children: [
         Row(
           children: [
             Expanded(
-              child: _buildDropdownField(
-                label: 'Travel Mode',
-                value: d.mode.value,
-                options: const ["Flight", "Train", "Bus", "Taxi / Cab", "Personal Vehicle", "Other"],
-                onChanged: (val) => d.mode.value = val ?? '',
+              child: Obx(
+                () => _buildDropdownField(
+                  label: 'Travel Mode',
+                  value: d.mode.value,
+                  options: viewModel.travelModesList,
+                  onChanged: (val) => d.mode.value = val ?? '',
+                ),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _buildDropdownField(
-                label: 'Travel Class',
-                isRequired: false,
-                value: d.travelClass.value,
-                options: const [
-                  "Economy", "Premium Economy", "Business", "Sleeper",
-                  "AC 3 Tier", "AC 2 Tier", "Chair Car", "Not applicable"
-                ],
-                onChanged: (val) => d.travelClass.value = val ?? '',
+              child: Obx(
+                () => _buildDropdownField(
+                  label: 'Travel Class',
+                  isRequired: false,
+                  value: d.travelClass.value,
+                  options: viewModel.travelClassesList,
+                  onChanged: (val) => d.travelClass.value = val ?? '',
+                ),
               ),
             ),
           ],
@@ -1015,8 +1224,8 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     );
   }
 
-  // 2. Lodging Form
-  Widget _buildLodgingForm(BuildContext context, CreateTourPlanViewModel viewModel) {
+  Widget _buildLodgingForm(
+      BuildContext context, CreateTourPlanViewModel viewModel) {
     final d = viewModel.lodgingData;
     return Column(
       children: [
@@ -1039,11 +1248,13 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _buildDropdownField(
-                label: 'Room Type',
-                value: d.roomType.value,
-                options: const ["Single", "Double", "Deluxe", "Suite", "Dormitory"],
-                onChanged: (val) => d.roomType.value = val ?? '',
+              child: Obx(
+                () => _buildDropdownField(
+                  label: 'Room Type',
+                  value: d.roomType.value,
+                  options: viewModel.roomTypesList,
+                  onChanged: (val) => d.roomType.value = val ?? '',
+                ),
               ),
             ),
           ],
@@ -1058,7 +1269,8 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                   label: 'Check-in Date',
                   date: d.checkInDate.value,
                   viewModel: viewModel,
-                  onTap: () => viewModel.selectBoundedDate(context, d.checkInDate),
+                  onTap: () =>
+                      viewModel.selectBoundedDate(context, d.checkInDate),
                 ),
               ),
             ),
@@ -1088,7 +1300,9 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
               child: Obx(
                 () => _buildCalcDisplayField(
                   label: 'Number of Nights',
-                  value: d.nights > 0 ? '${d.nights} Night${d.nights > 1 ? 's' : ''}' : 'Auto-calculated',
+                  value: d.nights > 0
+                      ? '${d.nights} Night${d.nights > 1 ? 's' : ''}'
+                      : 'Auto-calculated',
                 ),
               ),
             ),
@@ -1108,19 +1322,21 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     );
   }
 
-  // 3. Food Form
-  Widget _buildFoodForm(BuildContext context, CreateTourPlanViewModel viewModel) {
+  Widget _buildFoodForm(
+      BuildContext context, CreateTourPlanViewModel viewModel) {
     final d = viewModel.foodData;
     return Column(
       children: [
         Row(
           children: [
             Expanded(
-              child: _buildDropdownField(
-                label: 'Meal Type',
-                value: d.mealType.value,
-                options: const ["Breakfast", "Lunch", "Dinner"],
-                onChanged: (val) => d.mealType.value = val ?? '',
+              child: Obx(
+                () => _buildDropdownField(
+                  label: 'Meal Type',
+                  value: d.mealType.value,
+                  options: viewModel.mealTypesList,
+                  onChanged: (val) => d.mealType.value = val ?? '',
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -1143,7 +1359,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             Expanded(
               child: _buildInputField(
                 label: 'Number of Meals',
-                hint: '0',
+                hint: '1',
                 keyboardType: TextInputType.number,
                 initialValue: d.numberOfMeals.value,
                 onChanged: (val) => d.numberOfMeals.value = val,
@@ -1165,8 +1381,8 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     );
   }
 
-  // 4. Daily Allowance Form
-  Widget _buildDailyAllowanceForm(BuildContext context, CreateTourPlanViewModel viewModel) {
+  Widget _buildDailyAllowanceForm(
+      BuildContext context, CreateTourPlanViewModel viewModel) {
     final d = viewModel.daData;
     return Column(
       children: [
@@ -1209,14 +1425,16 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
               child: Obx(
                 () => _buildCalcDisplayField(
                   label: 'Number of Days',
-                  value: d.days > 0 ? '${d.days} Day${d.days > 1 ? 's' : ''}' : 'Auto-calculated',
+                  value: d.days > 0
+                      ? '${d.days} Day${d.days > 1 ? 's' : ''}'
+                      : 'Auto-calculated',
                 ),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _buildInputField(
-                label: 'Daily Allowance (₹ / day)',
+                label: 'Daily Rate (₹ / day)',
                 hint: '0',
                 keyboardType: TextInputType.number,
                 initialValue: d.ratePerDay.value,
@@ -1247,19 +1465,21 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     );
   }
 
-  // 5. Fuel Form
-  Widget _buildFuelForm(BuildContext context, CreateTourPlanViewModel viewModel) {
+  Widget _buildFuelForm(
+      BuildContext context, CreateTourPlanViewModel viewModel) {
     final d = viewModel.fuelData;
     return Column(
       children: [
         Row(
           children: [
             Expanded(
-              child: _buildDropdownField(
-                label: 'Vehicle Type',
-                value: d.vehicleType.value,
-                options: const ["Two Wheeler", "Four Wheeler"],
-                onChanged: (val) => d.vehicleType.value = val ?? '',
+              child: Obx(
+                () => _buildDropdownField(
+                  label: 'Vehicle Type',
+                  value: d.vehicleType.value,
+                  options: viewModel.vehicleTypesList,
+                  onChanged: (val) => d.vehicleType.value = val ?? '',
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -1277,11 +1497,13 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _buildDropdownField(
-                label: 'Fuel Type',
-                value: d.fuelType.value,
-                options: const ["Petrol", "Diesel", "CNG", "EV Charging"],
-                onChanged: (val) => d.fuelType.value = val ?? '',
+              child: Obx(
+                () => _buildDropdownField(
+                  label: 'Fuel Type',
+                  value: d.fuelType.value,
+                  options: viewModel.fuelTypesList,
+                  onChanged: (val) => d.fuelType.value = val ?? '',
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -1313,7 +1535,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: _buildInputField(
-                label: 'Rate per Litre / Unit (₹)',
+                label: 'Rate per Unit (₹)',
                 hint: '0',
                 keyboardType: TextInputType.number,
                 initialValue: d.ratePerUnit.value,
@@ -1335,19 +1557,21 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     );
   }
 
-  // 6. Local Conveyance Form
-  Widget _buildLocalConveyanceForm(BuildContext context, CreateTourPlanViewModel viewModel) {
+  Widget _buildLocalConveyanceForm(
+      BuildContext context, CreateTourPlanViewModel viewModel) {
     final d = viewModel.localData;
     return Column(
       children: [
         Row(
           children: [
             Expanded(
-              child: _buildDropdownField(
-                label: 'Travel Mode',
-                value: d.mode.value,
-                options: const ["Auto", "Taxi", "Bus", "Metro", "Other"],
-                onChanged: (val) => d.mode.value = val ?? '',
+              child: Obx(
+                () => _buildDropdownField(
+                  label: 'Travel Mode',
+                  value: d.mode.value,
+                  options: viewModel.travelModesList,
+                  onChanged: (val) => d.mode.value = val ?? '',
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -1398,13 +1622,13 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     );
   }
 
-  // 7. Other Expenses Form
-  Widget _buildOtherExpensesForm(BuildContext context, CreateTourPlanViewModel viewModel) {
+  Widget _buildOtherExpensesForm(
+      BuildContext context, CreateTourPlanViewModel viewModel) {
     final d = viewModel.otherData;
     return Column(
       children: [
         _buildInputField(
-          label: 'Expense Title',
+          label: 'Expense Title (Max 150 chars)',
           hint: 'Expense Title',
           initialValue: d.title.value,
           onChanged: (val) => d.title.value = val,
@@ -1437,7 +1661,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         _buildInputField(
-          label: 'Description / Purpose',
+          label: 'Description / Purpose (Max 500 chars)',
           hint: 'Enter description / purpose…',
           maxLines: 2,
           initialValue: d.description.value,
@@ -1447,7 +1671,6 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     );
   }
 
-  // --- Utility Input Building Helpers ---
   Widget _buildInputField({
     required String label,
     required String hint,
@@ -1467,25 +1690,30 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
           onChanged: onChanged,
           keyboardType: keyboardType,
           maxLines: maxLines,
-          style: const TextStyle(fontSize: 13, color: primaryNavy),
+          style: const TextStyle(
+              fontSize: 13, color: CreateTourPlanBottomSheet.primaryNavy),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: secondaryTextColor, fontSize: 12.5),
-            fillColor: fieldBgColor,
+            hintStyle: const TextStyle(
+                color: CreateTourPlanBottomSheet.secondaryTextColor, fontSize: 12.5),
+            fillColor: CreateTourPlanBottomSheet.fieldBgColor,
             filled: true,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: cardBorderColor),
+              borderSide:
+                  const BorderSide(color: CreateTourPlanBottomSheet.cardBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: cardBorderColor),
+              borderSide:
+                  const BorderSide(color: CreateTourPlanBottomSheet.cardBorderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: primaryBlue),
+              borderSide:
+                  const BorderSide(color: CreateTourPlanBottomSheet.primaryBlue),
             ),
           ),
         ),
@@ -1500,6 +1728,10 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
     required ValueChanged<String?> onChanged,
     bool isRequired = true,
   }) {
+    final cleanValue = value.trim();
+    final hasVal =
+        options.any((opt) => opt.toUpperCase() == cleanValue.toUpperCase());
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1507,13 +1739,18 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
         const SizedBox(height: 4),
         DropdownButtonFormField<String>(
           isExpanded: true,
-          initialValue: value.isNotEmpty ? value : null,
+          initialValue: hasVal
+              ? options.firstWhere(
+                  (opt) => opt.toUpperCase() == cleanValue.toUpperCase())
+              : null,
           items: options
               .map((opt) => DropdownMenuItem(
                     value: opt,
                     child: Text(
-                      opt,
-                      style: const TextStyle(fontSize: 12.5, color: primaryNavy),
+                      opt.replaceAll('_', ' '),
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          color: CreateTourPlanBottomSheet.primaryNavy),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 1,
                     ),
@@ -1521,24 +1758,30 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
               .toList(),
           onChanged: onChanged,
           isDense: true,
-          style: const TextStyle(fontSize: 12.5, color: primaryNavy),
+          style: const TextStyle(
+              fontSize: 12.5, color: CreateTourPlanBottomSheet.primaryNavy),
           decoration: InputDecoration(
             hintText: 'Select',
-            hintStyle: const TextStyle(color: secondaryTextColor, fontSize: 12),
-            fillColor: fieldBgColor,
+            hintStyle: const TextStyle(
+                color: CreateTourPlanBottomSheet.secondaryTextColor, fontSize: 12),
+            fillColor: CreateTourPlanBottomSheet.fieldBgColor,
             filled: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: cardBorderColor),
+              borderSide:
+                  const BorderSide(color: CreateTourPlanBottomSheet.cardBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: cardBorderColor),
+              borderSide:
+                  const BorderSide(color: CreateTourPlanBottomSheet.cardBorderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: primaryBlue),
+              borderSide:
+                  const BorderSide(color: CreateTourPlanBottomSheet.primaryBlue),
             ),
           ),
         ),
@@ -1566,9 +1809,10 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             decoration: BoxDecoration(
-              color: fieldBgColor,
+              color: CreateTourPlanBottomSheet.fieldBgColor,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: cardBorderColor),
+              border:
+                  Border.all(color: CreateTourPlanBottomSheet.cardBorderColor),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1578,15 +1822,19 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                     text,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: date != null ? primaryNavy : secondaryTextColor,
-                      fontWeight: date != null ? FontWeight.w600 : FontWeight.normal,
+                      color: date != null
+                          ? CreateTourPlanBottomSheet.primaryNavy
+                          : CreateTourPlanBottomSheet.secondaryTextColor,
+                      fontWeight:
+                          date != null ? FontWeight.w600 : FontWeight.normal,
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(Icons.calendar_today_outlined, size: 14, color: primaryBlue),
+                const Icon(Icons.calendar_today_outlined,
+                    size: 14, color: CreateTourPlanBottomSheet.primaryBlue),
               ],
             ),
           ),
@@ -1608,16 +1856,18 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
-            color: softBlue,
+            color: CreateTourPlanBottomSheet.softBlue,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: primaryBlue.withAlpha(80), style: BorderStyle.solid),
+            border: Border.all(
+                color: CreateTourPlanBottomSheet.primaryBlue.withAlpha(80),
+                style: BorderStyle.solid),
           ),
           child: Text(
             value,
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,
-              color: primaryBlue,
+              color: CreateTourPlanBottomSheet.primaryBlue,
             ),
           ),
         ),
@@ -1632,147 +1882,16 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
         style: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.bold,
-          color: primaryNavy,
+          color: CreateTourPlanBottomSheet.primaryNavy,
         ),
         children: isRequired
-            ? const [TextSpan(text: ' *', style: TextStyle(color: errorRed))]
+            ? const [
+                TextSpan(
+                    text: ' *',
+                    style: TextStyle(color: CreateTourPlanBottomSheet.errorRed))
+              ]
             : [],
       ),
     );
-  }
-
-  void _previewFile(BuildContext context, PlatformFile file, int sizeKb) {
-    final ext = file.extension?.toLowerCase() ?? '';
-    final isImage = ['jpg', 'jpeg', 'png'].contains(ext);
-
-    Get.dialog(
-      Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      file.name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: primaryNavy,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Get.back(),
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                  ),
-                ],
-              ),
-              Text(
-                'Size: $sizeKb KB | Format: ${ext.toUpperCase()}',
-                style: const TextStyle(fontSize: 12, color: secondaryTextColor),
-              ),
-              const SizedBox(height: 12),
-              if (isImage && file.path != null && File(file.path!).existsSync())
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 250),
-                    child: Image.file(
-                      File(file.path!),
-                      width: double.infinity,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                )
-              else
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: softBlue,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    children: const [
-                      Icon(Icons.picture_as_pdf_rounded, size: 44, color: primaryBlue),
-                      SizedBox(height: 8),
-                      Text(
-                        'Document Preview Ready',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: primaryNavy),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Get.back(),
-                  child: const Text('Close', style: TextStyle(color: primaryBlue, fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaceInputRow extends StatefulWidget {
-  final int index;
-  final String initialValue;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onRemove;
-  final bool showRemove;
-  final bool isError;
-
-  const _PlaceInputRow({
-    required this.index,
-    required this.initialValue,
-    required this.onChanged,
-    required this.onRemove,
-    required this.showRemove,
-    this.isError = false,
-  });
-
-  @override
-  State<_PlaceInputRow> createState() => _PlaceInputRowState();
-}
-
-class _PlaceInputRowState extends State<_PlaceInputRow> {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialValue);
-  }
-
-  @override
-  void didUpdateWidget(covariant _PlaceInputRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.initialValue != _controller.text) {
-      _controller.text = widget.initialValue;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container();
   }
 }

@@ -79,6 +79,16 @@ import 'package:flutter_practice_sr_level/presentation/my_performance/my_perform
 import 'package:flutter_practice_sr_level/presentation/my_performance/my_performance_viewmodel.dart';
 import 'package:flutter_practice_sr_level/presentation/expense_claim/expense_claim_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/expense_claim/expense_claim_viewmodel.dart';
+import 'package:flutter_practice_sr_level/data/datasource/remote/expense_api_service.dart';
+import 'package:flutter_practice_sr_level/data/repositories/expense_repository_impl.dart';
+import 'package:flutter_practice_sr_level/domain/repositories/expense_repository.dart';
+import 'package:flutter_practice_sr_level/data/datasource/remote/primary_order_api_service.dart';
+import 'package:flutter_practice_sr_level/data/repositories/primary_order_repository_impl.dart';
+import 'package:flutter_practice_sr_level/domain/repositories/primary_order_repository.dart';
+import 'package:flutter_practice_sr_level/presentation/order/primary_order_controller.dart';
+import 'package:flutter_practice_sr_level/presentation/order/take_primary_order_screen.dart';
+import 'package:flutter_practice_sr_level/presentation/order/primary_order_list_screen.dart';
+import 'package:flutter_practice_sr_level/presentation/order/primary_order_detail_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/help_support/help_support_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/help_support/help_support_viewmodel.dart';
 import 'package:flutter_practice_sr_level/presentation/profile/profile_screen.dart';
@@ -457,6 +467,13 @@ class AppRoutes {
       name: RoutesName.expense_claim_view,
       page: () => const ExpenseClaimScreen(),
       binding: BindingsBuilder(() {
+        if (!Get.isRegistered<ExpenseApiService>()) {
+          Get.lazyPut(() => ExpenseApiService());
+        }
+        if (!Get.isRegistered<ExpenseRepository>()) {
+          Get.lazyPut<ExpenseRepository>(
+              () => ExpenseRepositoryImpl(Get.find<ExpenseApiService>()));
+        }
         Get.lazyPut(() => ExpenseClaimViewModel());
       }),
     ),
@@ -472,6 +489,48 @@ class AppRoutes {
       page: () => const ProfileScreen(),
       binding: BindingsBuilder(() {
         Get.lazyPut(() => ProfileViewModel());
+      }),
+    ),
+    GetPage(
+      name: RoutesName.take_primary_order_view,
+      page: () => const TakePrimaryOrderScreen(),
+      binding: BindingsBuilder(() {
+        if (!Get.isRegistered<PrimaryOrderApiService>()) {
+          Get.lazyPut(() => PrimaryOrderApiService());
+        }
+        if (!Get.isRegistered<PrimaryOrderRepository>()) {
+          Get.lazyPut<PrimaryOrderRepository>(
+              () => PrimaryOrderRepositoryImpl(Get.find<PrimaryOrderApiService>()));
+        }
+        Get.lazyPut(() => PrimaryOrderController());
+      }),
+    ),
+    GetPage(
+      name: RoutesName.primary_order_list_view,
+      page: () => const PrimaryOrderListScreen(),
+      binding: BindingsBuilder(() {
+        if (!Get.isRegistered<PrimaryOrderApiService>()) {
+          Get.lazyPut(() => PrimaryOrderApiService());
+        }
+        if (!Get.isRegistered<PrimaryOrderRepository>()) {
+          Get.lazyPut<PrimaryOrderRepository>(
+              () => PrimaryOrderRepositoryImpl(Get.find<PrimaryOrderApiService>()));
+        }
+        Get.lazyPut(() => PrimaryOrderListController());
+      }),
+    ),
+    GetPage(
+      name: RoutesName.primary_order_detail_view,
+      page: () => const PrimaryOrderDetailScreen(),
+      binding: BindingsBuilder(() {
+        if (!Get.isRegistered<PrimaryOrderApiService>()) {
+          Get.lazyPut(() => PrimaryOrderApiService());
+        }
+        if (!Get.isRegistered<PrimaryOrderRepository>()) {
+          Get.lazyPut<PrimaryOrderRepository>(
+              () => PrimaryOrderRepositoryImpl(Get.find<PrimaryOrderApiService>()));
+        }
+        Get.lazyPut(() => PrimaryOrderDetailController());
       }),
     ),
     GetPage(

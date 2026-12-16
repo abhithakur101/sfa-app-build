@@ -890,13 +890,23 @@ class CreatePlanScreen extends StatelessWidget {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          shopName,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 14,
-                                            color: txColor,
-                                          ),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                shopName,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 14,
+                                                  color: txColor,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            _buildCustomerTypeBadge(c.customerTypeCode, c.customerTypeLabel),
+                                          ],
                                         ),
                                         Text(
                                           'Code: $code${areaCity.isNotEmpty ? ' · $areaCity' : ''}',
@@ -2014,13 +2024,23 @@ class CreatePlanScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      c.displayShopName,
-                      style: TextStyle(
-                        fontWeight: c.displayShopName == 'Not Available' ? FontWeight.w500 : FontWeight.bold,
-                        fontSize: c.displayShopName == 'Not Available' ? 12.0 : 14.0,
-                        color: c.displayShopName == 'Not Available' ? erColor : txColor,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            c.displayShopName,
+                            style: TextStyle(
+                              fontWeight: c.displayShopName == 'Not Available' ? FontWeight.w500 : FontWeight.bold,
+                              fontSize: c.displayShopName == 'Not Available' ? 12.0 : 14.0,
+                              color: c.displayShopName == 'Not Available' ? erColor : txColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildCustomerTypeBadge(c.customerTypeCode, c.customerTypeLabel),
+                      ],
                     ),
                     Text(
                       'Code: ${c.displayCustomerCode}',
@@ -2089,6 +2109,42 @@ class CreatePlanScreen extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildCustomerTypeBadge(String code, String label) {
+    Color bg;
+    Color fg;
+    switch (code.toUpperCase()) {
+      case 'DISTRIBUTOR':
+        bg = const Color(0xFFF3E8FF);
+        fg = const Color(0xFF7E22CE);
+        break;
+      case 'MECHANIC':
+        bg = const Color(0xFFFEF3C7);
+        fg = const Color(0xFFB45309);
+        break;
+      case 'RETAILER':
+      default:
+        bg = const Color(0xFFE0F2FE);
+        fg = const Color(0xFF0369A1);
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.bold,
+          color: fg,
+        ),
       ),
     );
   }

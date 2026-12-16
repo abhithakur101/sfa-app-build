@@ -74,6 +74,25 @@ class VisitPlanCustomer {
   final bool? photoRequired;
   final Map<String, dynamic>? dataAvailability;
 
+  String get customerTypeCode {
+    final raw = (customerType ?? '').trim().toUpperCase();
+    if (raw.contains('DISTRIBUTOR')) return 'DISTRIBUTOR';
+    if (raw.contains('MECHANIC')) return 'MECHANIC';
+    return 'RETAILER';
+  }
+
+  String get customerTypeLabel {
+    switch (customerTypeCode) {
+      case 'DISTRIBUTOR':
+        return 'Distributor';
+      case 'MECHANIC':
+        return 'Mechanic';
+      case 'RETAILER':
+      default:
+        return 'Retailer';
+    }
+  }
+
   bool get isAlreadyVisited {
     if (alreadyVisited == true) return true;
     if (dataAvailability != null && dataAvailability!['alreadyVisited'] == true) return true;
@@ -127,7 +146,8 @@ class VisitPlanCustomer {
       plannedDates: (json['plannedDates'] as List?)?.map((e) => e.toString()).toList(),
       planUuid: json['planUuid']?.toString() ?? json['planId']?.toString(),
       planStatus: json['planStatus']?.toString(),
-      customerType: json['customerType']?.toString() ??
+      customerType: json['customerTypeCode']?.toString() ??
+          json['customerType']?.toString() ??
           json['type']?.toString() ??
           json['category']?.toString() ??
           json['role']?.toString(),

@@ -26,6 +26,16 @@ class AuthApiService {
     final endTime = DateTime.now();
     final executionTimeMs = endTime.difference(startTime).inMilliseconds;
 
+    final maskedHeaders = Map<String, String>.from(headers);
+    if (maskedHeaders.containsKey('Authorization')) {
+      final auth = maskedHeaders['Authorization']!;
+      if (auth.length > 15) {
+        maskedHeaders['Authorization'] = '${auth.substring(0, 12)}...[MASKED]';
+      } else {
+        maskedHeaders['Authorization'] = 'Bearer [MASKED]';
+      }
+    }
+
     final StringBuffer buffer = StringBuffer();
     buffer.writeln("\n==================================================");
     buffer.writeln(">>> [DEBUG API REQUEST]");
@@ -35,7 +45,7 @@ class AuthApiService {
     if (identifier != null && identifier.isNotEmpty) {
       buffer.writeln("Mobile / Identifier: $identifier");
     }
-    buffer.writeln("Request Headers   : ${jsonEncode(headers)}");
+    buffer.writeln("Request Headers   : ${jsonEncode(maskedHeaders)}");
     buffer.writeln("Request Body      : ${requestBody != null ? jsonEncode(requestBody) : 'N/A'}");
     buffer.writeln("--------------------------------------------------");
 
@@ -485,6 +495,133 @@ class AuthApiService {
           headers: headers,
           requestBody: null,
           identifier: "GetAuthMe",
+          startTime: startTime,
+          response: null,
+          error: e,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> establishPassword(String newPassword) async {
+    final startTime = DateTime.now();
+    final url = "$baseUrl/api/v1/auth/establish-password";
+    final token = SharedPrefsManager.getToken();
+    final headers = <String, String>{
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+      if (token != null && token.isNotEmpty) "Authorization": "Bearer $token",
+    };
+    final body = {
+      "newPassword": newPassword,
+      "confirmPassword": newPassword,
+    };
+
+    http.Response? response;
+    try {
+      response = await http.post(
+        Uri.parse(url),
+        headers: headers,
+        body: jsonEncode(body),
+      );
+
+      _logApiCall(
+        method: "POST",
+        url: url,
+        headers: headers,
+        requestBody: {"newPassword": "[REDACTED]", "confirmPassword": "[REDACTED]"},
+        identifier: "EstablishPassword",
+        startTime: startTime,
+        response: response,
+        error: null,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return;
+      } else {
+        final json = jsonDecode(response.body);
+        final msg = json is Map && json['message'] != null
+            ? json['message'].toString()
+            : "Failed to establish password";
+        throw Exception(msg);
+      }
+    } catch (e) {
+      if (response == null) {
+        _logApiCall(
+          method: "POST",
+          url: url,
+          headers: headers,
+          requestBody: {"newPassword": "[REDACTED]", "confirmPassword": "[REDACTED]"},
+          identifier: "EstablishPassword",
+          startTime: startTime,
+          response: null,
+          error: e,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> changePassword(String newPassword, {String? oldPassword}) async {
+    final startTime = DateTime.now();
+    final url = "$baseUrl/api/v1/auth/change-password";
+    final token = SharedPrefsManager.getToken();
+    final headers = <String, String>{
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+      if (token != null && token.isNotEmpty) "Authorization": "Bearer $token",
+    };
+    final body = {
+      if (oldPassword != null && oldPassword.isNotEmpty) "oldPassword": oldPassword,
+      "newPassword": newPassword,
+      "confirmPassword": newPassword,
+    };
+
+    http.Response? response;
+    try {
+      response = await http.post(
+        Uri.parse(url),
+        headers: headers,
+        body: jsonEncode(body),
+      );
+
+      _logApiCall(
+        method: "POST",
+        url: url,
+        headers: headers,
+        requestBody: {
+          if (oldPassword != null) "oldPassword": "[REDACTED]",
+          "newPassword": "[REDACTED]",
+          "confirmPassword": "[REDACTED]"
+        },
+        identifier: "ChangePassword",
+        startTime: startTime,
+        response: response,
+        error: null,
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return;
+      } else {
+        final json = jsonDecode(response.body);
+        final msg = json is Map && json['message'] != null
+            ? json['message'].toString()
+            : "Failed to change password";
+        throw Exception(msg);
+      }
+    } catch (e) {
+      if (response == null) {
+        _logApiCall(
+          method: "POST",
+          url: url,
+          headers: headers,
+          requestBody: {
+            if (oldPassword != null) "oldPassword": "[REDACTED]",
+            "newPassword": "[REDACTED]",
+            "confirmPassword": "[REDACTED]"
+          },
+          identifier: "ChangePassword",
           startTime: startTime,
           response: null,
           error: e,

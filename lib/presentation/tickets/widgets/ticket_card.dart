@@ -116,16 +116,27 @@ class _TicketCardState extends State<TicketCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: name == 'Not Available' ? 12.5 : 15.0,
-                          fontWeight: name == 'Not Available' ? FontWeight.w500 : FontWeight.bold,
-                          color: name == 'Not Available' ? redColor : inkColor,
-                          height: 1.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name,
+                              style: TextStyle(
+                                fontSize: name == 'Not Available' ? 12.5 : 15.0,
+                                fontWeight: name == 'Not Available' ? FontWeight.w500 : FontWeight.bold,
+                                color: name == 'Not Available' ? redColor : inkColor,
+                                height: 1.2,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          _buildCustomerTypeBadge(
+                            outlet.customerTypeCode,
+                            outlet.customerTypeLabel,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       // Customer ID Badge
@@ -466,6 +477,42 @@ class _TicketCardState extends State<TicketCard> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCustomerTypeBadge(String code, String label) {
+    Color bg;
+    Color fg;
+    switch (code.toUpperCase()) {
+      case 'DISTRIBUTOR':
+        bg = const Color(0xFFF3E8FF);
+        fg = const Color(0xFF7E22CE);
+        break;
+      case 'MECHANIC':
+        bg = const Color(0xFFFEF3C7);
+        fg = const Color(0xFFB45309);
+        break;
+      case 'RETAILER':
+      default:
+        bg = const Color(0xFFE0F2FE);
+        fg = const Color(0xFF0369A1);
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.bold,
+          color: fg,
+        ),
       ),
     );
   }

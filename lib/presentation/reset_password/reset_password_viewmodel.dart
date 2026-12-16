@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_practice_sr_level/domain/usecases/update_password_usecase.dart';
+import 'package:flutter_practice_sr_level/domain/repositories/auth_repository.dart';
 import 'package:flutter_practice_sr_level/routes/route_names.dart';
 
 class ResetPasswordViewModel extends GetxController {
@@ -18,13 +19,19 @@ class ResetPasswordViewModel extends GetxController {
 
   late String resetToken;
   late String identifier;
+  late String flow;
+  String? oldPassword;
 
   @override
   void onInit() {
     super.onInit();
-    final args = Get.arguments as Map<String, dynamic>;
+    final args = (Get.arguments is Map<String, dynamic>)
+        ? Get.arguments as Map<String, dynamic>
+        : <String, dynamic>{};
     resetToken = args['resetToken'] ?? '';
     identifier = args['identifier'] ?? '';
+    flow = args['flow'] ?? 'reset_password';
+    oldPassword = args['oldPassword'];
   }
 
   void togglePasswordVisibility() =>
@@ -60,7 +67,14 @@ class ResetPasswordViewModel extends GetxController {
 
     isLoading.value = true;
     try {
-      await updatePasswordUseCase.execute(resetToken, pass);
+      final authRepo = Get.find<AuthRepository>();
+      if (flow == 'establish_password') {
+        await authRepo.establishPassword(pass);
+      } else if (flow == 'change_password') {
+        await authRepo.changePassword(pass, oldPassword: oldPassword);
+      } else {
+        await updatePasswordUseCase.execute(resetToken, pass);
+      }
       isLoading.value = false;
       isSuccess.value = true;
     } catch (e) {

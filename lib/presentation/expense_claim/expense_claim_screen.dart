@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../data/models/expense_models.dart';
 import 'expense_claim_viewmodel.dart';
 
 class ExpenseClaimScreen extends StatelessWidget {
@@ -12,7 +13,7 @@ class ExpenseClaimScreen extends StatelessWidget {
   static const Color secondaryTextColor = Color(0xFF5B6478);
   static const Color pageBgColor = Color(0xFFF4F3F9);
 
-  // Status Colors matching HTML reference
+  // Status Colors
   static const Color pendingColor = Color(0xFFB45309);
   static const Color pendingBg = Color(0xFFFEF3C7);
 
@@ -53,8 +54,8 @@ class ExpenseClaimScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     const SizedBox(height: 12),
-                    // Search Bar
-                    _buildSearchBar(viewModel),
+                    // Search & Date Filter Bar
+                    _buildSearchBar(context, viewModel),
                     const SizedBox(height: 8),
 
                     // Status Filter Pills
@@ -64,19 +65,54 @@ class ExpenseClaimScreen extends StatelessWidget {
                     // Claims List
                     Expanded(
                       child: Obx(() {
+                        if (viewModel.isLoading.value) {
+                          return const Center(
+                            child: CircularProgressIndicator(color: primaryBlue),
+                          );
+                        }
+
+                        if (viewModel.isError.value && viewModel.claims.isEmpty) {
+                          return _buildErrorState(viewModel);
+                        }
+
                         final claims = viewModel.filteredClaims;
                         if (claims.isEmpty) {
                           return _buildEmptyState(viewModel);
                         }
-                        return ListView.builder(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: claims.length,
-                          itemBuilder: (context, index) {
-                            final claim = claims[index];
-                            return _buildClaimCard(context, claim, viewModel);
-                          },
+
+                        return RefreshIndicator(
+                          onRefresh: () => viewModel.fetchClaims(refresh: true),
+                          color: primaryBlue,
+                          child: NotificationListener<ScrollNotification>(
+                            onNotification: (ScrollNotification scrollInfo) {
+                              if (scrollInfo.metrics.pixels >=
+                                  scrollInfo.metrics.maxScrollExtent - 200) {
+                                viewModel.fetchClaims(refresh: false);
+                              }
+                              return false;
+                            },
+                            child: ListView.builder(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 8),
+                              physics: const AlwaysScrollableScrollPhysics(
+                                  parent: BouncingScrollPhysics()),
+                              itemCount: claims.length +
+                                  (viewModel.isLoadingMore.value ? 1 : 0),
+                              itemBuilder: (context, index) {
+                                if (index == claims.length) {
+                                  return const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 16),
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                          color: primaryBlue, strokeWidth: 2),
+                                    ),
+                                  );
+                                }
+                                final claim = claims[index];
+                                return _buildClaimCard(context, claim, viewModel);
+                              },
+                            ),
+                          ),
                         );
                       }),
                     ),
@@ -240,46 +276,74 @@ class ExpenseClaimScreen extends StatelessWidget {
     );
   }
 
-  // --- 3. Search Bar ---
-  Widget _buildSearchBar(ExpenseClaimViewModel viewModel) {
+  // --- 3. Search Bar & Date Filter ---
+  Widget _buildSearchBar(BuildContext context, ExpenseClaimViewModel viewModel) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: cardBorderColor),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.search_rounded, size: 20, color: primaryBlue),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                onChanged: (val) => viewModel.setSearchQuery(val),
-                style: const TextStyle(fontSize: 13, color: primaryDarkBlue),
-                decoration: const InputDecoration(
-                  hintText: 'Search purpose, place or expense type',
-                  hintStyle: TextStyle(fontSize: 12.5, color: secondaryTextColor),
-                  border: InputBorder.none,
-                  isDense: true,
-                ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cardBorderColor),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.search_rounded, size: 20, color: primaryBlue),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      onChanged: (val) => viewModel.setSearchQuery(val),
+                      style: const TextStyle(fontSize: 13, color: primaryDarkBlue),
+                      decoration: const InputDecoration(
+                        hintText: 'Search purpose, place or claim number',
+                        hintStyle: TextStyle(fontSize: 12.5, color: secondaryTextColor),
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  Obx(() {
+                    if (viewModel.searchQuery.value.isNotEmpty) {
+                      return GestureDetector(
+                        onTap: () => viewModel.setSearchQuery(''),
+                        child: const Icon(Icons.close_rounded,
+                            size: 18, color: secondaryTextColor),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  }),
+                ],
               ),
             ),
-            Obx(() {
-              if (viewModel.searchQuery.value.isNotEmpty) {
-                return GestureDetector(
-                  onTap: () => viewModel.setSearchQuery(''),
-                  child: const Icon(Icons.close_rounded,
-                      size: 18, color: secondaryTextColor),
-                );
-              }
-              return const SizedBox.shrink();
-            }),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          Obx(() {
+            final hasDates = viewModel.fromDate.value != null;
+            return InkWell(
+              onTap: () => _showDateRangePicker(context, viewModel),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: hasDates ? primaryBlue.withAlpha(20) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: hasDates ? primaryBlue : cardBorderColor),
+                ),
+                child: Icon(
+                  Icons.date_range_rounded,
+                  color: hasDates ? primaryBlue : secondaryTextColor,
+                  size: 20,
+                ),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
@@ -348,14 +412,15 @@ class ExpenseClaimScreen extends StatelessWidget {
     );
   }
 
-  // --- 5. Claim Card Layout (HTML Design Reference) ---
+  // --- 5. Claim Card Layout ---
   Widget _buildClaimCard(
     BuildContext context,
-    ClaimModel claim,
+    ExpenseClaimSummaryModel claim,
     ExpenseClaimViewModel viewModel,
   ) {
-    final statusColor = _getStatusColor(claim.status);
-    final statusBg = _getStatusBg(claim.status);
+    final statusColor = _getStatusGroupColor(claim.statusGroup);
+    final statusBg = _getStatusGroupBg(claim.statusGroup);
+    final categorySummary = claim.title ?? (claim.expenseTypes.isNotEmpty ? claim.expenseTypes.join(', ') : 'Travel Claim');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -386,21 +451,37 @@ class ExpenseClaimScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Top Row: Expense Types & Status Badge
+                      // Top Row: Category Summary & Status Badge
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: Text(
-                              claim.expenseTypes.join(', '),
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF14163A),
-                                height: 1.25,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  categorySummary,
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF14163A),
+                                    height: 1.25,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (claim.claimNumber.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    claim.claimNumber,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: secondaryTextColor,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -417,13 +498,13 @@ class ExpenseClaimScreen extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  _getStatusIconData(claim.status),
+                                  _getStatusIconData(claim.statusGroup),
                                   size: 13,
                                   color: statusColor,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  claim.status,
+                                  claim.statusLabel,
                                   style: TextStyle(
                                     color: statusColor,
                                     fontSize: 11.5,
@@ -437,60 +518,75 @@ class ExpenseClaimScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
 
-                      // Row 1: Date Range Badge
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 9, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEEF0FF),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.calendar_today_outlined,
-                              size: 15,
-                              color: primaryBlue,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              claim.dateRange,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: primaryBlue,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-
-                      // Row 2: Places to Visit
+                      // Row 1: Date Range Badge & Total Amount
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Icon(
-                            Icons.location_on_outlined,
-                            size: 16,
-                            color: primaryBlue,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEEF0FF),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 15,
+                                  color: primaryBlue,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  claim.dateRange,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: primaryBlue,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              claim.placesToVisit.join(', '),
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF14163A),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          Text(
+                            "₹${claim.totalAmount.toStringAsFixed(claim.totalAmount.truncateToDouble() == claim.totalAmount ? 0 : 2)}",
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: primaryDarkBlue,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
+
+                      // Row 2: Location
+                      if (claim.location != null && claim.location!.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.location_on_outlined,
+                              size: 16,
+                              color: primaryBlue,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                claim.location!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF14163A),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                      ],
 
                       // Row 3: Travel Purpose
                       Row(
@@ -526,7 +622,7 @@ class ExpenseClaimScreen extends StatelessWidget {
                       const Divider(height: 1, color: cardBorderColor),
                       const SizedBox(height: 6),
 
-                      // Footer Row: Attachments & View Details Action
+                      // Footer Row: Documents Count & View Details
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -539,7 +635,7 @@ class ExpenseClaimScreen extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                '${claim.documents.length} ${claim.documents.length == 1 ? 'document' : 'documents'}',
+                                '${claim.documentCount} ${claim.documentCount == 1 ? 'document' : 'documents'}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: secondaryTextColor,
@@ -548,8 +644,8 @@ class ExpenseClaimScreen extends StatelessWidget {
                             ],
                           ),
                           InkWell(
-                            onTap: () => _showClaimDetailsBottomSheet(
-                                context, claim, viewModel),
+                            onTap: () => _openClaimDetailBottomSheet(
+                                context, claim.claimUuid, viewModel),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 4, vertical: 2),
@@ -587,19 +683,18 @@ class ExpenseClaimScreen extends StatelessWidget {
   }
 
   // --- 6. Claim Details Bottom Sheet ---
-  void _showClaimDetailsBottomSheet(
+  void _openClaimDetailBottomSheet(
     BuildContext context,
-    ClaimModel claim,
+    String claimUuid,
     ExpenseClaimViewModel viewModel,
   ) {
-    final statusColor = _getStatusColor(claim.status);
-    final statusBg = _getStatusBg(claim.status);
+    viewModel.loadClaimDetail(claimUuid);
 
     Get.bottomSheet(
       Container(
         padding: const EdgeInsets.all(16),
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.85,
+          maxHeight: MediaQuery.of(context).size.height * 0.88,
         ),
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -608,224 +703,454 @@ class ExpenseClaimScreen extends StatelessWidget {
             topRight: Radius.circular(24),
           ),
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Handle Bar
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: cardBorderColor,
-                    borderRadius: BorderRadius.circular(2),
+        child: Obx(() {
+          if (viewModel.isLoadingDetail.value) {
+            return const SizedBox(
+              height: 250,
+              child: Center(
+                child: CircularProgressIndicator(color: primaryBlue),
+              ),
+            );
+          }
+
+          final detail = viewModel.selectedClaimDetail.value;
+          if (detail == null) {
+            return const SizedBox(
+              height: 200,
+              child: Center(
+                child: Text('Claim details could not be loaded.'),
+              ),
+            );
+          }
+
+          final statusColor = _getStatusGroupColor(detail.statusGroup);
+          final statusBg = _getStatusGroupBg(detail.statusGroup);
+
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Handle Bar
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: cardBorderColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
+                const SizedBox(height: 14),
 
-              // Title & Status Badge
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      claim.expenseTypes.join(', '),
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF14163A),
+                // Claim Number & Status Badge
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            detail.claimNumber.isNotEmpty
+                                ? detail.claimNumber
+                                : 'Expense Claim',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF14163A),
+                            ),
+                          ),
+                          Text(
+                            'Type: ${detail.claimType}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: secondaryTextColor,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusBg,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _getStatusIconData(claim.status),
-                          size: 14,
-                          color: statusColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          claim.status,
-                          style: TextStyle(
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: statusBg,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _getStatusIconData(detail.statusGroup),
+                            size: 14,
                             color: statusColor,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Date Range
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEEF0FF),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.calendar_today_outlined,
-                      size: 16,
-                      color: primaryBlue,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      claim.dateRange,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                        color: primaryBlue,
+                          const SizedBox(width: 4),
+                          Text(
+                            detail.statusLabel,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 14),
+                const SizedBox(height: 12),
 
-              // Place to Visit
-              //////remove from sagar panse ////
-
-              // Travel Purpose
-              _buildDetailLabel('Travel Purpose'),
-              Text(
-                claim.travelPurpose,
-                style: const TextStyle(fontSize: 13.5, color: Color(0xFF14163A)),
-              ),
-              const SizedBox(height: 12),
-
-              // Expense Types Chips
-              _buildDetailLabel('Expense Types'),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: claim.expenseTypes.map((type) {
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: primaryLightBlue,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      type,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: primaryBlue,
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-
-              // Attached Documents
-              _buildDetailLabel('Documents (${claim.documents.length})'),
-              ...claim.documents.map((doc) {
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                // Date Range & Total Amount Header Card
+                Container(
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: cardBorderColor),
+                    color: const Color(0xFFEEF0FF),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Icon(Icons.insert_drive_file_outlined,
-                          size: 18, color: primaryBlue),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          doc,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF14163A),
-                            fontWeight: FontWeight.w500,
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 18,
+                            color: primaryBlue,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: 8),
+                          Text(
+                            detail.dateRange,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: primaryBlue,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        "₹${detail.totalAmount.toStringAsFixed(detail.totalAmount.truncateToDouble() == detail.totalAmount ? 0 : 2)}",
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: primaryDarkBlue,
                         ),
                       ),
                     ],
                   ),
-                );
-              }),
-              const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 14),
 
-              // Cancel Button (if Pending)
-              if (claim.status == 'Pending') ...[
+                // Location & Purpose
+                if (detail.location != null && detail.location!.isNotEmpty) ...[
+                  _buildDetailLabel('Location'),
+                  Text(
+                    detail.location!,
+                    style: const TextStyle(
+                        fontSize: 13.5, color: Color(0xFF14163A)),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
+                _buildDetailLabel('Travel Purpose'),
+                Text(
+                  detail.travelPurpose,
+                  style: const TextStyle(
+                      fontSize: 13.5, color: Color(0xFF14163A)),
+                ),
+                const SizedBox(height: 14),
+
+                // Expense Items List
+                _buildDetailLabel('Expense Breakdown (${detail.items.length})'),
+                const SizedBox(height: 4),
+                ...detail.items.map((item) {
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: cardBorderColor),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              item.categoryCode.replaceAll('_', ' '),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.bold,
+                                color: primaryDarkBlue,
+                              ),
+                            ),
+                            Text(
+                              "₹${item.amount.toStringAsFixed(item.amount.truncateToDouble() == item.amount ? 0 : 2)}",
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: primaryBlue,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (item.expenseDate != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Date: ${item.expenseDate}',
+                            style: const TextStyle(
+                                fontSize: 11.5, color: secondaryTextColor),
+                          ),
+                        ],
+                        if (item.details.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: item.details.entries.map((e) {
+                              return Text(
+                                "${e.key}: ${e.value}",
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF4B5563),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }),
+                const SizedBox(height: 14),
+
+                // Attached Documents
+                _buildDetailLabel('Documents (${detail.documents.length})'),
+                const SizedBox(height: 4),
+                ...detail.documents.map((doc) {
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: cardBorderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.insert_drive_file_outlined,
+                            size: 18, color: primaryBlue),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            doc.fileName,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFF14163A),
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => _viewOrDownloadDocument(
+                              context, detail.claimUuid, doc, viewModel),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            child: Text(
+                              'View',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: primaryBlue,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                const SizedBox(height: 14),
+
+                // Approval Information
+                if (detail.reportingManagerName != null ||
+                    detail.pendingWith != null) ...[
+                  _buildDetailLabel('Approval Information'),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: cardBorderColor),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (detail.reportingManagerName != null)
+                          Text('Reporting Manager: ${detail.reportingManagerName}',
+                              style: const TextStyle(
+                                  fontSize: 12, color: primaryDarkBlue)),
+                        if (detail.managerApprovalStatus != null)
+                          Text(
+                              'Manager Status: ${detail.managerApprovalStatus}',
+                              style: const TextStyle(
+                                  fontSize: 12, color: primaryDarkBlue)),
+                        if (detail.adminApprovalStatus != null)
+                          Text('Admin Status: ${detail.adminApprovalStatus}',
+                              style: const TextStyle(
+                                  fontSize: 12, color: primaryDarkBlue)),
+                        if (detail.pendingWith != null)
+                          Text('Pending With: ${detail.pendingWith}',
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: pendingColor)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // Claim History Timeline
+                if (detail.history.isNotEmpty) ...[
+                  _buildDetailLabel('Claim History'),
+                  const SizedBox(height: 4),
+                  ...detail.history.map((h) {
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: cardBorderColor),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(h.action,
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: primaryDarkBlue)),
+                              if (h.timestamp != null)
+                                Text(h.timestamp!,
+                                    style: const TextStyle(
+                                        fontSize: 10,
+                                        color: secondaryTextColor)),
+                            ],
+                          ),
+                          if (h.actorName != null)
+                            Text('By: ${h.actorName}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: secondaryTextColor)),
+                          if (h.remarks != null && h.remarks!.isNotEmpty)
+                            Text('Remarks: ${h.remarks}',
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    fontStyle: FontStyle.italic,
+                                    color: primaryDarkBlue)),
+                        ],
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 16),
+                ],
+
+                // Buttons and Actions
+                if (detail.isResubmittable) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Get.back();
+                        viewModel.startResubmitClaim(detail);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryBlue,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Resubmit Claim',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                if (detail.isCancelable) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Get.back();
+                        _showCancelConfirmationDialog(
+                            context, detail.claimUuid, viewModel);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFDC2626),
+                        side: const BorderSide(color: Color(0xFFDC2626)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Cancel Claim',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // Close Button
                 SizedBox(
                   width: double.infinity,
                   height: 44,
-                  child: OutlinedButton(
-                    onPressed: () {
-                      Get.back();
-                      _showCancelConfirmationDialog(
-                          context, claim, viewModel);
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFDC2626),
-                      side: const BorderSide(color: Color(0xFFDC2626)),
+                  child: ElevatedButton(
+                    onPressed: () => Get.back(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryDarkBlue,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     child: const Text(
-                      'Cancel Claim',
+                      'Close',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
               ],
-
-              // Close Button
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton(
-                  onPressed: () => Get.back(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryDarkBlue,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Close',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
+            ),
+          );
+        }),
       ),
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -834,34 +1159,44 @@ class ExpenseClaimScreen extends StatelessWidget {
 
   void _showCancelConfirmationDialog(
     BuildContext context,
-    ClaimModel claim,
+    String claimUuid,
     ExpenseClaimViewModel viewModel,
   ) {
+    final remarksCtrl = TextEditingController();
+
     Get.dialog(
       AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Cancel Claim'),
-        content: const Text(
-          'Are you sure you want to cancel this claim? This action cannot be undone.',
-          style: TextStyle(fontSize: 13.5, color: secondaryTextColor),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Are you sure you want to cancel this claim? This action cannot be undone.',
+              style: TextStyle(fontSize: 13.5, color: secondaryTextColor),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: remarksCtrl,
+              decoration: const InputDecoration(
+                hintText: 'Cancellation remarks (optional)',
+                hintStyle: TextStyle(fontSize: 12),
+                isDense: true,
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
             onPressed: () => Get.back(),
-            child: const Text('Keep', style: TextStyle(color: secondaryTextColor)),
+            child:
+                const Text('Keep', style: TextStyle(color: secondaryTextColor)),
           ),
           ElevatedButton(
             onPressed: () {
               Get.back();
-              viewModel.cancelClaimById(claim.id);
-              Get.snackbar(
-                'Cancelled',
-                'Claim cancelled successfully',
-                snackPosition: SnackPosition.BOTTOM,
-                backgroundColor: Colors.red.shade50,
-                colorText: Colors.red.shade900,
-                margin: const EdgeInsets.all(12),
-              );
+              viewModel.cancelClaimByUuid(claimUuid,
+                  remarks: remarksCtrl.text.trim());
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFDC2626),
@@ -876,6 +1211,125 @@ class ExpenseClaimScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _showDateRangePicker(
+      BuildContext context, ExpenseClaimViewModel viewModel) async {
+    final DateTimeRange? picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      initialDateRange: viewModel.fromDate.value != null &&
+              viewModel.toDate.value != null
+          ? DateTimeRange(
+              start: viewModel.fromDate.value!, end: viewModel.toDate.value!)
+          : null,
+    );
+    if (picked != null) {
+      viewModel.setDateRange(picked.start, picked.end);
+    }
+  }
+
+  void _viewOrDownloadDocument(
+    BuildContext context,
+    String claimUuid,
+    DocumentItemModel doc,
+    ExpenseClaimViewModel viewModel,
+  ) async {
+    Get.dialog(
+      const Center(
+        child: CircularProgressIndicator(color: primaryBlue),
+      ),
+      barrierDismissible: false,
+    );
+
+    final bytes = await viewModel.fetchDocumentBytes(claimUuid, doc.documentUuid);
+    Get.back(); // close loader
+
+    if (bytes != null) {
+      final ext = doc.fileName.split('.').last.toLowerCase();
+      final isImage = ['jpg', 'jpeg', 'png'].contains(ext);
+
+      Get.dialog(
+        Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        doc.fileName,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: primaryDarkBlue,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Get.back(),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (isImage)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 300),
+                      child: Image.memory(
+                        bytes,
+                        width: double.infinity,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: primaryLightBlue,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      children: [
+                        const Icon(Icons.picture_as_pdf_rounded,
+                            size: 48, color: primaryBlue),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Document Ready (${(bytes.length / 1024).round()} KB)',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, color: primaryDarkBlue),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Get.back(),
+                    child: const Text('Close',
+                        style: TextStyle(
+                            color: primaryBlue, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   Widget _buildDetailLabel(String label) {
@@ -893,10 +1347,11 @@ class ExpenseClaimScreen extends StatelessWidget {
     );
   }
 
-  // --- Empty State ---
+  // Empty & Error States
   Widget _buildEmptyState(ExpenseClaimViewModel viewModel) {
     final isFiltered = viewModel.searchQuery.value.isNotEmpty ||
-        viewModel.selectedStatusFilter.value != 'All';
+        viewModel.selectedStatusFilter.value != 'All' ||
+        viewModel.fromDate.value != null;
 
     return Center(
       child: Column(
@@ -926,12 +1381,39 @@ class ExpenseClaimScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             isFiltered
-                ? 'Try a different search or status filter.'
+                ? 'Try a different search, date range or status filter.'
                 : 'Your expense claims will appear here',
             style: const TextStyle(fontSize: 12.5, color: secondaryTextColor),
           ),
           const SizedBox(height: 40),
         ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState(ExpenseClaimViewModel viewModel) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline_rounded,
+                size: 40, color: Colors.red),
+            const SizedBox(height: 10),
+            Text(
+              viewModel.errorMessage.value,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: primaryDarkBlue),
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton(
+              onPressed: () => viewModel.fetchClaims(refresh: true),
+              style: ElevatedButton.styleFrom(backgroundColor: primaryBlue),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1046,15 +1528,30 @@ class ExpenseClaimScreen extends StatelessWidget {
     }
   }
 
-  Color _getStatusBg(String status) {
-    switch (status.toLowerCase()) {
-      case 'pending':
+  Color _getStatusGroupColor(String group) {
+    switch (group.toUpperCase()) {
+      case 'PENDING':
+        return pendingColor;
+      case 'APPROVED':
+        return approvedColor;
+      case 'REJECTED':
+        return rejectedColor;
+      case 'CANCELLED':
+        return cancelledColor;
+      default:
+        return primaryBlue;
+    }
+  }
+
+  Color _getStatusGroupBg(String group) {
+    switch (group.toUpperCase()) {
+      case 'PENDING':
         return pendingBg;
-      case 'approved':
+      case 'APPROVED':
         return approvedBg;
-      case 'rejected':
+      case 'REJECTED':
         return rejectedBg;
-      case 'cancelled':
+      case 'CANCELLED':
         return cancelledBg;
       default:
         return primaryLightBlue;
@@ -1064,8 +1561,12 @@ class ExpenseClaimScreen extends StatelessWidget {
   IconData _getStatusIconData(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
+      case 'pending_manager':
+      case 'pending_admin':
+      case 'sent_back':
         return Icons.access_time_rounded;
       case 'approved':
+      case 'paid':
         return Icons.check_circle_outline_rounded;
       case 'rejected':
         return Icons.highlight_off_rounded;

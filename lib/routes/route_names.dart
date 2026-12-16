@@ -53,4 +53,9 @@ class RoutesName {
   static const String help_support_view = '/help-support';
   static const String profile_view = '/profile-view';
   static const String reports_view = '/reports-view';
+
+  // Primary Order Routes
+  static const String take_primary_order_view = '/take-primary-order';
+  static const String primary_order_list_view = '/primary-order-list';
+  static const String primary_order_detail_view = '/primary-order-detail';
 }

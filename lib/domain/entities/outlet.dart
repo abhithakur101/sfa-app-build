@@ -89,10 +89,34 @@ class Outlet {
     );
   }
 
+  String get customerTypeCode {
+    final raw = customerType.trim().toUpperCase();
+    if (raw.contains('DISTRIBUTOR')) return 'DISTRIBUTOR';
+    if (raw.contains('MECHANIC')) return 'MECHANIC';
+    return 'RETAILER';
+  }
+
+  String get customerTypeLabel {
+    switch (customerTypeCode) {
+      case 'DISTRIBUTOR':
+        return 'Distributor';
+      case 'MECHANIC':
+        return 'Mechanic';
+      case 'RETAILER':
+      default:
+        return 'Retailer';
+    }
+  }
+
   factory Outlet.fromJson(Map<String, dynamic> json) {
+    final rawType = json['customerTypeCode']?.toString() ??
+        json['customerType']?.toString() ??
+        json['type']?.toString() ??
+        'RETAILER';
+
     return Outlet(
       id: (json['id'] ?? json['uuid'])?.toString(),
-      customerType: json['customerType']?.toString() ?? 'Retailer',
+      customerType: rawType,
       firstName: json['firstName']?.toString() ?? '',
       lastName: json['lastName']?.toString() ?? '',
       firmName: json['firmName']?.toString() ?? '',

@@ -1,190 +1,220 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../data/models/expense_models.dart';
+import '../../domain/repositories/expense_repository.dart';
 import '../tickets/create_tour_plan_bottom_sheet.dart';
 import '../tickets/create_tour_plan_viewmodel.dart';
 
-class ClaimModel {
-  final String id;
-  final String tourType; // 'Local' or 'Outstation'
-  final String startDate;
-  final String endDate;
-  final String travelPurpose;
-  final List<String> expenseTypes;
-  final List<String> placesToVisit;
-  final List<String> documents;
-  String status; // 'Pending', 'Approved', 'Rejected', 'Cancelled'
-
-  ClaimModel({
-    required this.id,
-    required this.tourType,
-    required this.startDate,
-    required this.endDate,
-    required this.travelPurpose,
-    required this.expenseTypes,
-    required this.placesToVisit,
-    required this.documents,
-    required this.status,
-  });
-
-  String get dateRange => "$startDate – $endDate";
-
-  String get description => travelPurpose;
-}
-
 class ExpenseClaimViewModel extends GetxController {
+  ExpenseRepository get _repository => Get.find<ExpenseRepository>();
+
   final selectedTab = 0.obs; // 0 for Local, 1 for Outstation
   final selectedStatusFilter = 'All'.obs; // 'All', 'Pending', 'Approved', 'Rejected', 'Cancelled'
   final searchQuery = ''.obs;
 
-  final claims = <ClaimModel>[].obs;
+  final fromDate = Rxn<DateTime>();
+  final toDate = Rxn<DateTime>();
+
+  final claims = <ExpenseClaimSummaryModel>[].obs;
+  final statusCounts = StatusCountsModel.empty().obs;
+
+  final isLoading = false.obs;
+  final isLoadingMore = false.obs;
+  final isError = false.obs;
+  final errorMessage = ''.obs;
+
+  int page = 0;
+  final int pageSize = 20;
+  bool hasMore = true;
+
+  final selectedClaimDetail = Rxn<ExpenseClaimDetailModel>();
+  final isLoadingDetail = false.obs;
 
   @override
   void onInit() {
     super.onInit();
-    _loadInitialClaims();
+    fetchClaims(refresh: true);
   }
 
-  void _loadInitialClaims() {
-    claims.assignAll([
-      ClaimModel(
-        id: '1',
-        tourType: 'Outstation',
-        startDate: '12 Dec 2026',
-        endDate: '15 Dec 2026',
-        travelPurpose: 'Client visit and branch audit',
-        expenseTypes: ['Travel / Conveyance', 'Lodging / Hotel', 'Food / Meals', 'Fuel'],
-        placesToVisit: ['Bhopal', 'Ujjain'],
-        documents: ['Hotel_Bill_1.pdf', 'Fuel_Receipt_2.pdf', 'Ticket_Copy_3.pdf'],
-        status: 'Pending',
-      ),
-      ClaimModel(
-        id: '2',
-        tourType: 'Local',
-        startDate: '02 Dec 2026',
-        endDate: '03 Dec 2026',
-        travelPurpose: 'Distributor meeting',
-        expenseTypes: ['Daily Allowance', 'Travel / Conveyance'],
-        placesToVisit: ['Dewas'],
-        documents: ['Fuel_Receipt_1.pdf'],
-        status: 'Approved',
-      ),
-      ClaimModel(
-        id: '3',
-        tourType: 'Outstation',
-        startDate: '20 Nov 2026',
-        endDate: '22 Nov 2026',
-        travelPurpose: 'Market survey',
-        expenseTypes: ['Misc / Others', 'Fuel'],
-        placesToVisit: ['Jabalpur', 'Katni', 'Sagar'],
-        documents: ['Hotel_Bill_1.pdf', 'Fuel_Receipt_2.pdf'],
-        status: 'Rejected',
-      ),
-      ClaimModel(
-        id: '4',
-        tourType: 'Local',
-        startDate: '05 Nov 2026',
-        endDate: '05 Nov 2026',
-        travelPurpose: 'Training session',
-        expenseTypes: ['Food / Meals'],
-        placesToVisit: ['Mumbai'],
-        documents: ['Food_Bill_1.pdf'],
-        status: 'Cancelled',
-      ),
-      ClaimModel(
-        id: '5',
-        tourType: 'Outstation',
-        startDate: '28 Oct 2026',
-        endDate: '30 Oct 2026',
-        travelPurpose: 'Quarterly review with regional team',
-        expenseTypes: ['Lodging / Hotel', 'Daily Allowance'],
-        placesToVisit: ['Pune', 'Nashik'],
-        documents: ['Hotel_Bill_1.pdf', 'Fuel_Receipt_2.pdf', 'Ticket_Copy_3.pdf', 'Food_Bill_4.pdf'],
-        status: 'Approved',
-      ),
-    ]);
+  String get currentClaimType => selectedTab.value == 0 ? 'LOCAL' : 'OUTSTATION';
+
+  String? _formatDateParam(DateTime? dt) {
+    if (dt == null) return null;
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return "$y-$m-$d";
+  }
+
+  Future<void> fetchClaims({bool refresh = false}) async {
+    if (refresh) {
+      page = 0;
+      hasMore = true;
+      isLoading.value = true;
+      isError.value = false;
+      errorMessage.value = '';
+    } else {
+      if (!hasMore || isLoadingMore.value || isLoading.value) return;
+      isLoadingMore.value = true;
+    }
+
+    try {
+      final listData = await _repository.getExpenseClaims(
+        claimType: currentClaimType,
+        statusGroup: selectedStatusFilter.value == 'All' ? null : selectedStatusFilter.value,
+        q: searchQuery.value.isEmpty ? null : searchQuery.value,
+        fromDate: _formatDateParam(fromDate.value),
+        toDate: _formatDateParam(toDate.value),
+        page: page,
+        size: pageSize,
+      );
+
+      statusCounts.value = listData.counts;
+
+      if (refresh) {
+        claims.assignAll(listData.claims);
+      } else {
+        claims.addAll(listData.claims);
+      }
+
+      hasMore = !listData.last && (listData.claims.length >= pageSize);
+      if (hasMore) page++;
+    } catch (e) {
+      isError.value = true;
+      String msg = e.toString();
+      if (msg.startsWith("Exception: ")) {
+        msg = msg.substring(11);
+      }
+      errorMessage.value = msg;
+    } finally {
+      isLoading.value = false;
+      isLoadingMore.value = false;
+    }
   }
 
   void changeTab(int index) {
+    if (selectedTab.value == index) return;
     selectedTab.value = index;
+    fetchClaims(refresh: true);
   }
 
   void setStatusFilter(String filter) {
+    if (selectedStatusFilter.value == filter) return;
     selectedStatusFilter.value = filter;
+    fetchClaims(refresh: true);
   }
 
   void setSearchQuery(String query) {
-    searchQuery.value = query.trim().toLowerCase();
+    searchQuery.value = query.trim();
+    fetchClaims(refresh: true);
   }
 
-  List<ClaimModel> get filteredClaims {
-    final targetTourType = selectedTab.value == 0 ? 'Local' : 'Outstation';
-    final query = searchQuery.value;
-    final statusFilter = selectedStatusFilter.value;
-
-    return claims.where((claim) {
-      if (claim.tourType.toLowerCase() != targetTourType.toLowerCase()) {
-        return false;
-      }
-      if (statusFilter != 'All' && claim.status.toLowerCase() != statusFilter.toLowerCase()) {
-        return false;
-      }
-      if (query.isNotEmpty) {
-        final content =
-            "${claim.travelPurpose} ${claim.placesToVisit.join(' ')} ${claim.expenseTypes.join(' ')}"
-                .toLowerCase();
-        if (!content.contains(query)) {
-          return false;
-        }
-      }
-      return true;
-    }).toList();
+  void setDateRange(DateTime? start, DateTime? end) {
+    fromDate.value = start;
+    toDate.value = end;
+    fetchClaims(refresh: true);
   }
+
+  void clearDateRange() {
+    fromDate.value = null;
+    toDate.value = null;
+    fetchClaims(refresh: true);
+  }
+
+  List<ExpenseClaimSummaryModel> get filteredClaims => claims;
 
   int getStatusCount(String status) {
-    final targetTourType = selectedTab.value == 0 ? 'Local' : 'Outstation';
-    if (status == 'All') {
-      return claims
-          .where((c) => c.tourType.toLowerCase() == targetTourType.toLowerCase())
-          .length;
-    }
-    return claims
-        .where((c) =>
-            c.tourType.toLowerCase() == targetTourType.toLowerCase() &&
-            c.status.toLowerCase() == status.toLowerCase())
-        .length;
+    return statusCounts.value.getCountForStatus(status);
   }
 
-  void addClaim(ClaimModel claim) {
-    claims.insert(0, claim);
-  }
-
-  void cancelClaimById(String id) {
-    final index = claims.indexWhere((c) => c.id == id);
-    if (index != -1) {
-      final old = claims[index];
-      claims[index] = ClaimModel(
-        id: old.id,
-        tourType: old.tourType,
-        startDate: old.startDate,
-        endDate: old.endDate,
-        travelPurpose: old.travelPurpose,
-        expenseTypes: old.expenseTypes,
-        placesToVisit: old.placesToVisit,
-        documents: old.documents,
-        status: 'Cancelled',
+  Future<void> loadClaimDetail(String claimUuid) async {
+    isLoadingDetail.value = true;
+    selectedClaimDetail.value = null;
+    try {
+      final detail = await _repository.getExpenseClaimDetail(claimUuid);
+      selectedClaimDetail.value = detail;
+    } catch (e) {
+      String msg = e.toString();
+      if (msg.startsWith("Exception: ")) msg = msg.substring(11);
+      Get.snackbar(
+        'Error',
+        'Failed to load claim details: $msg',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade50,
+        colorText: Colors.red.shade900,
       );
-      claims.refresh();
+    } finally {
+      isLoadingDetail.value = false;
     }
   }
 
-  void cancelClaim(int index) {
-    if (index >= 0 && index < claims.length) {
-      cancelClaimById(claims[index].id);
+  Future<void> cancelClaimByUuid(String claimUuid, {String? remarks}) async {
+    try {
+      await _repository.cancelExpenseClaim(claimUuid, remarks: remarks);
+      Get.snackbar(
+        'Cancelled',
+        'Claim cancelled successfully',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade50,
+        colorText: Colors.red.shade900,
+        margin: const EdgeInsets.all(12),
+      );
+      fetchClaims(refresh: true);
+      if (selectedClaimDetail.value?.claimUuid == claimUuid) {
+        loadClaimDetail(claimUuid);
+      }
+    } catch (e) {
+      String msg = e.toString();
+      if (msg.startsWith("Exception: ")) msg = msg.substring(11);
+      Get.snackbar(
+        'Cancel Failed',
+        msg,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade50,
+        colorText: Colors.red.shade900,
+        margin: const EdgeInsets.all(12),
+      );
     }
+  }
+
+  Future<Uint8List?> fetchDocumentBytes(String claimUuid, String documentUuid) async {
+    try {
+      return await _repository.downloadDocumentFile(claimUuid, documentUuid);
+    } catch (e) {
+      Get.snackbar(
+        'Download Error',
+        'Could not download document file: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade50,
+        colorText: Colors.red.shade900,
+      );
+      return null;
+    }
+  }
+
+  void startResubmitClaim(ExpenseClaimDetailModel detail) {
+    CreateTourPlanViewModel createVm;
+    if (Get.isRegistered<CreateTourPlanViewModel>()) {
+      createVm = Get.find<CreateTourPlanViewModel>();
+    } else {
+      createVm = Get.put(CreateTourPlanViewModel());
+    }
+    createVm.prepopulateForResubmit(detail);
+    Get.bottomSheet(
+      const CreateTourPlanBottomSheet(),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+    );
   }
 
   void selectLocalTour() {
-    final createVm = Get.put(CreateTourPlanViewModel());
+    CreateTourPlanViewModel createVm;
+    if (Get.isRegistered<CreateTourPlanViewModel>()) {
+      createVm = Get.find<CreateTourPlanViewModel>();
+    } else {
+      createVm = Get.put(CreateTourPlanViewModel());
+    }
     createVm.reset();
     createVm.setTab(0);
     Get.bottomSheet(
@@ -195,7 +225,12 @@ class ExpenseClaimViewModel extends GetxController {
   }
 
   void selectOutstationTour() {
-    final createVm = Get.put(CreateTourPlanViewModel());
+    CreateTourPlanViewModel createVm;
+    if (Get.isRegistered<CreateTourPlanViewModel>()) {
+      createVm = Get.find<CreateTourPlanViewModel>();
+    } else {
+      createVm = Get.put(CreateTourPlanViewModel());
+    }
     createVm.reset();
     createVm.setTab(1);
     Get.bottomSheet(

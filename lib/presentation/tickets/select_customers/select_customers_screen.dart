@@ -190,7 +190,21 @@ class SelectCustomersScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(customer.customerType, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: _getCustomerTypeBgColor(customer.customerTypeCode),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      customer.customerTypeLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: _getCustomerTypeTextColor(customer.customerTypeCode),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -218,5 +232,29 @@ class SelectCustomersScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Color _getCustomerTypeBgColor(String code) {
+    switch (code.toUpperCase()) {
+      case 'DISTRIBUTOR':
+        return const Color(0xFFF3E8FF);
+      case 'MECHANIC':
+        return const Color(0xFFFEF3C7);
+      case 'RETAILER':
+      default:
+        return const Color(0xFFE0F2FE);
+    }
+  }
+
+  Color _getCustomerTypeTextColor(String code) {
+    switch (code.toUpperCase()) {
+      case 'DISTRIBUTOR':
+        return const Color(0xFF7E22CE);
+      case 'MECHANIC':
+        return const Color(0xFFB45309);
+      case 'RETAILER':
+      default:
+        return const Color(0xFF0369A1);
+    }
   }
 }

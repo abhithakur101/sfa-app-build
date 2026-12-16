@@ -946,7 +946,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                   bg: primaryLightBlue,
                   fg: primaryBlue,
                   hasBadge: hasCart,
-                  onTap: () => Get.toNamed(RoutesName.order_view, arguments: outlet),
+                  onTap: () => _handleOrderAction(context, outlet, viewModel),
                 ),
               ),
               const SizedBox(width: 5),
@@ -1598,6 +1598,41 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
         ),
       ),
     );
+  }
+
+  void _handleOrderAction(
+      BuildContext context, Outlet? outlet, VisitDetailsViewModel viewModel) {
+    final detailsData = viewModel.visitDetailsData.value;
+    final isDistributor = detailsData?.isDistributorVisit == true ||
+        outlet?.customerTypeCode == 'DISTRIBUTOR';
+    final isMechanic = detailsData?.effectiveCustomerTypeCode == 'MECHANIC' ||
+        outlet?.customerTypeCode == 'MECHANIC';
+
+    if (isDistributor) {
+      final distUuid = (detailsData?.effectivePartyUuid.isNotEmpty == true)
+          ? detailsData!.effectivePartyUuid
+          : (outlet?.id ?? '');
+      final distName =
+          detailsData?.partyName ?? outlet?.firmName ?? 'Distributor';
+
+      Get.toNamed(
+        RoutesName.take_primary_order_view,
+        arguments: {
+          'distributorUuid': distUuid,
+          'distributorName': distName,
+        },
+      );
+    } else if (isMechanic) {
+      Get.snackbar(
+        'Mechanic Visit',
+        'Mechanic visits use coupon scanning for rewards. Order taking is not applicable.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFFEF3C7),
+        colorText: const Color(0xFFB45309),
+      );
+    } else {
+      Get.toNamed(RoutesName.order_view, arguments: outlet);
+    }
   }
 
   // --- Helper Widget Builders ---

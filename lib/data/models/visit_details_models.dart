@@ -24,6 +24,7 @@ class VisitDetailsResponse {
 class VisitDetailsData {
   final VisitDetailsInfo? visitDetails;
   final CustomerDetailsInfo? customerDetails;
+  final DistributorDetailsInfo? distributorDetails;
   final SalesSummaryInfo? salesSummary;
   final LastVisitInfo? lastVisit;
   final FinancialSummaryInfo? financialSummary;
@@ -32,11 +33,57 @@ class VisitDetailsData {
   VisitDetailsData({
     this.visitDetails,
     this.customerDetails,
+    this.distributorDetails,
     this.salesSummary,
     this.lastVisit,
     this.financialSummary,
     this.dataAvailability,
   });
+
+  bool get isDistributorVisit =>
+      visitDetails?.partyType?.toUpperCase() == 'DISTRIBUTOR' ||
+      distributorDetails != null ||
+      visitDetails?.distributorUuid != null;
+
+  String get effectivePartyUuid =>
+      distributorDetails?.code ??
+      visitDetails?.distributorUuid ??
+      customerDetails?.customerUuid ??
+      '';
+
+  String get partyName =>
+      distributorDetails?.name ??
+      customerDetails?.customerName ??
+      'Store / Party';
+
+  String? get partyCode =>
+      distributorDetails?.code ?? customerDetails?.customerCode;
+
+  String? get partyAddress =>
+      distributorDetails?.address ?? customerDetails?.address;
+
+  String? get partyContact =>
+      distributorDetails?.contact ?? customerDetails?.contactNumber;
+
+  String get effectiveCustomerTypeCode {
+    if (isDistributorVisit) return 'DISTRIBUTOR';
+    final code = (customerDetails?.customerTypeCode ?? '').trim().toUpperCase();
+    if (code.contains('DISTRIBUTOR')) return 'DISTRIBUTOR';
+    if (code.contains('MECHANIC')) return 'MECHANIC';
+    return 'RETAILER';
+  }
+
+  String get effectiveCustomerTypeLabel {
+    switch (effectiveCustomerTypeCode) {
+      case 'DISTRIBUTOR':
+        return 'Distributor';
+      case 'MECHANIC':
+        return 'Mechanic';
+      case 'RETAILER':
+      default:
+        return 'Retailer';
+    }
+  }
 
   factory VisitDetailsData.fromJson(Map<String, dynamic> json) {
     return VisitDetailsData(
@@ -45,6 +92,9 @@ class VisitDetailsData {
           : null,
       customerDetails: json['customerDetails'] != null
           ? CustomerDetailsInfo.fromJson(json['customerDetails'])
+          : null,
+      distributorDetails: json['distributorDetails'] != null
+          ? DistributorDetailsInfo.fromJson(json['distributorDetails'])
           : null,
       salesSummary: json['salesSummary'] != null
           ? SalesSummaryInfo.fromJson(json['salesSummary'])
@@ -73,6 +123,8 @@ class VisitDetailsInfo {
   final double? allowedRadiusM;
   final String? checkInPhotoUrl;
   final double? accuracyMeters;
+  final String? partyType; // CUSTOMER or DISTRIBUTOR
+  final String? distributorUuid;
 
   VisitDetailsInfo({
     this.visitUuid,
@@ -85,6 +137,8 @@ class VisitDetailsInfo {
     this.allowedRadiusM,
     this.checkInPhotoUrl,
     this.accuracyMeters,
+    this.partyType,
+    this.distributorUuid,
   });
 
   factory VisitDetailsInfo.fromJson(Map<String, dynamic> json) {
@@ -99,6 +153,8 @@ class VisitDetailsInfo {
       allowedRadiusM: (json['allowedRadiusM'] as num?)?.toDouble(),
       checkInPhotoUrl: json['checkInPhotoUrl']?.toString(),
       accuracyMeters: (json['accuracyMeters'] as num?)?.toDouble(),
+      partyType: json['partyType']?.toString(),
+      distributorUuid: json['distributorUuid']?.toString(),
     );
   }
 }
@@ -146,6 +202,54 @@ class CustomerDetailsInfo {
       shopPhotoUrl: json['shopPhotoUrl']?.toString(),
       savedLatitude: (json['savedLatitude'] as num?)?.toDouble(),
       savedLongitude: (json['savedLongitude'] as num?)?.toDouble(),
+    );
+  }
+}
+
+class DistributorDetailsInfo {
+  final String? code;
+  final String? name;
+  final String? address;
+  final String? contact;
+  final String? status;
+  final double? savedLatitude;
+  final double? savedLongitude;
+  final Map<String, dynamic>? defaultBranch;
+
+  DistributorDetailsInfo({
+    this.code,
+    this.name,
+    this.address,
+    this.contact,
+    this.status,
+    this.savedLatitude,
+    this.savedLongitude,
+    this.defaultBranch,
+  });
+
+  factory DistributorDetailsInfo.fromJson(Map<String, dynamic> json) {
+    double? lat;
+    double? lng;
+    if (json['coordinates'] is Map) {
+      final coords = json['coordinates'] as Map;
+      lat = (coords['latitude'] as num?)?.toDouble();
+      lng = (coords['longitude'] as num?)?.toDouble();
+    } else {
+      lat = (json['latitude'] as num?)?.toDouble();
+      lng = (json['longitude'] as num?)?.toDouble();
+    }
+
+    return DistributorDetailsInfo(
+      code: json['code']?.toString() ?? json['distributorCode']?.toString(),
+      name: json['name']?.toString() ?? json['distributorName']?.toString(),
+      address: json['address']?.toString(),
+      contact: json['contact']?.toString() ?? json['mobile']?.toString(),
+      status: json['status']?.toString(),
+      savedLatitude: lat,
+      savedLongitude: lng,
+      defaultBranch: json['defaultBranch'] is Map
+          ? Map<String, dynamic>.from(json['defaultBranch'])
+          : null,
     );
   }
 }

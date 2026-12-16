@@ -23,6 +23,8 @@ class CustomerInPlan {
   final String name;
   final String phone;
   final String role;
+  final String customerTypeCode;
+  final String customerTypeLabel;
   final String area;
   final String city;
 
@@ -30,6 +32,8 @@ class CustomerInPlan {
     required this.name,
     required this.phone,
     required this.role,
+    this.customerTypeCode = 'RETAILER',
+    this.customerTypeLabel = 'Retailer',
     this.area = '',
     this.city = '',
   });
@@ -63,7 +67,9 @@ class VisitPlansViewModel extends GetxController {
           final custs = model.customers.map((c) => CustomerInPlan(
             name: c.displayShopName,
             phone: c.displayPhone != 'Not Available' ? c.displayPhone : (c.displayCustomerCode != 'Not Available' ? c.displayCustomerCode : 'N/A'),
-            role: c.customerType ?? 'Customer',
+            role: c.customerTypeLabel,
+            customerTypeCode: c.customerTypeCode,
+            customerTypeLabel: c.customerTypeLabel,
             area: c.displayArea,
             city: c.displayCity,
           )).toList();
@@ -95,13 +101,17 @@ class VisitPlansViewModel extends GetxController {
         status: 'Pending',
         customers: [
           CustomerInPlan(
-            name: 'Retailer',
+            name: 'Retailer Store',
             role: 'Retailer',
+            customerTypeCode: 'RETAILER',
+            customerTypeLabel: 'Retailer',
             phone: '9847973183',
           ),
           CustomerInPlan(
-            name: 'Mechanic',
+            name: 'Mechanic Workshop',
             role: 'Mechanic',
+            customerTypeCode: 'MECHANIC',
+            customerTypeLabel: 'Mechanic',
             phone: '9715140460',
           ),
         ],

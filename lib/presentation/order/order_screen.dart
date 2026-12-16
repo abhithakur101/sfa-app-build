@@ -320,6 +320,13 @@ class _OrderScreenState extends State<OrderScreen> {
             .where((s) => s.status == null || s.status!.toUpperCase() == 'ACTIVE')
             .toList();
 
+        // Sort distributors with regionMatch = true first
+        activeItems.sort((a, b) {
+          if (a.regionMatch && !b.regionMatch) return -1;
+          if (!a.regionMatch && b.regionMatch) return 1;
+          return 0;
+        });
+
         setState(() {
           _apiSuppliers = activeItems;
           _supplierCurrentPage = res.data!.page;

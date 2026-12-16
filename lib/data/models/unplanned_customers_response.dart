@@ -55,17 +55,38 @@ class UnplannedCustomer {
   final String? customerCode;
   final String? shopName;
   final String? area;
+  final String? customerType;
   final double? latitude;
   final double? longitude;
   final double? distanceKm;
   final double? outstandingAmount;
   final int? lastOrderDays;
 
+  String get customerTypeCode {
+    final raw = (customerType ?? '').trim().toUpperCase();
+    if (raw.contains('DISTRIBUTOR')) return 'DISTRIBUTOR';
+    if (raw.contains('MECHANIC')) return 'MECHANIC';
+    return 'RETAILER';
+  }
+
+  String get customerTypeLabel {
+    switch (customerTypeCode) {
+      case 'DISTRIBUTOR':
+        return 'Distributor';
+      case 'MECHANIC':
+        return 'Mechanic';
+      case 'RETAILER':
+      default:
+        return 'Retailer';
+    }
+  }
+
   UnplannedCustomer({
     required this.uuid,
     this.customerCode,
     this.shopName,
     this.area,
+    this.customerType,
     this.latitude,
     this.longitude,
     this.distanceKm,
@@ -79,6 +100,7 @@ class UnplannedCustomer {
       customerCode: json['customerCode'],
       shopName: json['shopName'],
       area: json['area'],
+      customerType: json['customerTypeCode']?.toString() ?? json['customerType']?.toString() ?? json['type']?.toString(),
       latitude: json['latitude'] != null ? (json['latitude'] as num).toDouble() : null,
       longitude: json['longitude'] != null ? (json['longitude'] as num).toDouble() : null,
       distanceKm: json['distanceKm'] != null ? (json['distanceKm'] as num).toDouble() : null,

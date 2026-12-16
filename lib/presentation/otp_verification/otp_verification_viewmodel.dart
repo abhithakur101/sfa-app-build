@@ -106,7 +106,11 @@ class OtpVerificationViewModel extends GetxController {
         isLoading.value = false;
         Get.toNamed(
           RoutesName.reset_password_view,
-          arguments: {'identifier': identifier, 'resetToken': data.resetToken},
+          arguments: {
+            'flow': 'reset_password',
+            'identifier': identifier,
+            'resetToken': data.resetToken,
+          },
         );
       } else if (challengeId != null && challengeId!.isNotEmpty) {
         // Verify OTP via POST /api/v1/auth/sfa/login-otp/verify
@@ -176,6 +180,7 @@ class OtpVerificationViewModel extends GetxController {
           Get.toNamed(
             RoutesName.reset_password_view,
             arguments: {
+              'flow': 'establish_password',
               'identifier': identifier,
               'resetToken': user.accessToken,
             },

@@ -69,6 +69,16 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<void> establishPassword(String newPassword) async {
+    await apiService.establishPassword(newPassword);
+  }
+
+  @override
+  Future<void> changePassword(String newPassword, {String? oldPassword}) async {
+    await apiService.changePassword(newPassword, oldPassword: oldPassword);
+  }
+
+  @override
   Future<EmployeeProfileResponse> getAuthMe() async {
     return await apiService.getAuthMe();
   }

@@ -177,11 +177,16 @@ class CustomerApiService {
     String? bankProofPath,
   }) async {
     final requestBody = jsonEncode(request.toJson());
-    print('============= CREATE CUSTOMER REQUEST BODY =============');
-    print(requestBody);
-    print('========================================================');
-    
-    developer.log('CREATE CUSTOMER REQUEST BODY: $requestBody', name: 'CustomerApiService');
+    final idempotencyKey = (request.clientRequestId != null && request.clientRequestId!.isNotEmpty)
+        ? request.clientRequestId!
+        : generateUuidV4();
+
+    if (kDebugMode) {
+      print('============= CREATE CUSTOMER REQUEST (SANITIZED) =============');
+      print('Shop Name: ${request.shopName}, Contact: ${request.contactPerson}, Mobile: ${request.mobile}');
+      print('Idempotency-Key: $idempotencyKey');
+      print('===============================================================');
+    }
     
     final hasFiles = (shopImagePath != null && shopImagePath.isNotEmpty) ||
         (aadhaarPath != null && aadhaarPath.isNotEmpty) ||
@@ -195,6 +200,7 @@ class CustomerApiService {
       
       final headers = await _getHeaders();
       headers.remove("Content-Type"); // MultiPartRequest handles this
+      headers["Idempotency-Key"] = idempotencyKey;
       multipartRequest.headers.addAll(headers);
 
       // 1. Add JSON data part
@@ -225,11 +231,13 @@ class CustomerApiService {
     } else {
       final uri = Uri.parse("$baseUrl/api/v1/sfa/customers");
       final headers = await _getHeaders();
+      headers["Idempotency-Key"] = idempotencyKey;
       response = await http.post(uri, headers: headers, body: requestBody);
     }
 
-    developer.log('CREATE CUSTOMER RESPONSE STATUS: ${response.statusCode}', name: 'CustomerApiService');
-    developer.log('CREATE CUSTOMER RESPONSE BODY: ${response.body}', name: 'CustomerApiService');
+    if (kDebugMode) {
+      developer.log('CREATE CUSTOMER RESPONSE STATUS: ${response.statusCode}', name: 'CustomerApiService');
+    }
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return CustomerCreateResponse.fromJson(jsonDecode(response.body));

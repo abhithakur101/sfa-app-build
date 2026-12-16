@@ -10,5 +10,7 @@ abstract class AuthRepository {
   Future<VerifyOtpData> verifyOtp(String identifier, String otp);
   Future<User> verifyLoginOtp(String challengeId, String otp);
   Future<void> updatePassword(String resetToken, String newPassword);
+  Future<void> establishPassword(String newPassword);
+  Future<void> changePassword(String newPassword, {String? oldPassword});
   Future<EmployeeProfileResponse> getAuthMe();
 }

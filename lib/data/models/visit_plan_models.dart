@@ -247,10 +247,29 @@ class VisitPlanCustomerModel {
       city: json['city']?.toString() ?? json['district']?.toString(),
       ownerName: json['ownerName']?.toString() ?? json['owner']?.toString() ?? json['contactPerson']?.toString(),
       phone: json['phone']?.toString() ?? json['mobileNumber']?.toString() ?? json['contactNumber']?.toString(),
-      customerType: json['customerType']?.toString() ?? json['type']?.toString(),
+      customerType: json['customerTypeCode']?.toString() ?? json['customerType']?.toString() ?? json['type']?.toString(),
       removedByApprover: json['removedByApprover'] == true || json['isRemoved'] == true,
       removedNote: json['removedNote']?.toString() ?? json['removalReason']?.toString() ?? json['removedReason']?.toString(),
     );
+  }
+
+  String get customerTypeCode {
+    final raw = (customerType ?? '').trim().toUpperCase();
+    if (raw.contains('DISTRIBUTOR') || raw == 'D') return 'DISTRIBUTOR';
+    if (raw.contains('MECHANIC') || raw == 'M') return 'MECHANIC';
+    return 'RETAILER';
+  }
+
+  String get customerTypeLabel {
+    switch (customerTypeCode) {
+      case 'DISTRIBUTOR':
+        return 'Distributor';
+      case 'MECHANIC':
+        return 'Mechanic';
+      case 'RETAILER':
+      default:
+        return 'Retailer';
+    }
   }
 
   String get displayShopName {
