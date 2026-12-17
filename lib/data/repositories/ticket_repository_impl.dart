@@ -20,12 +20,23 @@ class TicketRepositoryImpl implements TicketRepository {
   }
 
   @override
-  Future<List<Outlet>> getPlannedTickets() async {
+  Future<List<Outlet>> getPlannedTickets({
+    String? customerType,
+    String? searchQuery,
+  }) async {
     final dateStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final typeParam = (customerType != null &&
+            customerType.trim().isNotEmpty &&
+            customerType.trim().toUpperCase() != 'ALL')
+        ? customerType.trim().toUpperCase()
+        : 'ALL';
+
     final response = await apiService.getCustomers(
       planType: 'LOCAL',
       planned: true,
+      type: typeParam,
       date: dateStr,
+      search: searchQuery,
       page: 0,
       size: 50,
     );
@@ -40,7 +51,7 @@ class TicketRepositoryImpl implements TicketRepository {
       final name = c.shopName?.isNotEmpty == true ? c.shopName! : 'Not Available';
       return Outlet(
         id: c.uuid,
-        customerType: c.customerType ?? 'Retailer',
+        customerType: c.customerTypeCode,
         firstName: name,
         lastName: '',
         firmName: name,
@@ -65,15 +76,23 @@ class TicketRepositoryImpl implements TicketRepository {
 
   @override
   Future<PaginatedOutlets> getUnplannedTickets({
+    String? customerType,
     required String date,
     int page = 0,
-    int size = 20,
     String planType = 'LOCAL',
     String? searchQuery,
+    int size = 20,
   }) async {
+    final typeParam = (customerType != null &&
+            customerType.trim().isNotEmpty &&
+            customerType.trim().toUpperCase() != 'ALL')
+        ? customerType.trim().toUpperCase()
+        : 'ALL';
+
     final response = await apiService.getCustomers(
       planType: planType,
       planned: false,
+      type: typeParam,
       date: date,
       page: page,
       size: size,
@@ -100,7 +119,7 @@ class TicketRepositoryImpl implements TicketRepository {
       final name = c.shopName?.isNotEmpty == true ? c.shopName! : 'Not Available';
       return Outlet(
         id: c.uuid,
-        customerType: c.customerType ?? 'Retailer',
+        customerType: c.customerTypeCode,
         firstName: name,
         lastName: '',
         firmName: name,

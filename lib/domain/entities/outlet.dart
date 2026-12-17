@@ -91,8 +91,8 @@ class Outlet {
 
   String get customerTypeCode {
     final raw = customerType.trim().toUpperCase();
-    if (raw.contains('DISTRIBUTOR')) return 'DISTRIBUTOR';
-    if (raw.contains('MECHANIC')) return 'MECHANIC';
+    if (raw.contains('DISTRIBUTOR') || raw == 'D') return 'DISTRIBUTOR';
+    if (raw.contains('MECHANIC') || raw == 'M') return 'MECHANIC';
     return 'RETAILER';
   }
 

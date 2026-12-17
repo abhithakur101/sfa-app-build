@@ -76,8 +76,8 @@ class VisitPlanCustomer {
 
   String get customerTypeCode {
     final raw = (customerType ?? '').trim().toUpperCase();
-    if (raw.contains('DISTRIBUTOR')) return 'DISTRIBUTOR';
-    if (raw.contains('MECHANIC')) return 'MECHANIC';
+    if (raw.contains('DISTRIBUTOR') || raw == 'D') return 'DISTRIBUTOR';
+    if (raw.contains('MECHANIC') || raw == 'M') return 'MECHANIC';
     return 'RETAILER';
   }
 
@@ -148,9 +148,13 @@ class VisitPlanCustomer {
       planStatus: json['planStatus']?.toString(),
       customerType: json['customerTypeCode']?.toString() ??
           json['customerType']?.toString() ??
+          json['partyType']?.toString() ??
           json['type']?.toString() ??
           json['category']?.toString() ??
-          json['role']?.toString(),
+          json['role']?.toString() ??
+          (json['distributorUuid'] != null || json['distributorCode'] != null || json['isDistributor'] == true
+              ? 'DISTRIBUTOR'
+              : null),
       alreadyVisited: json['alreadyVisited'] is bool ? json['alreadyVisited'] as bool : null,
       photoRequired: json['photoRequired'] is bool
           ? json['photoRequired'] as bool

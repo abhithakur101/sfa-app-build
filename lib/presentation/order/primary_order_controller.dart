@@ -42,15 +42,28 @@ class PrimaryOrderController extends GetxController {
   void onInit() {
     super.onInit();
     final args = Get.arguments;
-    if (args is Map<String, dynamic>) {
-      distributorUuid.value = args['distributorUuid']?.toString() ?? '';
-      distributorName.value = args['distributorName']?.toString() ?? 'Distributor';
+    if (args is Map) {
+      distributorUuid.value = args['distributorUuid']?.toString() ?? args['uuid']?.toString() ?? args['id']?.toString() ?? '';
+      distributorName.value = args['distributorName']?.toString() ?? args['name']?.toString() ?? 'Distributor';
     } else if (args is String) {
       distributorUuid.value = args;
+    } else if (args != null) {
+      try {
+        final dynamic obj = args;
+        if (obj.id != null && obj.id.toString().isNotEmpty) {
+          distributorUuid.value = obj.id.toString();
+        }
+        if (obj.firmName != null && obj.firmName.toString().isNotEmpty) {
+          distributorName.value = obj.firmName.toString();
+        }
+      } catch (_) {}
     }
 
     if (distributorUuid.value.isNotEmpty) {
       fetchSuppliers();
+    } else {
+      supplierError.value = 'Distributor context is missing.';
+      isLoadingSuppliers.value = false;
     }
   }
 
@@ -67,7 +80,11 @@ class PrimaryOrderController extends GetxController {
   }
 
   Future<void> fetchSuppliers() async {
-    if (distributorUuid.value.isEmpty) return;
+    if (distributorUuid.value.isEmpty) {
+      supplierError.value = 'Distributor UUID is missing. Cannot fetch suppliers.';
+      isLoadingSuppliers.value = false;
+      return;
+    }
 
     isLoadingSuppliers.value = true;
     supplierError.value = '';

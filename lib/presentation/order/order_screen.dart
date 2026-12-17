@@ -133,7 +133,6 @@ class _OrderScreenState extends State<OrderScreen> {
   int _currentStep = 0;
 
   int _selectedSupplierIndex = 0;
-  int _selectedAddressIndex = 0;
   String _selectedCategoryFilter = 'All';
   String _searchQuery = '';
   String _supplierSearchQuery = '';

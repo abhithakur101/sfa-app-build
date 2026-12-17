@@ -1,20 +1,23 @@
 import 'package:flutter_practice_sr_level/data/models/visit_check_in_models.dart';
 import 'package:flutter_practice_sr_level/data/models/active_visit_response.dart';
-import '../entities/outlet.dart';
-import '../entities/paginated_outlets.dart';
+import 'package:flutter_practice_sr_level/domain/entities/outlet.dart';
+import 'package:flutter_practice_sr_level/domain/entities/paginated_outlets.dart';
 
 abstract class TicketRepository {
-  ///developer by sagaar panse
   Future<ActiveVisitResponse> getActiveVisit();
 
-  Future<List<Outlet>> getPlannedTickets();
+  Future<List<Outlet>> getPlannedTickets({
+    String? customerType,
+    String? searchQuery,
+  });
 
   Future<PaginatedOutlets> getUnplannedTickets({
+    String? customerType,
     required String date,
     int page = 0,
-    int size = 20,
     String planType = 'LOCAL',
     String? searchQuery,
+    int size = 20,
   });
 
   Future<ValidateLocationResponse> validateCustomerLocation(

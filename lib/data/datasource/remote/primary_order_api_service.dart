@@ -198,9 +198,16 @@ class PrimaryOrderApiService {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body);
-        final dynamic dataRaw = json is Map ? json['data'] : json;
+        dynamic dataRaw;
+        if (json is Map) {
+          dataRaw = json['data'] ?? json['suppliers'] ?? json['content'];
+        } else if (json is List) {
+          dataRaw = json;
+        }
+
         if (dataRaw is List) {
           return dataRaw
+              .whereType<Map<String, dynamic>>()
               .map((item) => PrimaryOrderSupplierModel.fromJson(item))
               .toList();
         }
@@ -256,7 +263,7 @@ class PrimaryOrderApiService {
         error: null,
       );
 
-      if (response.statusCode == 200) {
+      if(response.statusCode == 200) {
         return PrimaryOrderProductResponse.fromJson(jsonDecode(response.body));
       } else {
         throw PrimaryOrderApiException.fromResponse(response.statusCode, response.body);

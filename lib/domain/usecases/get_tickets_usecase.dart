@@ -14,21 +14,31 @@ class GetTicketsUseCase {
     return repository.getActiveVisit();
   }
 
-  Future<List<Outlet>> executePlanned() {
-    return repository.getPlannedTickets();
+  Future<List<Outlet>> executePlanned({
+    String? customerType,
+    String? searchQuery,
+  }) {
+    return repository.getPlannedTickets(
+      customerType: customerType,
+      searchQuery: searchQuery,
+    );
   }
 
   Future<PaginatedOutlets> executeUnplanned({
+    String? customerType,
     required String date,
     int page = 0,
-    int size = 20,
+    String planType = 'LOCAL',
     String? searchQuery,
+    int size = 20,
   }) {
     return repository.getUnplannedTickets(
+      customerType: customerType,
       date: date,
       page: page,
-      size: size,
+      planType: planType,
       searchQuery: searchQuery,
+      size: size,
     );
   }
 }

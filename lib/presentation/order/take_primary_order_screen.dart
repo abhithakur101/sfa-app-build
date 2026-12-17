@@ -33,7 +33,52 @@ class TakePrimaryOrderScreen extends StatelessWidget {
               child: Obx(() {
                 if (controller.isLoadingSuppliers.value) {
                   return const Center(
-                    child: CircularProgressIndicator(color: primaryBlue),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircularProgressIndicator(color: primaryBlue),
+                        SizedBox(height: 12),
+                        Text(
+                          'Loading suppliers…',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: secondaryTextColor,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                if (controller.supplierError.value.isNotEmpty && controller.suppliers.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 44),
+                          const SizedBox(height: 12),
+                          Text(
+                            controller.supplierError.value,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 13, color: secondaryTextColor),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: () => controller.fetchSuppliers(),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: const Text('Retry'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryNavy,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 }
 
@@ -153,7 +198,7 @@ class TakePrimaryOrderScreen extends StatelessWidget {
                       .map((s) => DropdownMenuItem(
                             value: s,
                             child: Text(
-                              "${s.name} (${s.supplierCode})",
+                              s.displayName,
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.bold,

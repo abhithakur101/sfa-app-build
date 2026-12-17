@@ -143,36 +143,95 @@ class TicketsScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Container(
-                      width: 48,
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: blue50Color,
+                    Obx(() {
+                      final hasActiveType = viewModel.selectedCustomerType.value != 'All';
+                      final hasActiveSearchBy = viewModel.selectedSearchBy.value != 'All';
+                      final isFilterActive = hasActiveType || hasActiveSearchBy;
+
+                      return InkWell(
+                        onTap: () => _showFilterBottomSheet(context, viewModel),
                         borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(Icons.tune,
-                        color: blueColor,
-                        size: 20,
-                      ),
-                    ),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isFilterActive ? blueColor : blue50Color,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Icon(
+                                Icons.tune,
+                                color: isFilterActive ? Colors.white : blueColor,
+                                size: 20,
+                              ),
+                              if (isFilterActive)
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.amber,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
                   ],
                 ),
               ),
 
-              // 4. Filter Chips Row (.chips) - Default 'All' selected and functional
+              // 4. Filter Chips Row (.chips)
               Obx(() => SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Row(
-                  children: viewModel.filterChips.map((chipLabel) {
-                    final isSelected = viewModel.selectedChip.value == chipLabel;
-                    return _buildNewFilterChip(
-                      viewModel: viewModel,
-                      label: chipLabel,
-                      isSelected: isSelected,
-                    );
-                  }).toList(),
+                  children: [
+                    if (viewModel.selectedCustomerType.value != 'All') ...[
+                      GestureDetector(
+                        onTap: () => viewModel.resetCustomerTypeFilter(),
+                        child: Container(
+                          margin: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: blueColor,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Type: ${viewModel.activeCustomerTypeLabel}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    ...viewModel.filterChips.map((chipLabel) {
+                      final isSelected = viewModel.selectedChip.value == chipLabel;
+                      return _buildNewFilterChip(
+                        viewModel: viewModel,
+                        label: chipLabel,
+                        isSelected: isSelected,
+                      );
+                    }),
+                  ],
                 ),
               )),
 
@@ -538,6 +597,175 @@ class TicketsScreen extends StatelessWidget {
               fontWeight: FontWeight.w600,
               fontSize: 13.5,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- Filter Bottom Sheet Modal ---
+  void _showFilterBottomSheet(
+      BuildContext context, TicketsViewModel viewModel) {
+    final tempSearchBy = viewModel.selectedSearchBy.value.obs;
+    final tempCustomerType = viewModel.selectedCustomerType.value.obs;
+
+    Get.bottomSheet(
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Filter Customers',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: inkColor,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    viewModel.resetAllFilters();
+                    Get.back();
+                  },
+                  child: const Text(
+                    'Reset All',
+                    style: TextStyle(
+                      color: blueColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const Divider(color: lineColor),
+            const SizedBox(height: 12),
+
+            // Section 1: Search By Field
+            const Text(
+              'SEARCH BY FIELD',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: slateColor,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Obx(
+              () => Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildFilterChoiceChip('All', tempSearchBy.value == 'All',
+                      () => tempSearchBy.value = 'All'),
+                  _buildFilterChoiceChip('Name', tempSearchBy.value == 'Name',
+                      () => tempSearchBy.value = 'Name'),
+                  _buildFilterChoiceChip('City', tempSearchBy.value == 'City',
+                      () => tempSearchBy.value = 'City'),
+                  _buildFilterChoiceChip('Owner / Code', tempSearchBy.value == 'Owner',
+                      () => tempSearchBy.value = 'Owner'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // Section 2: Customer Type
+            const Text(
+              'CUSTOMER TYPE',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: slateColor,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Obx(
+              () => Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildFilterChoiceChip('All', tempCustomerType.value == 'All',
+                      () => tempCustomerType.value = 'All'),
+                  _buildFilterChoiceChip(
+                      'Retailer',
+                      tempCustomerType.value == 'RETAILER',
+                      () => tempCustomerType.value = 'RETAILER'),
+                  _buildFilterChoiceChip(
+                      'Distributor',
+                      tempCustomerType.value == 'DISTRIBUTOR',
+                      () => tempCustomerType.value = 'DISTRIBUTOR'),
+                  _buildFilterChoiceChip(
+                      'Mechanic',
+                      tempCustomerType.value == 'MECHANIC',
+                      () => tempCustomerType.value = 'MECHANIC'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Apply Button
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () {
+                  viewModel.setSearchByFilter(tempSearchBy.value);
+                  viewModel.setCustomerTypeFilter(tempCustomerType.value);
+                  Get.back();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: inkColor,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Apply Filters',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+      isScrollControlled: true,
+    );
+  }
+
+  Widget _buildFilterChoiceChip(
+      String label, bool isSelected, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? blueColor : blue50Color,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? blueColor : lineColor,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            color: isSelected ? Colors.white : inkColor,
           ),
         ),
       ),

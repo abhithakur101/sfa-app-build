@@ -45,11 +45,17 @@ class VisitDetailsData {
       distributorDetails != null ||
       visitDetails?.distributorUuid != null;
 
-  String get effectivePartyUuid =>
-      distributorDetails?.code ??
-      visitDetails?.distributorUuid ??
-      customerDetails?.customerUuid ??
-      '';
+  String get effectivePartyUuid {
+    if (isDistributorVisit) {
+      if (distributorDetails?.uuid != null && distributorDetails!.uuid!.trim().isNotEmpty) {
+        return distributorDetails!.uuid!.trim();
+      }
+      if (visitDetails?.distributorUuid != null && visitDetails!.distributorUuid!.trim().isNotEmpty) {
+        return visitDetails!.distributorUuid!.trim();
+      }
+    }
+    return customerDetails?.customerUuid ?? '';
+  }
 
   String get partyName =>
       distributorDetails?.name ??
@@ -207,6 +213,7 @@ class CustomerDetailsInfo {
 }
 
 class DistributorDetailsInfo {
+  final String? uuid;
   final String? code;
   final String? name;
   final String? address;
@@ -217,6 +224,7 @@ class DistributorDetailsInfo {
   final Map<String, dynamic>? defaultBranch;
 
   DistributorDetailsInfo({
+    this.uuid,
     this.code,
     this.name,
     this.address,
@@ -240,6 +248,7 @@ class DistributorDetailsInfo {
     }
 
     return DistributorDetailsInfo(
+      uuid: json['uuid']?.toString() ?? json['distributorUuid']?.toString() ?? json['id']?.toString(),
       code: json['code']?.toString() ?? json['distributorCode']?.toString(),
       name: json['name']?.toString() ?? json['distributorName']?.toString(),
       address: json['address']?.toString(),

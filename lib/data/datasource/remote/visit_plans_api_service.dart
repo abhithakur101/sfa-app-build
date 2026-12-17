@@ -94,7 +94,11 @@ class VisitPlansApiService {
     final queryParams = <String, String>{
       'planType': planType,
       if (planned != null) 'planned': planned.toString(),
-      if (type != 'ALL') 'type': type,
+      if (type != 'ALL') ...{
+        'type': type,
+        'customerType': type,
+        'customerTypeCode': type,
+      },
       if (date != null && date.trim().isNotEmpty) 'date': date.trim(),
       if (destinationGeographyUuid != null && destinationGeographyUuid.trim().isNotEmpty) ...{
         'destinationGeographyUuid': destinationGeographyUuid.trim(),

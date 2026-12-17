@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 double _parseDouble(dynamic value) {
   if (value == null) return 0.0;
   if (value is num) return value.toDouble();
@@ -21,19 +19,56 @@ class PrimaryOrderSupplierModel {
   final String supplierUuid;
   final String supplierCode;
   final String name;
+  final String? addressLine1;
+  final String? addressLine2;
+  final String? addressLine3;
+  final String? pincode;
 
   PrimaryOrderSupplierModel({
     required this.supplierUuid,
     required this.supplierCode,
     required this.name,
+    this.addressLine1,
+    this.addressLine2,
+    this.addressLine3,
+    this.pincode,
   });
 
   factory PrimaryOrderSupplierModel.fromJson(Map<String, dynamic> json) {
     return PrimaryOrderSupplierModel(
-      supplierUuid: json['supplierUuid']?.toString() ?? json['uuid']?.toString() ?? '',
-      supplierCode: json['supplierCode']?.toString() ?? json['code']?.toString() ?? '',
-      name: json['name']?.toString() ?? json['supplierName']?.toString() ?? 'Supplier',
+      supplierUuid: json['supplierUuid']?.toString() ??
+          json['uuid']?.toString() ??
+          json['id']?.toString() ??
+          '',
+      supplierCode: json['supplierCode']?.toString() ??
+          json['code']?.toString() ??
+          '',
+      name: json['name']?.toString() ??
+          json['supplierName']?.toString() ??
+          'Supplier',
+      addressLine1: json['addressLine1']?.toString() ?? json['address']?.toString(),
+      addressLine2: json['addressLine2']?.toString(),
+      addressLine3: json['addressLine3']?.toString(),
+      pincode: json['pincode']?.toString() ??
+          json['pinCode']?.toString() ??
+          json['postalCode']?.toString(),
     );
+  }
+
+  String get displayName {
+    if (supplierCode.isNotEmpty) {
+      return '$name ($supplierCode)';
+    }
+    return name;
+  }
+
+  String get fullAddress {
+    final parts = [addressLine1, addressLine2, addressLine3, pincode]
+        .where((s) => s != null && s.trim().isNotEmpty)
+        .map((s) => s!.trim())
+        .toList();
+    if (parts.isNotEmpty) return parts.join(', ');
+    return '';
   }
 }
 
