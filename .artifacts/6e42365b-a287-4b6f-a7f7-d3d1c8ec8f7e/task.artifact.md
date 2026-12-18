@@ -1,0 +1,4 @@
+- [ ] Update `CreatePlanViewModel` with new state and logic for the interactive flow.
+- [ ] Overhaul `CreatePlanScreen` to replicate the 4 screens + bottom sheet from the HTML.
+- [ ] Add custom styling to match the HTML green theme.
+- [ ] Verify validation and navigation flow.

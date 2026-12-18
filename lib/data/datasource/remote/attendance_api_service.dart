@@ -1,0 +1,479 @@
+import 'dart:convert';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import '../../../config/api_config.dart';
+import '../../../core/utils/shared_prefs_manager.dart';
+import '../../models/attendance_request.dart';
+import '../../models/attendance_response.dart';
+import '../../models/attendance_history_response.dart';
+import '../../models/attendance_calendar_response.dart';
+import '../../models/day_status_response.dart';
+import '../../models/attendance_correction_models.dart';
+import '../../models/today_attendance_response.dart';
+import '../../models/regularization_request.dart';
+import '../../models/regularization_status_response.dart';
+
+class AttendanceApiService {
+  String get baseUrl => ApiConfig.baseUrl;
+  late final Dio _dio = Dio(
+    BaseOptions(
+      baseUrl: baseUrl,
+      headers: {"Accept": "application/json"},
+      validateStatus: (status) => status != null,
+    ),
+  );
+
+  Future<RegularizationStatusResponse> applyRegularization(RegularizationRequest request) async {
+    // Simulated API Call
+    await Future.delayed(const Duration(seconds: 1));
+    return RegularizationStatusResponse(
+      success: true,
+      message: 'Request submitted successfully',
+      data: RegularizationStatusData(
+        requestId: 'REG-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}',
+        attendanceDate: request.date,
+        correctedTime: '${request.correctLogin} - ${request.correctLogout}',
+        reason: request.reason,
+        approverName: 'Manager',
+        status: 'Pending',
+      ),
+    );
+  }
+
+  Future<RegularizationStatusResponse> getRegularizationStatus(String requestId) async {
+    // Simulated API Call
+    await Future.delayed(const Duration(seconds: 1));
+    return RegularizationStatusResponse(
+      success: true,
+      message: 'Status fetched',
+      data: RegularizationStatusData(
+        requestId: requestId,
+        attendanceDate: '2026-09-22',
+        correctedTime: '09:00 AM - 06:00 PM',
+        reason: 'Missed checkout',
+        approverName: 'Neha Sharma',
+        status: 'Pending',
+      ),
+    );
+  }
+
+  Future<AttendanceResponse> checkIn(AttendanceRequest request) async {
+    return _sendRequest("/api/v1/sfa/attendance/check-in", request);
+  }
+
+  Future<AttendanceResponse> checkOut(AttendanceRequest request) async {
+    return _sendRequest("/api/v1/sfa/attendance/check-out", request);
+  }
+
+  Future<AttendanceHistoryResponse> getHistory(int page, int size) async {
+    final endpoint = "/api/v1/sfa/attendance/history";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        queryParameters: {'page': page, 'size': size},
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      debugPrint("=== RECENT HISTORY API RESPONSE ===");
+      debugPrint(response.data.toString());
+
+      try {
+        final data = response.data;
+        if (data == null) {
+          throw Exception(
+            "Server returned empty body (Status: ${response.statusCode})",
+          );
+        }
+
+        final Map<String, dynamic> json = data is String
+            ? Map<String, dynamic>.from(jsonDecode(data))
+            : Map<String, dynamic>.from(data);
+
+        final attendanceHistoryResponse = AttendanceHistoryResponse.fromJson(
+          json,
+        );
+
+        if (response.statusCode != null &&
+            response.statusCode! >= 200 &&
+            response.statusCode! < 300) {
+          if (attendanceHistoryResponse.success &&
+              (attendanceHistoryResponse.code == "SUCCESS" ||
+                  attendanceHistoryResponse.code == "200")) {
+            return attendanceHistoryResponse;
+          } else {
+            String msg = attendanceHistoryResponse.message.isNotEmpty
+                ? attendanceHistoryResponse.message
+                : "Failed to fetch attendance history (Code: ${attendanceHistoryResponse.code})";
+            throw Exception(msg);
+          }
+        } else {
+          String errorMessage = attendanceHistoryResponse.message.isNotEmpty
+              ? attendanceHistoryResponse.message
+              : "Server Error: ${response.statusCode}";
+          throw Exception(errorMessage);
+        }
+      } catch (e) {
+        if (e is Exception) rethrow;
+        throw Exception(
+          "Failed to process server response: ${response.statusCode}",
+        );
+      }
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw Exception("Failed to connect to server: $e");
+    }
+  }
+
+  Future<TodayAttendanceResponse> getTodayAttendance() async {
+    final endpoint = "/api/v1/sfa/attendance/today";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      try {
+        final data = response.data;
+        if (data == null) {
+          throw Exception(
+            "Server returned empty body (Status: ${response.statusCode})",
+          );
+        }
+
+        final Map<String, dynamic> json = data is String
+            ? Map<String, dynamic>.from(jsonDecode(data))
+            : Map<String, dynamic>.from(data);
+
+        final todayAttendanceResponse = TodayAttendanceResponse.fromJson(json);
+
+        if (response.statusCode != null &&
+            response.statusCode! >= 200 &&
+            response.statusCode! < 300) {
+          if (todayAttendanceResponse.success &&
+              (todayAttendanceResponse.code == "SUCCESS" ||
+                  todayAttendanceResponse.code == "200")) {
+            return todayAttendanceResponse;
+          } else {
+            String msg = todayAttendanceResponse.message.isNotEmpty
+                ? todayAttendanceResponse.message
+                : "Failed to fetch today attendance (Code: ${todayAttendanceResponse.code})";
+            throw Exception(msg);
+          }
+        } else {
+          String errorMessage = todayAttendanceResponse.message.isNotEmpty
+              ? todayAttendanceResponse.message
+              : "Server Error: ${response.statusCode}";
+          throw Exception(errorMessage);
+        }
+      } catch (e) {
+        if (e is Exception) rethrow;
+        throw Exception(
+          "Failed to process server response: ${response.statusCode}",
+        );
+      }
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw Exception("Failed to connect to server: $e");
+    }
+  }
+
+  Future<AttendanceCalendarResponse> getAttendanceCalendar(String month) async {
+    final endpoint = "/api/v1/sfa/attendance/calendar";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        queryParameters: {'month': month},
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      try {
+        final data = response.data;
+        if (data == null) {
+          throw Exception(
+            "Server returned empty body (Status: ${response.statusCode})",
+          );
+        }
+
+        final Map<String, dynamic> json = data is String
+            ? Map<String, dynamic>.from(jsonDecode(data))
+            : Map<String, dynamic>.from(data);
+
+        final calendarResponse = AttendanceCalendarResponse.fromJson(json);
+
+        if (response.statusCode != null &&
+            response.statusCode! >= 200 &&
+            response.statusCode! < 300) {
+          if (calendarResponse.success &&
+              (calendarResponse.code == "SUCCESS" ||
+                  calendarResponse.code == "200")) {
+            return calendarResponse;
+          } else {
+            String msg = calendarResponse.message.isNotEmpty
+                ? calendarResponse.message
+                : "Failed to fetch attendance calendar (Code: ${calendarResponse.code})";
+            throw Exception(msg);
+          }
+        } else {
+          String errorMessage = calendarResponse.message.isNotEmpty
+              ? calendarResponse.message
+              : "Server Error: ${response.statusCode}";
+          throw Exception(errorMessage);
+        }
+      } catch (e) {
+        if (e is Exception) rethrow;
+        throw Exception(
+          "Failed to process server response: ${response.statusCode}",
+        );
+      }
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw Exception("Failed to connect to server: $e");
+    }
+  }
+
+  Future<DayStatusResponse> getDayStatus(String date) async {
+    final endpoint = "/api/v1/sfa/attendance/day-status";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    final completeUrl = "$baseUrl$endpoint?date=$date";
+    final maskedToken = token.length > 10
+        ? "Bearer ${token.substring(0, 6)}...***"
+        : "Bearer ***MASKED***";
+    final headers = {
+      "Accept": "application/json",
+      "Authorization": maskedToken,
+    };
+
+    debugPrint("================================================================================");
+    debugPrint("=== CALENDAR DATE SELECTION API TRIGGERED FOR DATE: $date ===");
+    debugPrint("================================================================================");
+    debugPrint("[1] Selected Calendar Date : $date");
+    debugPrint("[2] API Endpoint           : $endpoint");
+    debugPrint("[3] HTTP Method            : GET");
+    debugPrint("[4] Complete Request URL   : $completeUrl");
+    debugPrint("[5] Request Headers        : $headers");
+    debugPrint("[6] Query Parameters       : {date: $date}");
+    debugPrint("[7] Request Body           : N/A (GET Request)");
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        queryParameters: {'date': date},
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      debugPrint("[8] API Response Status    : ${response.statusCode}");
+      debugPrint("[9] Raw API Response Body  : ${response.data}");
+
+      try {
+        final data = response.data;
+        if (data == null) {
+          throw Exception(
+            "Server returned empty body (Status: ${response.statusCode})",
+          );
+        }
+
+        final Map<String, dynamic> json = data is String
+            ? Map<String, dynamic>.from(jsonDecode(data))
+            : Map<String, dynamic>.from(data);
+
+        final dayStatusResponse = DayStatusResponse.fromJson(json);
+
+        if (response.statusCode != null &&
+            response.statusCode! >= 200 &&
+            response.statusCode! < 300) {
+          if (dayStatusResponse.success &&
+              (dayStatusResponse.code == "SUCCESS" ||
+                  dayStatusResponse.code == "200")) {
+            return dayStatusResponse;
+          } else {
+            String msg = dayStatusResponse.message.isNotEmpty
+                ? dayStatusResponse.message
+                : "Failed to fetch day status (Code: ${dayStatusResponse.code})";
+            throw Exception(msg);
+          }
+        } else {
+          String errorMessage = dayStatusResponse.message.isNotEmpty
+              ? dayStatusResponse.message
+              : "Server Error: ${response.statusCode}";
+          throw Exception(errorMessage);
+        }
+      } catch (e) {
+        if (e is Exception) rethrow;
+        throw Exception(
+          "Failed to process server response: ${response.statusCode}",
+        );
+      }
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw Exception("Failed to connect to server: $e");
+    }
+  }
+
+  Future<AttendanceCorrectionResponse> submitAttendanceCorrection(
+    AttendanceCorrectionRequest request,
+  ) async {
+    final endpoint = "/api/v1/sfa/attendance/corrections";
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    try {
+      final response = await _dio.post(
+        endpoint,
+        data: request.toJson(),
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      debugPrint("=== SUBMIT ATTENDANCE CORRECTION API RESPONSE ===");
+      debugPrint("Status Code: ${response.statusCode}");
+      debugPrint("Response Body: ${response.data}");
+
+      final data = response.data;
+      if (data == null) {
+        throw Exception(
+          "Server returned empty body (Status: ${response.statusCode})",
+        );
+      }
+
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      final correctionResponse = AttendanceCorrectionResponse.fromJson(json);
+
+      if (response.statusCode == 409 ||
+          correctionResponse.code == "ATTENDANCE_CORRECTION_ALREADY_PENDING" ||
+          correctionResponse.message.contains("ATTENDANCE_CORRECTION_ALREADY_PENDING")) {
+        throw Exception("A correction request is already pending for the selected date.");
+      }
+
+      if (response.statusCode != null &&
+          response.statusCode! >= 200 &&
+          response.statusCode! < 300) {
+        if (correctionResponse.success &&
+            (correctionResponse.code == "SUCCESS" ||
+                correctionResponse.code == "200" ||
+                correctionResponse.code == "CREATED")) {
+          return correctionResponse;
+        } else {
+          String msg = correctionResponse.message.isNotEmpty
+              ? correctionResponse.message
+              : "Correction request failed (Code: ${correctionResponse.code})";
+          throw Exception(msg);
+        }
+      } else {
+        String errorMessage = correctionResponse.message.isNotEmpty
+            ? correctionResponse.message
+            : "Server Error: ${response.statusCode}";
+        throw Exception(errorMessage);
+      }
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw Exception("Failed to connect to server: $e");
+    }
+  }
+
+  Future<AttendanceResponse> _sendRequest(
+    String endpoint,
+    AttendanceRequest request,
+  ) async {
+    final token = SharedPrefsManager.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception("Authentication token not found. Please login again.");
+    }
+
+    final formData = FormData.fromMap({
+      "selfie": await MultipartFile.fromFile(
+        request.selfie,
+        filename: "selfie.jpg",
+        contentType: DioMediaType('image', 'jpeg'),
+      ),
+      "latitude": request.latitude,
+      "longitude": request.longitude,
+      "accuracyMeters": request.accuracyMeters.round(),
+      "capturedAt": request.capturedAt,
+    });
+
+    try {
+      final response = await _dio.post(
+        endpoint,
+        data: formData,
+        options: Options(headers: {"Authorization": "Bearer $token"}),
+      );
+
+      return _handleResponse(response);
+    } catch (e) {
+      if (e is Exception) rethrow;
+      debugPrint("Dio Error: $e");
+      throw Exception("Failed to connect to server: $e");
+    }
+  }
+
+  Future<AttendanceResponse> _handleResponse(Response response) async {
+    try {
+      final data = response.data;
+      if (data == null) {
+        throw Exception(
+          "Server returned empty body (Status: ${response.statusCode})",
+        );
+      }
+
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      final attendanceResponse = AttendanceResponse.fromJson(json);
+
+      if (response.statusCode != null &&
+          response.statusCode! >= 200 &&
+          response.statusCode! < 300) {
+        if (attendanceResponse.success &&
+            (attendanceResponse.code == "SUCCESS" ||
+                attendanceResponse.code == "200")) {
+          return attendanceResponse;
+        } else {
+          String msg = attendanceResponse.message.isNotEmpty
+              ? attendanceResponse.message
+              : "Attendance action failed (Code: ${attendanceResponse.code})";
+          throw Exception(msg);
+        }
+      } else {
+        String errorMessage = attendanceResponse.message.isNotEmpty
+            ? attendanceResponse.message
+            : "Server Error: ${response.statusCode}";
+
+        if (attendanceResponse.correlationId != null) {
+          errorMessage += " (Ref: ${attendanceResponse.correlationId})";
+        }
+
+        throw Exception(errorMessage);
+      }
+    } catch (e) {
+      if (e is Exception) rethrow;
+      debugPrint("Parsing Error: $e");
+      throw Exception(
+        "Failed to process server response: ${response.statusCode}",
+      );
+    }
+  }
+}

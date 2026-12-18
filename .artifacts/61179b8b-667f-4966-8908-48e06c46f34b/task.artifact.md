@@ -1,0 +1,5 @@
+- [x] Inspect existing git configuration and identify untracked files
+- [x] Update `android/.gitignore` to ignore cached Gradle dists and build outputs properly while keeping `gradlew` and `gradlew.bat`
+- [x] Stage all relevant untracked project files, removing cache artifacts from being tracked
+- [x] Commit the complete buildable project with an appropriate message
+- [x] Push the commit to the `master` branch on the existing GitHub remote
