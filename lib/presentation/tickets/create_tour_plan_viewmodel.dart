@@ -1264,9 +1264,7 @@ class CreateTourPlanViewModel extends GetxController {
 
       ExpenseClaimCreateRequest request;
       if (isResubmitMode.value) {
-        final claimTypeStr = selectedTabIndex.value == 0 ? 'LOCAL' : 'OUTSTATION';
         request = ExpenseClaimCreateRequest(
-          claimType: claimTypeStr,
           fromDate: formatApiDate(startDate.value!),
           toDate: formatApiDate(endDate.value!),
           travelPurpose: travelPurpose.value.trim(),

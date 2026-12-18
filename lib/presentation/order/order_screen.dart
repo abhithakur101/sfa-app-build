@@ -52,7 +52,9 @@ class TakeOrderProduct {
   final int ptr;
   final int sellingPrice;
   final SchemeOffer? scheme;
-  final int stock;
+  /// Null when the API provides no stock figure.
+  final int? stock;
+  final bool priceAvailable;
   final List<UnitOfMeasure> uoms;
 
   TakeOrderProduct({
@@ -66,7 +68,8 @@ class TakeOrderProduct {
     required this.ptr,
     required this.sellingPrice,
     this.scheme,
-    required this.stock,
+    this.stock,
+    this.priceAvailable = true,
     required this.uoms,
   });
 
@@ -87,7 +90,8 @@ class TakeOrderProduct {
       ptr: ptrVal,
       sellingPrice: sellingPriceVal,
       scheme: null,
-      stock: m.sfaCatalogReady ? 100 : 0,
+      stock: null,
+      priceAvailable: m.sfaCatalogReady,
       uoms: [
         UnitOfMeasure(name: baseUomStr, multiplier: 1),
         UnitOfMeasure(name: 'Box', multiplier: 10),
@@ -462,6 +466,14 @@ class _OrderScreenState extends State<OrderScreen> {
   }
 
   void _adjustQuantity(TakeOrderProduct product, int stepDelta) {
+    if (stepDelta > 0 && !product.priceAvailable) {
+      Get.snackbar(
+        'Not available',
+        'Price not available for this product',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
     final multiplier = _getUomMultiplier(product);
     final currentBase = _quantities[product.id] ?? 0;
     final newBase = currentBase + (stepDelta * multiplier);
@@ -564,7 +576,9 @@ class _OrderScreenState extends State<OrderScreen> {
             ),
             const SizedBox(height: 2),
             Text(
-              '${product.name} · ${product.stock} ${product.baseUom} in stock',
+              product.stock == null
+                  ? product.name
+                  : '${product.name} · ${product.stock} ${product.baseUom} in stock',
               style: const TextStyle(fontSize: 12, color: secondaryTextColor),
             ),
             const SizedBox(height: 14),
@@ -1429,8 +1443,8 @@ class _OrderScreenState extends State<OrderScreen> {
       if (!matchesSearch) return false;
 
       if (_selectedCategoryFilter == 'All') return true;
-      if (_selectedCategoryFilter == 'Non zero') return p.stock > 0;
-      if (_selectedCategoryFilter == 'Zero') return p.stock == 0;
+      if (_selectedCategoryFilter == 'Non zero') return (p.stock ?? 0) > 0;
+      if (_selectedCategoryFilter == 'Zero') return p.stock != null && p.stock == 0;
       if (_selectedCategoryFilter == 'Scheme') return p.scheme != null;
       return p.brand == _selectedCategoryFilter || p.category == _selectedCategoryFilter;
     }).toList();
@@ -1604,7 +1618,8 @@ class _OrderScreenState extends State<OrderScreen> {
   }
 
   Widget _buildProductCard(TakeOrderProduct product) {
-    final isOutOfStock = product.stock == 0;
+    final hasStock = product.stock != null;
+    final isOutOfStock = hasStock && product.stock == 0;
     final selectedUom = _getSelectedUom(product);
     final multiplier = selectedUom.multiplier;
     final baseQty = _quantities[product.id] ?? 0;
@@ -1639,6 +1654,19 @@ class _OrderScreenState extends State<OrderScreen> {
                   ],
                 ),
               ),
+              if (!product.priceAvailable)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFBE3E3),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: const Text(
+                    'Price not available for this product',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB42F2F)),
+                  ),
+                )
+              else if (hasStock)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(

@@ -90,9 +90,12 @@ class VisitPlansApiService {
     double? longitude,
     int page = 0,
     int size = 20,
+    String view = 'summary',
   }) async {
+    final clampedSize = size.clamp(1, 100).toInt();
     final queryParams = <String, String>{
       'planType': planType,
+      'view': view,
       if (planned != null) 'planned': planned.toString(),
       if (type != 'ALL') ...{
         'type': type,
@@ -104,12 +107,15 @@ class VisitPlansApiService {
         'destinationGeographyUuid': destinationGeographyUuid.trim(),
         'destinationGeoGraphyUuid': destinationGeographyUuid.trim(),
       },
-      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (search != null && search.trim().isNotEmpty) ...{
+        'search': search.trim(),
+        'q': search.trim(),
+      },
       if (sort != null && sort.trim().isNotEmpty) 'sort': sort.trim(),
       if (latitude != null) 'latitude': latitude.toString(),
       if (longitude != null) 'longitude': longitude.toString(),
       'page': page.toString(),
-      'size': size.toString(),
+      'size': clampedSize.toString(),
     };
 
     final uri = Uri.parse("$baseUrl/api/v1/sfa/customers")
