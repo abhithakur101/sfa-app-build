@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import '../../core/utils/firebase_safe.dart';
 import '../../domain/usecases/login_usecase.dart';
 import '../../routes/route_names.dart';
 import '../../core/utils/shared_prefs_manager.dart';
@@ -109,24 +109,26 @@ class LoginViewModel extends GetxController {
       // Fetch and print FCM token immediately after successful login
       try {
         debugPrint("=== FCM Token Retrieval Started After Login ===");
-        if (Firebase.apps.isEmpty) {
-          debugPrint("FCM: Initializing Firebase in LoginViewModel...");
-          await Firebase.initializeApp();
-          debugPrint("FCM: Firebase initialized successfully.");
+        String? fcmToken;
+        if (await ensureFirebase()) {
+          try {
+            final settings = await FirebaseMessaging.instance.getNotificationSettings();
+            debugPrint("FCM Notification Permission Status: ${settings.authorizationStatus}");
+          } catch (e) {
+            debugPrint("FCM: getNotificationSettings failed: $e");
+          }
+
+          try {
+            fcmToken = await FirebaseMessaging.instance.getToken();
+          } catch (e) {
+            debugPrint("FCM: getToken failed: $e");
+          }
+
+          if (fcmToken == null || fcmToken.isEmpty) {
+            fcmToken = await NotificationService.instance.getFcmToken(forceRefresh: true);
+          }
         } else {
-          debugPrint("FCM: Firebase is already initialized (App: ${Firebase.app().name}).");
-        }
-
-        // Check notification permission status
-        final settings = await FirebaseMessaging.instance.getNotificationSettings();
-        debugPrint("FCM Notification Permission Status: ${settings.authorizationStatus}");
-
-        debugPrint("FCM: Calling FirebaseMessaging.instance.getToken()...");
-        String? fcmToken = await FirebaseMessaging.instance.getToken();
-
-        if (fcmToken == null || fcmToken.isEmpty) {
-          debugPrint("FCM: Direct getToken() returned null/empty. Retrying via NotificationService...");
-          fcmToken = await NotificationService.instance.getFcmToken(forceRefresh: true);
+          debugPrint("FCM: Firebase not available, continuing without FCM token.");
         }
 
         if (fcmToken != null && fcmToken.isNotEmpty) {

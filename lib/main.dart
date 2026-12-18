@@ -6,7 +6,7 @@ import 'routes/route_names.dart';
 import 'core/colors/app_colors.dart';
 import 'core/utils/shared_prefs_manager.dart';
 import 'core/services/notification_service.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'core/utils/firebase_safe.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
@@ -22,9 +22,15 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  final fb = await ensureFirebase();
 
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  if (fb) {
+    try {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    } catch (e) {
+      debugPrint("FCM: onBackgroundMessage registration failed: $e");
+    }
+  }
 
   //await NotificationService.instance.initialize(); // before runApp
 
