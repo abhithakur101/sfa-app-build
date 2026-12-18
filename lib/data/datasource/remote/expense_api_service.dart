@@ -28,9 +28,6 @@ class ExpenseApiException implements Exception {
     try {
       final json = jsonDecode(body);
       if (json is Map) {
-        if (json['message'] != null && json['message'].toString().isNotEmpty) {
-          message = json['message'].toString();
-        }
         if (json['code'] != null) {
           code = json['code'].toString();
         }
@@ -38,6 +35,17 @@ class ExpenseApiException implements Exception {
           details = json['details'];
         } else if (json['errors'] != null) {
           details = json['errors'];
+        }
+
+        if (json['message'] != null && json['message'].toString().isNotEmpty) {
+          message = json['message'].toString();
+        } else if (json['error'] != null && json['error'].toString().isNotEmpty) {
+          message = json['error'].toString();
+        }
+
+        if (json['errors'] is List && (json['errors'] as List).isNotEmpty) {
+          final errList = (json['errors'] as List).map((e) => e.toString()).toList();
+          message = errList.join('\n');
         }
       }
     } catch (_) {
@@ -53,10 +61,20 @@ class ExpenseApiException implements Exception {
           message = 'You do not have permission to perform this action.';
           break;
         case 409:
-          message = 'Conflict occurred or claim modification period closed.';
+          if (code == 'EXPENSE_PLAN_ALREADY_CLAIMED') {
+            message = 'The selected plan already has an active claim.';
+          } else if (code == 'IDEMPOTENCY_KEY_REUSED') {
+            message = 'Duplicate submission detected. Please check existing claims.';
+          } else {
+            message = 'Conflict occurred or claim already processed.';
+          }
           break;
         case 422:
-          message = 'Validation failed or document missing.';
+          if (code == 'EXPENSE_PLAN_NOT_ELIGIBLE') {
+            message = 'The selected plan is no longer eligible for claiming.';
+          } else {
+            message = 'Validation failed or document missing.';
+          }
           break;
         default:
           message = 'Request failed with status code $statusCode';
@@ -193,6 +211,52 @@ class ExpenseApiService {
 
     buffer.writeln("==================================================\n");
     _logInChunks(buffer.toString());
+  }
+
+  // A0. GET /api/v1/sfa/expense-claims/eligible-plans
+  Future<List<EligiblePlanModel>> getEligiblePlans() async {
+    final startTime = DateTime.now();
+    final url = "$baseUrl/api/v1/sfa/expense-claims/eligible-plans";
+    final headers = await _getHeaders();
+
+    http.Response? response;
+    try {
+      response = await http.get(Uri.parse(url), headers: headers);
+      _logApiCall(
+        method: "GET",
+        url: url,
+        headers: headers,
+        requestBody: null,
+        startTime: startTime,
+        response: response,
+        error: null,
+      );
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return EligiblePlansResponse.fromJson(decoded).data;
+        } else if (decoded is List) {
+          return decoded.map((e) => EligiblePlanModel.fromJson(e)).toList();
+        }
+        return [];
+      } else {
+        throw ExpenseApiException.fromResponse(response.statusCode, response.body);
+      }
+    } catch (e) {
+      if (response == null) {
+        _logApiCall(
+          method: "GET",
+          url: url,
+          headers: headers,
+          requestBody: null,
+          startTime: startTime,
+          response: null,
+          error: e,
+        );
+      }
+      rethrow;
+    }
   }
 
   // A. GET /expense-form-options

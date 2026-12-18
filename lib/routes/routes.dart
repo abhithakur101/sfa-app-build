@@ -17,7 +17,6 @@ import 'package:flutter_practice_sr_level/presentation/tickets/customer_summary_
 import 'package:flutter_practice_sr_level/presentation/tickets/customer_profile_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/visit_details_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/visit_details_viewmodel.dart';
-import 'package:flutter_practice_sr_level/presentation/tickets/edit_profile_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/actions/collect_payment_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/actions/sales_return_screen.dart';
 import 'package:flutter_practice_sr_level/presentation/tickets/actions/market_survey_screen.dart';
@@ -258,10 +257,6 @@ class AppRoutes {
       binding: BindingsBuilder(() {
         Get.lazyPut(() => VisitDetailsViewModel());
       }),
-    ),
-    GetPage(
-      name: RoutesName.edit_profile_view,
-      page: () => const EditProfileScreen(),
     ),
     GetPage(
       name: RoutesName.collect_payment_view,

@@ -9,6 +9,11 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
   ExpenseRepositoryImpl(this._apiService);
 
   @override
+  Future<List<EligiblePlanModel>> getEligiblePlans() async {
+    return await _apiService.getEligiblePlans();
+  }
+
+  @override
   Future<ExpenseFormOptionsData> getExpenseFormOptions() async {
     final response = await _apiService.getExpenseFormOptions();
     return response.data;

@@ -11,6 +11,8 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../data/datasource/remote/customer_api_service.dart';
 import '../../data/models/customer_reference_data_response.dart';
 import '../../data/models/customer_create_request.dart';
+import '../../domain/entities/outlet.dart';
+import '../../routes/route_names.dart';
 import 'widgets/shop_camera_preview_screen.dart';
 import 'widgets/customer_dialogs.dart';
 import 'widgets/outlet_preview_bottom_sheet.dart';
@@ -1273,6 +1275,32 @@ class AddOutletViewModel extends GetxController {
           ? shopController.text.trim()
           : "The customer";
       final customerCode = res.data?.customerCode ?? "";
+      final createdUuid = res.data?.uuid ?? "";
+
+      // Determine customer type code for created outlet
+      final selectedCustomerType = customerTypes.firstWhereOrNull(
+        (ct) => ct.uuid == rtypeUuid.value,
+      );
+      final customerTypeCode = (selectedCustomerType?.code.isNotEmpty == true)
+          ? selectedCustomerType!.code.toUpperCase()
+          : rtypeName.value.toUpperCase();
+
+      // Construct Outlet model representing the newly created outlet
+      final createdOutlet = Outlet(
+        id: createdUuid.isNotEmpty ? createdUuid : null,
+        customerType: customerTypeCode,
+        firstName: personController.text.trim(),
+        lastName: '',
+        firmName: customerName,
+        mobileNumber: mobileController.text.trim(),
+        email: emailController.text.trim(),
+        address: a1Controller.text.trim(),
+        state: selectedState.value ?? '',
+        district: '',
+        city: cityController.text.trim(),
+        pinCode: pinController.text.trim(),
+        photos: [],
+      );
 
       // Close Preview bottom sheet if open
       if (Get.isBottomSheetOpen == true) {
@@ -1283,10 +1311,21 @@ class AddOutletViewModel extends GetxController {
       resetForm();
 
       showCustomerSuccessDialog(
-        title: 'Customer Created Successfully!',
+        title: 'Outlet Added Successfully!',
         description: 'Your customer has been submitted successfully.',
         customerName: customerName,
         customerCode: customerCode,
+        onDone: () {
+          showCreateOrderPromptDialog(
+            customerName: customerName,
+            onCancel: () {
+              // Simply close popup, do not navigate, keep outlet saved.
+            },
+            onCreateOrder: () {
+              _navigateToOrderScreen(createdOutlet);
+            },
+          );
+        },
       );
     } on CustomerApiException catch (e) {
       if (e.errors.any((err) => err.toLowerCase().contains('otp') ||
@@ -1323,6 +1362,30 @@ class AddOutletViewModel extends GetxController {
       );
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  void _navigateToOrderScreen(Outlet outlet) {
+    final typeCode = outlet.customerTypeCode;
+    if (typeCode == 'DISTRIBUTOR') {
+      Get.toNamed(
+        RoutesName.take_primary_order_view,
+        arguments: {
+          'distributorUuid': outlet.id ?? '',
+          'distributorName': outlet.firmName,
+          'outlet': outlet,
+        },
+      );
+    } else if (typeCode == 'MECHANIC') {
+      Get.toNamed(
+        RoutesName.mechanic_coupon_scanner_view,
+        arguments: outlet,
+      );
+    } else {
+      Get.toNamed(
+        RoutesName.order_view,
+        arguments: outlet,
+      );
     }
   }
 

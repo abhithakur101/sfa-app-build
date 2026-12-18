@@ -2,6 +2,8 @@ import 'dart:typed_data';
 import '../../data/models/expense_models.dart';
 
 abstract class ExpenseRepository {
+  Future<List<EligiblePlanModel>> getEligiblePlans();
+
   Future<ExpenseFormOptionsData> getExpenseFormOptions();
 
   Future<List<ExpenseCategoryModel>> getExpenseCategories();

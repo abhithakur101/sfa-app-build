@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../data/models/expense_models.dart';
 import 'create_tour_plan_viewmodel.dart';
 
 class CreateTourPlanBottomSheet extends StatelessWidget {
@@ -76,6 +77,9 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Mandatory Eligible Plan Dropdown Section (hidden in Resubmit mode)
+                    _buildPlanDropdown(context, viewModel),
+
                     // Segmented Control (Local / Outstation)
                     Container(
                       padding: const EdgeInsets.all(4),
@@ -630,7 +634,10 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                   const SizedBox(width: 10),
                   Obx(
                     () => ElevatedButton(
-                      onPressed: viewModel.isSubmitting.value
+                      onPressed: (viewModel.isSubmitting.value ||
+                              (!viewModel.isResubmitMode.value &&
+                                  (viewModel.eligiblePlans.isEmpty ||
+                                      viewModel.selectedPlan.value == null)))
                           ? null
                           : () => viewModel.createPlan(),
                       style: ElevatedButton.styleFrom(
@@ -665,6 +672,152 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  // Plan Dropdown Sub-Widget
+  Widget _buildPlanDropdown(
+      BuildContext context, CreateTourPlanViewModel viewModel) {
+    return Obx(() {
+      if (viewModel.isResubmitMode.value) {
+        return const SizedBox.shrink();
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RichText(
+            text: const TextSpan(
+              text: 'Select Approved Tour / Day Plan ',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: primaryNavy,
+              ),
+              children: [
+                TextSpan(text: '*', style: TextStyle(color: errorRed)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (viewModel.isLoadingEligiblePlans.value) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: fieldBgColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: cardBorderColor),
+              ),
+              child: Row(
+                children: const [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: primaryBlue),
+                  ),
+                  SizedBox(width: 10),
+                  Text(
+                    'Loading eligible plans…',
+                    style: TextStyle(fontSize: 13, color: secondaryTextColor),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (viewModel.eligiblePlans.isEmpty) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.amber.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.amber.shade300),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline_rounded,
+                      size: 18, color: Colors.amber.shade900),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'No approved plan available to claim against',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.amber.shade900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            DropdownButtonFormField<EligiblePlanModel>(
+              isExpanded: true,
+              initialValue: viewModel.selectedPlan.value,
+              items: viewModel.eligiblePlans.map((plan) {
+                return DropdownMenuItem<EligiblePlanModel>(
+                  value: plan,
+                  child: Text(
+                    plan.displayText,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: primaryNavy,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                );
+              }).toList(),
+              onChanged: (plan) {
+                viewModel.selectPlan(plan);
+              },
+              isDense: true,
+              decoration: InputDecoration(
+                hintText: 'Select eligible plan',
+                hintStyle:
+                    const TextStyle(color: secondaryTextColor, fontSize: 13),
+                fillColor: fieldBgColor,
+                filled: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: viewModel.planDropdownError.value
+                        ? errorRed
+                        : cardBorderColor,
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: viewModel.planDropdownError.value
+                        ? errorRed
+                        : cardBorderColor,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: primaryBlue),
+                ),
+              ),
+            ),
+            if (viewModel.planDropdownError.value) ...[
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'An eligible plan selection is mandatory.',
+                  style: TextStyle(color: errorRed, fontSize: 11),
+                ),
+              ),
+            ],
+          ],
+          const SizedBox(height: 14),
+        ],
+      );
+    });
   }
 
   // Sub-Widgets
@@ -1074,6 +1227,40 @@ class _CategorySectionCardWidget extends StatelessWidget {
               ),
             ),
           ),
+
+          // Error Banner if invalid
+          Obx(() {
+            final catErr = viewModel.getCategoryValidationError(def.id);
+            if (catErr != null && catErr.isNotEmpty && viewModel.hasSectionError(def.id)) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFEE2E2),
+                  border: Border(
+                    bottom: BorderSide(color: CreateTourPlanBottomSheet.cardBorderColor, width: 0.5),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded, size: 14, color: CreateTourPlanBottomSheet.errorRed),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        catErr,
+                        style: const TextStyle(
+                          color: CreateTourPlanBottomSheet.errorRed,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return const SizedBox.shrink();
+          }),
 
           // Body Form Fields
           Obx(() {

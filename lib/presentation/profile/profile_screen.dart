@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../routes/route_names.dart';
 import 'profile_viewmodel.dart';
 
 /// My Profile screen displaying complete dynamic employee information from /auth/me.
@@ -142,34 +141,15 @@ class ProfileScreen extends StatelessWidget {
                         letterSpacing: 0.6,
                       ),
                     ),
-                    // Edit Button
-                    InkWell(
-                      onTap: () => Get.toNamed(RoutesName.edit_profile_view),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.20),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.edit_outlined,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                      ),
-                    ),
+                    // Spacer for header symmetry
+                    const SizedBox(width: 36),
                   ],
                 ),
                 const SizedBox(height: 14),
 
                 // Compact Profile Row
-                InkWell(
-                  onTap: () => Get.toNamed(RoutesName.edit_profile_view),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Row(
-                    children: [
+                Row(
+                  children: [
                       // Avatar Badge
                       Container(
                         width: 60,
@@ -342,7 +322,6 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
               ],
             ),
           ),
@@ -392,50 +371,23 @@ class ProfileScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 3,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: primaryBlue,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'CONTACT INFORMATION',
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 1.0,
-                          color: primaryBlue,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
+                  Container(
+                    width: 3,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: primaryBlue,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                  InkWell(
-                    onTap: () => Get.toNamed(RoutesName.edit_profile_view),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'Edit',
-                        style: TextStyle(
-                          color: primaryBlue,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'CONTACT INFORMATION',
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1.0,
+                      color: primaryBlue,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
@@ -453,7 +405,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   label: 'Mobile',
                   value: viewModel.mobile.value,
-                  onTap: () => Get.toNamed(RoutesName.edit_profile_view),
+                  showChevron: false,
                 ),
               ),
 
@@ -470,7 +422,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   label: 'Email',
                   value: viewModel.email.value,
-                  onTap: () => Get.toNamed(RoutesName.edit_profile_view),
+                  showChevron: false,
                 ),
               ),
 
@@ -897,7 +849,7 @@ class ProfileScreen extends StatelessWidget {
     required LinearGradient gradient,
     required String label,
     required String value,
-    bool showChevron = true,
+    bool showChevron = false,
     VoidCallback? onTap,
   }) {
     return InkWell(

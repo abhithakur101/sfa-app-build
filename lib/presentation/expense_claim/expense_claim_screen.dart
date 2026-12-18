@@ -770,6 +770,15 @@ class ExpenseClaimScreen extends StatelessWidget {
                               color: secondaryTextColor,
                             ),
                           ),
+                          if (detail.plan != null && detail.plan!.planReference != null && detail.plan!.planReference!.isNotEmpty)
+                            Text(
+                              'Plan Ref: ${detail.plan!.planReference}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: primaryBlue,
+                              ),
+                            ),
                         ],
                       ),
                     ),

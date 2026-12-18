@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../data/datasource/remote/expense_api_service.dart';
 import '../../data/models/expense_models.dart';
 import '../../domain/repositories/expense_repository.dart';
 import '../expense_claim/expense_claim_viewmodel.dart';
@@ -20,6 +21,9 @@ class ExpenseCategoryDefinition {
   });
 }
 
+// Helper for date-only comparison
+DateTime _normalizeDate(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
 // Form Data structures for each category
 class TravelExpenseData {
   final mode = ''.obs;
@@ -32,23 +36,41 @@ class TravelExpenseData {
 
   double get calculatedTotal => double.tryParse(amount.value.trim()) ?? 0.0;
 
-  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
-    if (mode.value.trim().isEmpty ||
-        from.value.trim().isEmpty ||
-        to.value.trim().isEmpty ||
-        date.value == null ||
-        amount.value.trim().isEmpty) {
-      return false;
-    }
+  String? getValidationError(DateTime? claimStart, DateTime? claimEnd) {
+    if (mode.value.trim().isEmpty) return 'Travel Mode is required.';
+    if (from.value.trim().isEmpty) return 'From Location is required.';
+    if (to.value.trim().isEmpty) return 'To Location is required.';
+    if (date.value == null) return 'Travel Date is required.';
+    if (amount.value.trim().isEmpty) return 'Travel Amount is required.';
     final amt = double.tryParse(amount.value.trim()) ?? 0.0;
-    if (amt <= 0) return false;
+    if (amt <= 0) return 'Travel Amount must be greater than 0.';
 
-    // Check date bounds
-    if (claimStart != null && date.value!.isBefore(claimStart)) return false;
-    if (claimEnd != null && date.value!.isAfter(claimEnd)) return false;
-    if (date.value!.isAfter(DateTime.now())) return false;
+    final travelDt = _normalizeDate(date.value!);
 
-    return true;
+    if (claimStart != null) {
+      final start = _normalizeDate(claimStart);
+      if (travelDt.isBefore(start)) {
+        return 'Travel Date cannot be before tour start date.';
+      }
+    }
+
+    if (claimEnd != null) {
+      final end = _normalizeDate(claimEnd);
+      if (travelDt.isAfter(end)) {
+        return 'Travel Date cannot be after tour end date.';
+      }
+    }
+
+    final today = _normalizeDate(DateTime.now());
+    if (travelDt.isAfter(today)) {
+      return 'Travel Date cannot be in the future.';
+    }
+
+    return null;
+  }
+
+  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
+    return getValidationError(claimStart, claimEnd) == null;
   }
 
   void reset() {
@@ -78,28 +100,47 @@ class LodgingExpenseData {
 
   double get calculatedTotal => double.tryParse(amount.value.trim()) ?? 0.0;
 
-  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
-    if (hotelName.value.trim().isEmpty ||
-        city.value.trim().isEmpty ||
-        roomType.value.trim().isEmpty ||
-        checkInDate.value == null ||
-        checkOutDate.value == null ||
-        amount.value.trim().isEmpty) {
-      return false;
-    }
+  String? getValidationError(DateTime? claimStart, DateTime? claimEnd) {
+    if (hotelName.value.trim().isEmpty) return 'Hotel Name is required.';
+    if (city.value.trim().isEmpty) return 'City / Location is required.';
+    if (roomType.value.trim().isEmpty) return 'Room Type is required.';
+    if (checkInDate.value == null) return 'Check-in Date is required.';
+    if (checkOutDate.value == null) return 'Check-out Date is required.';
+    if (amount.value.trim().isEmpty) return 'Accommodation Amount is required.';
     final amt = double.tryParse(amount.value.trim()) ?? 0.0;
-    if (amt <= 0) return false;
+    if (amt <= 0) return 'Accommodation Amount must be greater than 0.';
 
-    if (checkOutDate.value!.isBefore(checkInDate.value!) ||
-        checkOutDate.value!.isAtSameMomentAs(checkInDate.value!)) {
-      return false;
+    final inDate = _normalizeDate(checkInDate.value!);
+    final outDate = _normalizeDate(checkOutDate.value!);
+
+    if (outDate.isBefore(inDate) || outDate.isAtSameMomentAs(inDate)) {
+      return 'Check-out Date must be after Check-in Date.';
     }
 
-    if (claimStart != null && checkInDate.value!.isBefore(claimStart)) return false;
-    if (claimEnd != null && checkOutDate.value!.isAfter(claimEnd)) return false;
-    if (checkInDate.value!.isAfter(DateTime.now())) return false;
+    if (claimStart != null) {
+      final start = _normalizeDate(claimStart);
+      if (inDate.isBefore(start)) {
+        return 'Check-in Date cannot be before tour start date.';
+      }
+    }
 
-    return true;
+    if (claimEnd != null) {
+      final end = _normalizeDate(claimEnd);
+      if (inDate.isAfter(end)) {
+        return 'Check-in Date cannot be after tour end date.';
+      }
+    }
+
+    final today = _normalizeDate(DateTime.now());
+    if (inDate.isAfter(today)) {
+      return 'Check-in Date cannot be in the future.';
+    }
+
+    return null;
+  }
+
+  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
+    return getValidationError(claimStart, claimEnd) == null;
   }
 
   void reset() {
@@ -120,22 +161,33 @@ class FoodExpenseData {
 
   double get calculatedTotal => double.tryParse(amount.value.trim()) ?? 0.0;
 
-  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
-    if (mealType.value.trim().isEmpty ||
-        date.value == null ||
-        numberOfMeals.value.trim().isEmpty ||
-        amount.value.trim().isEmpty) {
-      return false;
-    }
+  String? getValidationError(DateTime? claimStart, DateTime? claimEnd) {
+    if (mealType.value.trim().isEmpty) return 'Meal Type is required.';
+    if (date.value == null) return 'Expense Date is required.';
+    if (numberOfMeals.value.trim().isEmpty) return 'Number of Meals is required.';
     final meals = int.tryParse(numberOfMeals.value.trim()) ?? 0;
+    if (meals < 1) return 'Number of Meals must be at least 1.';
+    if (amount.value.trim().isEmpty) return 'Meal Amount is required.';
     final amt = double.tryParse(amount.value.trim()) ?? 0.0;
-    if (meals < 1 || amt <= 0) return false;
+    if (amt <= 0) return 'Meal Amount must be greater than 0.';
 
-    if (claimStart != null && date.value!.isBefore(claimStart)) return false;
-    if (claimEnd != null && date.value!.isAfter(claimEnd)) return false;
-    if (date.value!.isAfter(DateTime.now())) return false;
+    final dt = _normalizeDate(date.value!);
+    if (claimStart != null) {
+      final start = _normalizeDate(claimStart);
+      if (dt.isBefore(start)) return 'Food expense date cannot be before tour start date.';
+    }
+    if (claimEnd != null) {
+      final end = _normalizeDate(claimEnd);
+      if (dt.isAfter(end)) return 'Food expense date cannot be after tour end date.';
+    }
+    final today = _normalizeDate(DateTime.now());
+    if (dt.isAfter(today)) return 'Food expense date cannot be in the future.';
 
-    return true;
+    return null;
+  }
+
+  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
+    return getValidationError(claimStart, claimEnd) == null;
   }
 
   void reset() {
@@ -163,21 +215,35 @@ class DailyAllowanceExpenseData {
     return days * rate;
   }
 
-  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
-    if (fromDate.value == null ||
-        toDate.value == null ||
-        ratePerDay.value.trim().isEmpty) {
-      return false;
-    }
+  String? getValidationError(DateTime? claimStart, DateTime? claimEnd) {
+    if (fromDate.value == null) return 'Allowance From Date is required.';
+    if (toDate.value == null) return 'Allowance To Date is required.';
+    if (ratePerDay.value.trim().isEmpty) return 'Daily Rate is required.';
     final rate = double.tryParse(ratePerDay.value.trim()) ?? 0.0;
-    if (rate <= 0 || days <= 0) return false;
+    if (rate <= 0) return 'Daily Rate must be greater than 0.';
+    if (days <= 0) return 'Allowance days must be at least 1.';
 
-    if (toDate.value!.isBefore(fromDate.value!)) return false;
-    if (claimStart != null && fromDate.value!.isBefore(claimStart)) return false;
-    if (claimEnd != null && toDate.value!.isAfter(claimEnd)) return false;
-    if (fromDate.value!.isAfter(DateTime.now())) return false;
+    final fDt = _normalizeDate(fromDate.value!);
+    final tDt = _normalizeDate(toDate.value!);
 
-    return true;
+    if (tDt.isBefore(fDt)) return 'Allowance To Date cannot be before Allowance From Date.';
+
+    if (claimStart != null) {
+      final start = _normalizeDate(claimStart);
+      if (fDt.isBefore(start)) return 'Allowance From Date cannot be before tour start date.';
+    }
+    if (claimEnd != null) {
+      final end = _normalizeDate(claimEnd);
+      if (tDt.isAfter(end)) return 'Allowance To Date cannot be after tour end date.';
+    }
+    final today = _normalizeDate(DateTime.now());
+    if (fDt.isAfter(today)) return 'Allowance From Date cannot be in the future.';
+
+    return null;
+  }
+
+  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
+    return getValidationError(claimStart, claimEnd) == null;
   }
 
   void reset() {
@@ -202,24 +268,35 @@ class FuelExpenseData {
     return qty * rate;
   }
 
-  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
-    if (vehicleType.value.trim().isEmpty ||
-        vehicleNumber.value.trim().isEmpty ||
-        fuelType.value.trim().isEmpty ||
-        date.value == null ||
-        quantity.value.trim().isEmpty ||
-        ratePerUnit.value.trim().isEmpty) {
-      return false;
-    }
+  String? getValidationError(DateTime? claimStart, DateTime? claimEnd) {
+    if (vehicleType.value.trim().isEmpty) return 'Vehicle Type is required.';
+    if (vehicleNumber.value.trim().isEmpty) return 'Vehicle Number is required.';
+    if (fuelType.value.trim().isEmpty) return 'Fuel Type is required.';
+    if (date.value == null) return 'Fuel Expense Date is required.';
+    if (quantity.value.trim().isEmpty) return 'Fuel Quantity is required.';
     final qty = double.tryParse(quantity.value.trim()) ?? 0.0;
+    if (qty <= 0) return 'Fuel Quantity must be greater than 0.';
+    if (ratePerUnit.value.trim().isEmpty) return 'Fuel Rate per Unit is required.';
     final rate = double.tryParse(ratePerUnit.value.trim()) ?? 0.0;
-    if (qty <= 0 || rate <= 0) return false;
+    if (rate <= 0) return 'Fuel Rate per Unit must be greater than 0.';
 
-    if (claimStart != null && date.value!.isBefore(claimStart)) return false;
-    if (claimEnd != null && date.value!.isAfter(claimEnd)) return false;
-    if (date.value!.isAfter(DateTime.now())) return false;
+    final dt = _normalizeDate(date.value!);
+    if (claimStart != null) {
+      final start = _normalizeDate(claimStart);
+      if (dt.isBefore(start)) return 'Fuel expense date cannot be before tour start date.';
+    }
+    if (claimEnd != null) {
+      final end = _normalizeDate(claimEnd);
+      if (dt.isAfter(end)) return 'Fuel expense date cannot be after tour end date.';
+    }
+    final today = _normalizeDate(DateTime.now());
+    if (dt.isAfter(today)) return 'Fuel expense date cannot be in the future.';
 
-    return true;
+    return null;
+  }
+
+  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
+    return getValidationError(claimStart, claimEnd) == null;
   }
 
   void reset() {
@@ -241,22 +318,32 @@ class LocalConveyanceExpenseData {
 
   double get calculatedTotal => double.tryParse(amount.value.trim()) ?? 0.0;
 
-  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
-    if (mode.value.trim().isEmpty ||
-        date.value == null ||
-        from.value.trim().isEmpty ||
-        to.value.trim().isEmpty ||
-        amount.value.trim().isEmpty) {
-      return false;
-    }
+  String? getValidationError(DateTime? claimStart, DateTime? claimEnd) {
+    if (mode.value.trim().isEmpty) return 'Travel Mode is required.';
+    if (date.value == null) return 'Travel Date is required.';
+    if (from.value.trim().isEmpty) return 'From Location is required.';
+    if (to.value.trim().isEmpty) return 'To Location is required.';
+    if (amount.value.trim().isEmpty) return 'Conveyance Amount is required.';
     final amt = double.tryParse(amount.value.trim()) ?? 0.0;
-    if (amt <= 0) return false;
+    if (amt <= 0) return 'Conveyance Amount must be greater than 0.';
 
-    if (claimStart != null && date.value!.isBefore(claimStart)) return false;
-    if (claimEnd != null && date.value!.isAfter(claimEnd)) return false;
-    if (date.value!.isAfter(DateTime.now())) return false;
+    final dt = _normalizeDate(date.value!);
+    if (claimStart != null) {
+      final start = _normalizeDate(claimStart);
+      if (dt.isBefore(start)) return 'Conveyance date cannot be before tour start date.';
+    }
+    if (claimEnd != null) {
+      final end = _normalizeDate(claimEnd);
+      if (dt.isAfter(end)) return 'Conveyance date cannot be after tour end date.';
+    }
+    final today = _normalizeDate(DateTime.now());
+    if (dt.isAfter(today)) return 'Conveyance date cannot be in the future.';
 
-    return true;
+    return null;
+  }
+
+  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
+    return getValidationError(claimStart, claimEnd) == null;
   }
 
   void reset() {
@@ -276,27 +363,36 @@ class OtherExpenseData {
 
   double get calculatedTotal => double.tryParse(amount.value.trim()) ?? 0.0;
 
-  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
-    if (title.value.trim().isEmpty ||
-        title.value.trim().length > 150 ||
-        description.value.trim().isEmpty ||
-        description.value.trim().length > 500 ||
-        date.value == null ||
-        amount.value.trim().isEmpty) {
-      return false;
-    }
+  String? getValidationError(DateTime? claimStart, DateTime? claimEnd) {
+    if (title.value.trim().isEmpty) return 'Expense Title is required.';
+    if (title.value.trim().length > 150) return 'Expense Title cannot exceed 150 characters.';
+    if (description.value.trim().isEmpty) return 'Description is required.';
+    if (description.value.trim().length > 500) return 'Description cannot exceed 500 characters.';
+    if (date.value == null) return 'Expense Date is required.';
+    if (amount.value.trim().isEmpty) return 'Amount is required.';
     final amt = double.tryParse(amount.value.trim()) ?? 0.0;
-    if (amt <= 0) return false;
+    if (amt <= 0) return 'Amount must be greater than 0.';
 
-    if (claimStart != null && date.value!.isBefore(claimStart)) return false;
-    if (claimEnd != null && date.value!.isAfter(claimEnd)) return false;
-    if (date.value!.isAfter(DateTime.now())) return false;
+    final dt = _normalizeDate(date.value!);
+    if (claimStart != null) {
+      final start = _normalizeDate(claimStart);
+      if (dt.isBefore(start)) return 'Expense date cannot be before tour start date.';
+    }
+    if (claimEnd != null) {
+      final end = _normalizeDate(claimEnd);
+      if (dt.isAfter(end)) return 'Expense date cannot be after tour end date.';
+    }
+    final today = _normalizeDate(DateTime.now());
+    if (dt.isAfter(today)) return 'Expense date cannot be in the future.';
 
-    return true;
+    return null;
+  }
+
+  bool isValid(DateTime? claimStart, DateTime? claimEnd) {
+    return getValidationError(claimStart, claimEnd) == null;
   }
 
   void reset() {
-    title.value = '';
     date.value = null;
     amount.value = '';
     description.value = '';
@@ -374,6 +470,14 @@ class CreateTourPlanViewModel extends GetxController {
   final locationError = false.obs;
   final purposeError = false.obs;
   final documentError = false.obs;
+  final planDropdownError = false.obs;
+
+  // Eligible Plans State
+  final eligiblePlans = <EligiblePlanModel>[].obs;
+  final selectedPlan = Rxn<EligiblePlanModel>();
+  final isLoadingEligiblePlans = false.obs;
+  final eligiblePlansError = ''.obs;
+  String currentIdempotencyKey = '';
 
   // Places to Visit
   final placesToVisit = <String>[''].obs;
@@ -405,6 +509,55 @@ class CreateTourPlanViewModel extends GetxController {
       sectionErrorState[cat.id] = false.obs;
     }
     fetchFormOptions();
+    fetchEligiblePlans();
+  }
+
+  Future<void> fetchEligiblePlans() async {
+    isLoadingEligiblePlans.value = true;
+    eligiblePlansError.value = '';
+    try {
+      final list = await _repository.getEligiblePlans();
+      eligiblePlans.assignAll(list);
+      if (list.isEmpty) {
+        selectedPlan.value = null;
+      } else {
+        final currentUuid = selectedPlan.value?.planUuid;
+        if (currentUuid != null && list.any((p) => p.planUuid == currentUuid)) {
+          selectedPlan.value = list.firstWhere((p) => p.planUuid == currentUuid);
+        } else {
+          selectPlan(list.first);
+        }
+      }
+    } catch (e) {
+      eligiblePlansError.value = e.toString();
+      eligiblePlans.clear();
+      selectedPlan.value = null;
+    } finally {
+      isLoadingEligiblePlans.value = false;
+    }
+  }
+
+  void selectPlan(EligiblePlanModel? plan) {
+    selectedPlan.value = plan;
+    planDropdownError.value = false;
+    if (plan != null) {
+      if (plan.planType.toUpperCase() == 'OUTSTATION') {
+        selectedTabIndex.value = 1;
+      } else {
+        selectedTabIndex.value = 0;
+      }
+
+      try {
+        if (plan.fromDate.isNotEmpty) {
+          startDate.value = DateTime.parse(plan.fromDate);
+          startDateError.value = false;
+        }
+        if (plan.toDate.isNotEmpty) {
+          endDate.value = DateTime.parse(plan.toDate);
+          endDateError.value = false;
+        }
+      } catch (_) {}
+    }
   }
 
   Future<void> fetchFormOptions() async {
@@ -560,6 +713,10 @@ class CreateTourPlanViewModel extends GetxController {
     locationError.value = false;
     purposeError.value = false;
     documentError.value = false;
+    planDropdownError.value = false;
+
+    currentIdempotencyKey = '';
+    fetchEligiblePlans();
 
     for (final key in sectionExpandedState.keys) {
       sectionExpandedState[key]?.value = true;
@@ -853,73 +1010,118 @@ class CreateTourPlanViewModel extends GetxController {
     existingDocuments.removeWhere((d) => d.documentUuid == docUuid);
   }
 
+  String? getCategoryValidationError(String categoryId) {
+    final code = categoryId.toUpperCase();
+    switch (code) {
+      case 'TRAVEL':
+        return travelData.getValidationError(startDate.value, endDate.value);
+      case 'LODGING':
+        return lodgingData.getValidationError(startDate.value, endDate.value);
+      case 'FOOD_MEAL':
+      case 'FOOD':
+        return foodData.getValidationError(startDate.value, endDate.value);
+      case 'DAILY_ALLOWANCE':
+      case 'DA':
+        return daData.getValidationError(startDate.value, endDate.value);
+      case 'FUEL':
+        return fuelData.getValidationError(startDate.value, endDate.value);
+      case 'LOCAL_CONVEYANCE':
+      case 'LOCAL':
+        return localData.getValidationError(startDate.value, endDate.value);
+      case 'OTHER':
+        return otherData.getValidationError(startDate.value, endDate.value);
+      default:
+        return null;
+    }
+  }
+
   bool validateForm() {
     bool ok = true;
+    final validationErrors = <String>[];
+
+    if (!isResubmitMode.value) {
+      if (selectedPlan.value == null) {
+        planDropdownError.value = true;
+        validationErrors.add('Select an eligible plan to claim against.');
+        ok = false;
+      } else {
+        planDropdownError.value = false;
+      }
+    }
 
     startDateError.value = startDate.value == null;
-    if (startDateError.value) ok = false;
+    if (startDateError.value) {
+      validationErrors.add('Start Date is required.');
+      ok = false;
+    }
 
     endDateError.value = endDate.value == null ||
         (startDate.value != null && endDate.value!.isBefore(startDate.value!));
-    if (endDateError.value) ok = false;
+    if (endDateError.value) {
+      if (endDate.value == null) {
+        validationErrors.add('End Date is required.');
+      } else {
+        validationErrors.add('End Date must be on or after Start Date.');
+      }
+      ok = false;
+    }
 
     if (startDate.value != null && endDate.value != null) {
       final diff = endDate.value!.difference(startDate.value!).inDays + 1;
       if (diff > maxClaimDays) {
         endDateError.value = true;
+        validationErrors.add('Claim period cannot exceed $maxClaimDays days.');
         ok = false;
       }
     }
 
     expenseTypeError.value = selectedExpenseTypeIds.isEmpty;
-    if (expenseTypeError.value) ok = false;
+    if (expenseTypeError.value) {
+      validationErrors.add('At least one Expense Type must be selected.');
+      ok = false;
+    }
 
     // Validate active category sections
     for (final id in selectedExpenseTypeIds) {
       final code = id.toUpperCase();
-      bool isCatValid = true;
-
-      switch (code) {
-        case 'TRAVEL':
-          isCatValid = travelData.isValid(startDate.value, endDate.value);
-          break;
-        case 'LODGING':
-          isCatValid = lodgingData.isValid(startDate.value, endDate.value);
-          break;
-        case 'FOOD_MEAL':
-          isCatValid = foodData.isValid(startDate.value, endDate.value);
-          break;
-        case 'DAILY_ALLOWANCE':
-          isCatValid = daData.isValid(startDate.value, endDate.value);
-          break;
-        case 'FUEL':
-          isCatValid = fuelData.isValid(startDate.value, endDate.value);
-          break;
-        case 'LOCAL_CONVEYANCE':
-          isCatValid = localData.isValid(startDate.value, endDate.value);
-          break;
-        case 'OTHER':
-          isCatValid = otherData.isValid(startDate.value, endDate.value);
-          break;
-      }
+      final catErr = getCategoryValidationError(code);
+      bool isCatValid = (catErr == null);
 
       sectionErrorState[code]?.value = !isCatValid;
-      if (!isCatValid) {
+      if (catErr != null) {
         ok = false;
         sectionExpandedState[code]?.value = true;
+        final catTitle = CreateTourPlanViewModel.allCategoryDefinitions
+            .firstWhereOrNull((c) => c.id == code)?.title ?? code;
+        validationErrors.add('$catTitle: $catErr');
       }
     }
 
     final locStr = placesToVisit.where((p) => p.trim().isNotEmpty).join(', ');
     locationError.value = locStr.isEmpty;
-    if (locationError.value) ok = false;
+    if (locationError.value) {
+      validationErrors.add('Location / Places to Visit is required.');
+      ok = false;
+    }
 
     purposeError.value = travelPurpose.value.trim().isEmpty;
-    if (purposeError.value) ok = false;
+    if (purposeError.value) {
+      validationErrors.add('Travel Purpose is required.');
+      ok = false;
+    }
 
     final totalDocs = (existingDocuments.length - removeDocumentUuids.length) + attachedFiles.length;
-    documentError.value = totalDocs <= 0;
-    if (documentError.value) ok = false;
+    if (totalDocs < 1) {
+      documentError.value = true;
+      validationErrors.add('Minimum 1 document attachment is mandatory.');
+      ok = false;
+    } else if (totalDocs > maxDocuments) {
+      documentError.value = true;
+      validationErrors.add('Maximum $maxDocuments documents allowed per claim.');
+      ok = false;
+    } else {
+      documentError.value = false;
+    }
 
     // Check BLOCK limits
     for (final code in selectedExpenseTypeIds) {
@@ -927,16 +1129,24 @@ class CreateTourPlanViewModel extends GetxController {
       final limit = limitModels.firstWhereOrNull((l) => l.categoryCode.toUpperCase() == code);
       if (limit != null && limit.limitAction == 'BLOCK' && limit.maxAmount != null && subtotal > limit.maxAmount!) {
         if (!policyExceptionChecked.value) {
-          Get.snackbar(
-            'Policy Limit Exceeded',
-            'Limit for category ${code.replaceAll('_', ' ')} is ₹${limit.maxAmount}. Please check policy exception option to proceed.',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.red.shade50,
-            colorText: Colors.red.shade900,
-          );
+          final catTitle = CreateTourPlanViewModel.allCategoryDefinitions
+              .firstWhereOrNull((c) => c.id == code)?.title ?? code;
+          validationErrors.add('$catTitle exceeds limit of ₹${limit.maxAmount}. Request Policy Exception to proceed.');
           ok = false;
         }
       }
+    }
+
+    if (!ok && validationErrors.isNotEmpty) {
+      Get.snackbar(
+        'Validation Error',
+        validationErrors.first,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF17193F),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(12),
+        duration: const Duration(seconds: 4),
+      );
     }
 
     return ok;
@@ -962,6 +1172,7 @@ class CreateTourPlanViewModel extends GetxController {
         case 'LODGING':
           list.add(ExpenseItemCreateRequest(
             categoryCode: 'LODGING',
+            expenseDate: lodgingData.checkInDate.value != null ? formatApiDate(lodgingData.checkInDate.value!) : null,
             amount: lodgingData.calculatedTotal,
             hotelName: lodgingData.hotelName.value,
             city: lodgingData.city.value,
@@ -1043,27 +1254,45 @@ class CreateTourPlanViewModel extends GetxController {
       return;
     }
 
+    if (currentIdempotencyKey.isEmpty) {
+      currentIdempotencyKey = ExpenseApiService().generateUuidV4();
+    }
+
     isSubmitting.value = true;
     try {
-      final claimTypeStr = selectedTabIndex.value == 0 ? 'LOCAL' : 'OUTSTATION';
       final locStr = placesToVisit.where((p) => p.trim().isNotEmpty).join(', ');
 
-      final request = ExpenseClaimCreateRequest(
-        claimType: claimTypeStr,
-        fromDate: formatApiDate(startDate.value!),
-        toDate: formatApiDate(endDate.value!),
-        travelPurpose: travelPurpose.value.trim(),
-        location: locStr,
-        policyException: policyExceptionChecked.value,
-        items: buildExpenseItemRequests(),
-        removeDocumentUuids: removeDocumentUuids.isNotEmpty ? removeDocumentUuids : null,
-      );
+      ExpenseClaimCreateRequest request;
+      if (isResubmitMode.value) {
+        final claimTypeStr = selectedTabIndex.value == 0 ? 'LOCAL' : 'OUTSTATION';
+        request = ExpenseClaimCreateRequest(
+          claimType: claimTypeStr,
+          fromDate: formatApiDate(startDate.value!),
+          toDate: formatApiDate(endDate.value!),
+          travelPurpose: travelPurpose.value.trim(),
+          location: locStr,
+          policyException: policyExceptionChecked.value,
+          items: buildExpenseItemRequests(),
+          removeDocumentUuids: removeDocumentUuids.isNotEmpty ? removeDocumentUuids : null,
+        );
+      } else {
+        request = ExpenseClaimCreateRequest(
+          planUuid: selectedPlan.value!.planUuid,
+          fromDate: formatApiDate(startDate.value!),
+          toDate: formatApiDate(endDate.value!),
+          travelPurpose: travelPurpose.value.trim(),
+          location: locStr,
+          policyException: policyExceptionChecked.value,
+          items: buildExpenseItemRequests(),
+        );
+      }
 
       if (kDebugMode) {
         final requestMap = request.toJson();
         final prettyJson = const JsonEncoder.withIndent('  ').convert(requestMap);
         debugPrint('\n==================================================');
         debugPrint('======== SERIALIZED CLAIM JSON (SUBMIT/RESUBMIT) ========');
+        debugPrint('Idempotency-Key: $currentIdempotencyKey');
         debugPrint(prettyJson);
         debugPrint('==================================================\n');
       }
@@ -1080,24 +1309,25 @@ class CreateTourPlanViewModel extends GetxController {
           existingClaimUuid!,
           request,
           newFilePaths,
+          idempotencyKey: currentIdempotencyKey,
         );
       } else {
         detail = await _repository.createExpenseClaim(
           request,
           newFilePaths,
+          idempotencyKey: currentIdempotencyKey,
         );
       }
 
       isSubmitting.value = false;
+      currentIdempotencyKey = ''; // Clear on success
 
-      // Refresh list if ExpenseClaimViewModel is active
       if (Get.isRegistered<ExpenseClaimViewModel>()) {
         Get.find<ExpenseClaimViewModel>().fetchClaims(refresh: true);
       }
 
       Get.back();
 
-      // Display policy alerts if returned
       if (detail.policyAlerts.isNotEmpty) {
         Get.snackbar(
           'Submitted with Policy Warnings',
@@ -1124,6 +1354,15 @@ class CreateTourPlanViewModel extends GetxController {
       if (msg.startsWith("Exception: ")) {
         msg = msg.substring(11);
       }
+
+      if (e is ExpenseApiException) {
+        if (e.code == 'EXPENSE_PLAN_ALREADY_CLAIMED' || e.statusCode == 409) {
+          fetchEligiblePlans();
+        } else if (e.code == 'EXPENSE_PLAN_NOT_ELIGIBLE' || e.statusCode == 422) {
+          fetchEligiblePlans();
+        }
+      }
+
       Get.snackbar(
         'Submission Error',
         msg,

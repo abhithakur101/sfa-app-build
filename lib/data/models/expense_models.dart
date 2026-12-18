@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 /// Helper function to parse double safely from num or String
 double _parseDouble(dynamic value) {
   if (value == null) return 0.0;
@@ -13,6 +11,150 @@ int _parseInt(dynamic value) {
   if (value is num) return value.toInt();
   if (value is String) return int.tryParse(value) ?? 0;
   return 0;
+}
+
+// ==========================================
+// A0. Eligible Plans Response & Models
+// ==========================================
+class EligiblePlansResponse {
+  final bool success;
+  final String message;
+  final List<EligiblePlanModel> data;
+
+  EligiblePlansResponse({
+    required this.success,
+    required this.message,
+    required this.data,
+  });
+
+  factory EligiblePlansResponse.fromJson(Map<String, dynamic> json) {
+    List<EligiblePlanModel> list = [];
+    if (json['data'] is List) {
+      list = (json['data'] as List)
+          .map((item) => EligiblePlanModel.fromJson(item))
+          .toList();
+    }
+    return EligiblePlansResponse(
+      success: json['success'] ?? true,
+      message: json['message'] ?? '',
+      data: list,
+    );
+  }
+}
+
+class EligiblePlanModel {
+  final String planUuid;
+  final String planReference;
+  final String planType; // LOCAL, OUTSTATION
+  final String fromDate; // YYYY-MM-DD
+  final String toDate; // YYYY-MM-DD
+  final int customerCount;
+  final String? destination;
+
+  EligiblePlanModel({
+    required this.planUuid,
+    required this.planReference,
+    required this.planType,
+    required this.fromDate,
+    required this.toDate,
+    required this.customerCount,
+    this.destination,
+  });
+
+  factory EligiblePlanModel.fromJson(Map<String, dynamic> json) {
+    return EligiblePlanModel(
+      planUuid: json['planUuid']?.toString() ?? json['uuid']?.toString() ?? json['id']?.toString() ?? '',
+      planReference: json['planReference']?.toString() ?? json['reference']?.toString() ?? '',
+      planType: json['planType']?.toString() ?? 'LOCAL',
+      fromDate: json['fromDate']?.toString() ?? '',
+      toDate: json['toDate']?.toString() ?? '',
+      customerCount: _parseInt(json['customerCount'] ?? json['customersCount']),
+      destination: json['destination']?.toString(),
+    );
+  }
+
+  static String _formatDateString(String dateStr) {
+    try {
+      final dt = DateTime.parse(dateStr);
+      final months = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      ];
+      return "${dt.day} ${months[dt.month - 1]} ${dt.year}";
+    } catch (_) {
+      return dateStr;
+    }
+  }
+
+  String get displayText {
+    final type = planType.toUpperCase();
+    final custText = "$customerCount ${customerCount == 1 ? 'customer' : 'customers'}";
+
+    if (fromDate.isNotEmpty && toDate.isNotEmpty && fromDate != toDate) {
+      try {
+        final fDt = DateTime.parse(fromDate);
+        final tDt = DateTime.parse(toDate);
+        final months = [
+          'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+        ];
+        String rangeStr;
+        if (fDt.year == tDt.year) {
+          if (fDt.month == tDt.month) {
+            rangeStr = "${fDt.day} ${months[fDt.month - 1]} to ${tDt.day} ${months[tDt.month - 1]} ${tDt.year}";
+          } else {
+            rangeStr = "${fDt.day} ${months[fDt.month - 1]} to ${tDt.day} ${months[tDt.month - 1]} ${tDt.year}";
+          }
+        } else {
+          rangeStr = "${fDt.day} ${months[fDt.month - 1]} ${fDt.year} to ${tDt.day} ${months[tDt.month - 1]} ${tDt.year}";
+        }
+        return "$type - $rangeStr - $custText";
+      } catch (_) {}
+    }
+
+    final formattedFrom = _formatDateString(fromDate);
+    return "$type - $formattedFrom - $custText";
+  }
+}
+
+class ExpensePlanInfoModel {
+  final String planUuid;
+  final String? planReference;
+  final String? planType;
+  final String? fromDate;
+  final String? toDate;
+  final String? destination;
+
+  ExpensePlanInfoModel({
+    required this.planUuid,
+    this.planReference,
+    this.planType,
+    this.fromDate,
+    this.toDate,
+    this.destination,
+  });
+
+  factory ExpensePlanInfoModel.fromJson(Map<String, dynamic> json) {
+    return ExpensePlanInfoModel(
+      planUuid: json['planUuid']?.toString() ?? json['uuid']?.toString() ?? '',
+      planReference: json['planReference']?.toString(),
+      planType: json['planType']?.toString(),
+      fromDate: json['fromDate']?.toString(),
+      toDate: json['toDate']?.toString(),
+      destination: json['destination']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'planUuid': planUuid,
+      if (planReference != null) 'planReference': planReference,
+      if (planType != null) 'planType': planType,
+      if (fromDate != null) 'fromDate': fromDate,
+      if (toDate != null) 'toDate': toDate,
+      if (destination != null) 'destination': destination,
+    };
+  }
 }
 
 // ==========================================
@@ -389,6 +531,7 @@ class ExpenseClaimSummaryModel {
   final List<String> expenseTypes;
   final List<String> placesToVisit;
   final List<DocumentItemModel> documents;
+  final ExpensePlanInfoModel? plan;
 
   ExpenseClaimSummaryModel({
     required this.claimUuid,
@@ -408,6 +551,7 @@ class ExpenseClaimSummaryModel {
     required this.expenseTypes,
     required this.placesToVisit,
     required this.documents,
+    this.plan,
   });
 
   factory ExpenseClaimSummaryModel.fromJson(Map<String, dynamic> json) {
@@ -430,6 +574,11 @@ class ExpenseClaimSummaryModel {
     final rawStatusGroup = json['statusGroup']?.toString() ?? _deriveStatusGroup(rawStatus);
     final rawStatusLabel = json['statusLabel']?.toString() ?? _formatStatusLabel(rawStatus);
 
+    ExpensePlanInfoModel? parsedPlan;
+    if (json['plan'] != null && json['plan'] is Map<String, dynamic>) {
+      parsedPlan = ExpensePlanInfoModel.fromJson(json['plan']);
+    }
+
     return ExpenseClaimSummaryModel(
       claimUuid: json['claimUuid']?.toString() ?? json['uuid']?.toString() ?? json['id']?.toString() ?? '',
       claimNumber: json['claimNumber']?.toString() ?? '',
@@ -448,6 +597,7 @@ class ExpenseClaimSummaryModel {
       expenseTypes: parseStringList(json['expenseTypes'] ?? json['categories']),
       placesToVisit: parseStringList(json['placesToVisit'] ?? json['location']),
       documents: docs,
+      plan: parsedPlan,
     );
   }
 
@@ -542,6 +692,7 @@ class ExpenseClaimDetailModel {
   final List<ExpenseItemModel> items;
   final List<DocumentItemModel> documents;
   final List<ClaimHistoryModel> history;
+  final ExpensePlanInfoModel? plan;
 
   ExpenseClaimDetailModel({
     required this.claimUuid,
@@ -566,6 +717,7 @@ class ExpenseClaimDetailModel {
     required this.items,
     required this.documents,
     required this.history,
+    this.plan,
   });
 
   factory ExpenseClaimDetailModel.fromJson(Map<String, dynamic> json) {
@@ -599,6 +751,11 @@ class ExpenseClaimDetailModel {
     final rawStatusGroup = json['statusGroup']?.toString() ?? ExpenseClaimSummaryModel._deriveStatusGroup(rawStatus);
     final rawStatusLabel = json['statusLabel']?.toString() ?? ExpenseClaimSummaryModel._formatStatusLabel(rawStatus);
 
+    ExpensePlanInfoModel? parsedPlan;
+    if (json['plan'] != null && json['plan'] is Map<String, dynamic>) {
+      parsedPlan = ExpensePlanInfoModel.fromJson(json['plan']);
+    }
+
     return ExpenseClaimDetailModel(
       claimUuid: json['claimUuid']?.toString() ?? json['uuid']?.toString() ?? '',
       claimNumber: json['claimNumber']?.toString() ?? '',
@@ -622,6 +779,7 @@ class ExpenseClaimDetailModel {
       items: itemList,
       documents: docList,
       history: historyList,
+      plan: parsedPlan,
     );
   }
 
@@ -735,7 +893,8 @@ class ClaimHistoryModel {
 // F. Request Models for Create & Resubmit
 // ==========================================
 class ExpenseClaimCreateRequest {
-  final String claimType; // LOCAL, OUTSTATION
+  final String? planUuid;
+  final String? claimType; // LOCAL, OUTSTATION (used for resubmit if planUuid is null)
   final String fromDate; // YYYY-MM-DD
   final String toDate; // YYYY-MM-DD
   final String travelPurpose;
@@ -745,7 +904,8 @@ class ExpenseClaimCreateRequest {
   final List<String>? removeDocumentUuids; // For resubmit
 
   ExpenseClaimCreateRequest({
-    required this.claimType,
+    this.planUuid,
+    this.claimType,
     required this.fromDate,
     required this.toDate,
     required this.travelPurpose,
@@ -757,7 +917,9 @@ class ExpenseClaimCreateRequest {
 
   Map<String, dynamic> toJson() {
     return {
-      'claimType': claimType,
+      if (planUuid != null && planUuid!.isNotEmpty) 'planUuid': planUuid,
+      if (planUuid == null || planUuid!.isEmpty)
+        if (claimType != null && claimType!.isNotEmpty) 'claimType': claimType,
       'fromDate': fromDate,
       'toDate': toDate,
       'travelPurpose': travelPurpose,
