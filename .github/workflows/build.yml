@@ -44,6 +44,11 @@ jobs:
         run: |
           if [ -n "$S" ]; then echo "$S" | base64 --decode > ios/Runner/GoogleService-Info.plist; fi
       - run: flutter pub get
+      - name: Prepare iOS Podfile (iOS 14)
+        run: |
+          flutter build ios --config-only --release --no-codesign || true
+          sed -i '' -E "s/^#* *platform :ios, .*/platform :ios, '14.0'/" ios/Podfile
+          grep -n "platform" ios/Podfile
       - run: flutter build ios --release --no-codesign
       - name: Make IPA
         run: |
