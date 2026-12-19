@@ -1647,7 +1647,27 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
         colorText: const Color(0xFFB45309),
       );
     } else {
-      Get.toNamed(RoutesName.order_view, arguments: outlet);
+      // Pass the visit UUID only while this visit is IN_PROGRESS, the UUID
+      // came from the server's visit details, and the customer is known.
+      final visitInfo = detailsData?.visitDetails;
+      final visitUuid = visitInfo?.visitUuid?.trim() ?? '';
+      final visitCustomerUuid =
+          detailsData?.customerDetails?.customerUuid?.trim() ?? '';
+      final inProgress = (visitInfo?.status ?? '').toUpperCase() == 'IN_PROGRESS' &&
+          !viewModel.isVisitCompleted.value;
+      if (inProgress && visitUuid.isNotEmpty && visitCustomerUuid.isNotEmpty) {
+        Get.toNamed(
+          RoutesName.order_view,
+          arguments: {
+            'outlet': outlet,
+            'customerUuid': visitCustomerUuid,
+            'visitUuid': visitUuid,
+            'visitCustomerUuid': visitCustomerUuid,
+          },
+        );
+      } else {
+        Get.toNamed(RoutesName.order_view, arguments: outlet);
+      }
     }
   }
 

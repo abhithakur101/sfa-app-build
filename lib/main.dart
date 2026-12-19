@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'routes/routes.dart';
@@ -20,7 +22,23 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 
 
-void main() async {
+void main() {
+  if (kReleaseMode) {
+    // Release builds: silence debugPrint()/print() so request/response bodies,
+    // tokens and OTPs never reach the device log.
+    debugPrint = (String? message, {int? wrapWidth}) {};
+    runZoned(
+      _bootstrap,
+      zoneSpecification: ZoneSpecification(
+        print: (self, parent, zone, line) {},
+      ),
+    );
+  } else {
+    _bootstrap();
+  }
+}
+
+Future<void> _bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   final fb = await ensureFirebase();
 

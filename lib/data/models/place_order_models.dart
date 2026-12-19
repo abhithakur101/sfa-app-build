@@ -6,6 +6,10 @@ class PlaceOrderRequest {
   final String branchUuid;
   final List<OrderItemRequest> items;
 
+  /// Optional: UUID of the active IN_PROGRESS visit for the same customer.
+  /// Omitted from the JSON body when null/empty.
+  final String? visitUuid;
+
   PlaceOrderRequest({
     required this.sfaReference,
     required this.clientCreatedAt,
@@ -13,6 +17,7 @@ class PlaceOrderRequest {
     required this.distributorUuid,
     required this.branchUuid,
     required this.items,
+    this.visitUuid,
   });
 
   Map<String, dynamic> toJson() {
@@ -23,6 +28,8 @@ class PlaceOrderRequest {
       'distributorUuid': distributorUuid,
       'branchUuid': branchUuid,
       'items': items.map((i) => i.toJson()).toList(),
+      if (visitUuid != null && visitUuid!.trim().isNotEmpty)
+        'visitUuid': visitUuid!.trim(),
     };
   }
 }

@@ -724,6 +724,36 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                 ],
               ),
             ),
+          ] else if (viewModel.eligiblePlansError.value.isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red.shade200),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.error_outline_rounded,
+                      size: 18, color: Colors.red.shade800),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      viewModel.eligiblePlansError.value,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.red.shade800,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: viewModel.fetchEligiblePlans,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
           ] else if (viewModel.eligiblePlans.isEmpty) ...[
             Container(
               width: double.infinity,
@@ -740,7 +770,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'No approved plan available to claim against',
+                      'No eligible plans (a plan must be approved and within 7 days of trip end)',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
@@ -753,6 +783,7 @@ class CreateTourPlanBottomSheet extends StatelessWidget {
             ),
           ] else ...[
             DropdownButtonFormField<EligiblePlanModel>(
+              key: ValueKey(viewModel.selectedPlan.value?.planUuid ?? 'none'),
               isExpanded: true,
               initialValue: viewModel.selectedPlan.value,
               items: viewModel.eligiblePlans.map((plan) {

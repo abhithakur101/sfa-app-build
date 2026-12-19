@@ -10,6 +10,7 @@ import 'package:flutter_practice_sr_level/data/models/visit_details_models.dart'
 import 'package:flutter_practice_sr_level/data/models/order_suppliers_models.dart';
 import 'package:flutter_practice_sr_level/config/api_config.dart';
 import 'package:flutter_practice_sr_level/data/models/active_visit_response.dart';
+import 'package:flutter_practice_sr_level/data/models/visit_history_models.dart';
 
 class VisitApiService {
   String get baseUrl => ApiConfig.baseUrl;
@@ -482,6 +483,59 @@ class VisitApiService {
         debugPrint(errLog.toString());
       }
 
+      if (e is VisitApiException) rethrow;
+      throw VisitApiException(
+        code: 'UNKNOWN_ERROR',
+        message: e.toString(),
+        statusCode: 500,
+      );
+    }
+  }
+
+  /// GET /api/v1/sfa/visits/history
+  /// [date] is yyyy-MM-dd (omit for all visits); [result] is ALL|WITH_ORDER|WITHOUT_ORDER.
+  Future<VisitHistoryResponse> getVisitHistory({
+    String? date,
+    String result = 'ALL',
+    int page = 0,
+    int size = 20,
+  }) async {
+    const endpoint = "/api/v1/sfa/visits/history";
+    final headers = await _getAuthHeaders();
+    final query = <String, dynamic>{
+      if (date != null && date.isNotEmpty) 'date': date,
+      'result': result,
+      'page': page,
+      'size': size,
+    };
+
+    if (kDebugMode) {
+      print("GET $endpoint (Visit History) query: $query");
+    }
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        queryParameters: query,
+        options: Options(headers: headers),
+      );
+
+      final data = response.data;
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      final res = VisitHistoryResponse.fromJson(json);
+      if (!res.success) {
+        throw _parseErrorPayload(
+          statusCode: response.statusCode ?? 200,
+          json: json,
+        );
+      }
+      return res;
+    } on DioException catch (e) {
+      throw _parseDioError(e);
+    } catch (e) {
       if (e is VisitApiException) rethrow;
       throw VisitApiException(
         code: 'UNKNOWN_ERROR',

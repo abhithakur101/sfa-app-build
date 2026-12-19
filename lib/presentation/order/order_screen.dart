@@ -160,6 +160,13 @@ class _OrderScreenState extends State<OrderScreen> {
   String? _supplierErrorMessage;
   String? _activeCustomerUuid;
 
+  // Active-visit context (only set when this screen is opened from an
+  // IN_PROGRESS visit). visitUuid is sent only if the order is for that same
+  // customer; it lives in this screen's state only, so it cannot outlive the
+  // visit flow.
+  String? _visitUuid;
+  String? _visitCustomerUuid;
+
   // Product Catalog API state
   final ProductApiService _productApiService = ProductApiService();
   List<TakeOrderProduct> _apiProducts = [];
@@ -204,6 +211,15 @@ class _OrderScreenState extends State<OrderScreen> {
   void initState() {
     super.initState();
     _activeCustomerUuid = _extractCustomerUuid(Get.arguments);
+    final args = Get.arguments;
+    if (args is Map) {
+      final v = args['visitUuid']?.toString().trim() ?? '';
+      final c = args['visitCustomerUuid']?.toString().trim() ?? '';
+      if (v.isNotEmpty && c.isNotEmpty) {
+        _visitUuid = v;
+        _visitCustomerUuid = c;
+      }
+    }
     _loadCustomerListAndSuppliers();
     _fetchProducts();
   }
@@ -261,7 +277,12 @@ class _OrderScreenState extends State<OrderScreen> {
             _selectedCustomer = matched;
             _activeCustomerUuid = matched.uuid;
           } else {
-            final Outlet? out = Get.arguments is Outlet ? Get.arguments as Outlet? : null;
+            final dynamic rawArgs = Get.arguments;
+            final Outlet? out = rawArgs is Outlet
+                ? rawArgs
+                : (rawArgs is Map && rawArgs['outlet'] is Outlet
+                    ? rawArgs['outlet'] as Outlet
+                    : null);
             _selectedCustomer = VisitPlanCustomer(
               uuid: _activeCustomerUuid!,
               shopName: out?.firmName ?? 'Selected Customer',
@@ -742,6 +763,12 @@ class _OrderScreenState extends State<OrderScreen> {
       distributorUuid: activeDistributorUuid!,
       branchUuid: activeBranchUuid!,
       items: orderItems,
+      // Only inside an active visit AND for that visit's own customer.
+      visitUuid: (_visitUuid != null &&
+              _visitCustomerUuid != null &&
+              _visitCustomerUuid == _activeCustomerUuid)
+          ? _visitUuid
+          : null,
     );
 
     try {

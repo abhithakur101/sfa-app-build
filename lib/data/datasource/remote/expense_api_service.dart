@@ -52,6 +52,15 @@ class ExpenseApiException implements Exception {
       // Body is not JSON
     }
 
+    // Known business codes always get a friendly message, regardless of the
+    // raw server text.
+    if (code == 'EXPENSE_PLAN_ALREADY_CLAIMED') {
+      message = 'A claim already exists for this plan. Please choose another plan.';
+    } else if (code == 'EXPENSE_PLAN_NOT_ELIGIBLE') {
+      message =
+          'This plan is not eligible for a claim. A plan must be approved and within 7 days of trip end.';
+    }
+
     if (message.isEmpty) {
       switch (statusCode) {
         case 400:
