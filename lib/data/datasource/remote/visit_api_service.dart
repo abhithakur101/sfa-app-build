@@ -10,6 +10,7 @@ import 'package:flutter_practice_sr_level/data/models/visit_details_models.dart'
 import 'package:flutter_practice_sr_level/data/models/order_suppliers_models.dart';
 import 'package:flutter_practice_sr_level/config/api_config.dart';
 import 'package:flutter_practice_sr_level/data/models/active_visit_response.dart';
+import 'package:flutter_practice_sr_level/data/models/visit_history_response.dart';
 
 class VisitApiService {
   String get baseUrl => ApiConfig.baseUrl;
@@ -581,6 +582,84 @@ class VisitApiService {
     } catch (e) {
       return OrderSuppliersResponse(
         success: false,
+        message: e.toString(),
+      );
+    }
+  }
+
+  /// GET /api/v1/sfa/visits/history
+  Future<VisitHistoryResponse> getVisitHistory({
+    String? date,
+    String result = 'ALL',
+    int page = 0,
+    int size = 20,
+  }) async {
+    final endpoint = "/api/v1/sfa/visits/history";
+    final headers = await _getAuthHeaders();
+
+    final queryParams = <String, dynamic>{
+      'result': result,
+      'page': page,
+      'size': size,
+    };
+    if (date != null && date.trim().isNotEmpty) {
+      queryParams['date'] = date.trim();
+    }
+
+    if (kDebugMode) {
+      final maskedHeaders = Map<String, String>.from(headers);
+      if (maskedHeaders.containsKey('Authorization')) {
+        maskedHeaders['Authorization'] = 'Bearer ****';
+      }
+      print("========== [VISIT HISTORY API REQUEST] ==========");
+      print("Endpoint     : GET $endpoint");
+      print("Headers      : $maskedHeaders");
+      print("QueryParams  : $queryParams");
+      print("==================================================");
+    }
+
+    try {
+      final response = await _dio.get(
+        endpoint,
+        queryParameters: queryParams,
+        options: Options(headers: headers),
+      );
+
+      final data = response.data;
+      final Map<String, dynamic> json = data is String
+          ? Map<String, dynamic>.from(jsonDecode(data))
+          : Map<String, dynamic>.from(data);
+
+      if (kDebugMode) {
+        print("========== [VISIT HISTORY API RESPONSE] ==========");
+        print("HTTP Status  : ${response.statusCode}");
+        print("Body         : ${jsonEncode(json)}");
+        print("===================================================");
+      }
+
+      return VisitHistoryResponse.fromJson(json);
+    } on DioException catch (e) {
+      if (kDebugMode) {
+        print("========== [VISIT HISTORY API ERROR] ==========");
+        print("Error        : ${e.message}");
+        print("Response     : ${e.response?.data}");
+        print("================================================");
+      }
+      final parsed = _parseDioError(e);
+      return VisitHistoryResponse(
+        success: false,
+        code: parsed.code,
+        message: parsed.message,
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        print("========== [VISIT HISTORY API ERROR] ==========");
+        print("Error        : $e");
+        print("================================================");
+      }
+      return VisitHistoryResponse(
+        success: false,
+        code: 'UNKNOWN_ERROR',
         message: e.toString(),
       );
     }

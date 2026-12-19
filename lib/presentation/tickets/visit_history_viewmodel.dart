@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_practice_sr_level/data/datasource/remote/visit_plans_api_service.dart';
 import 'package:flutter_practice_sr_level/data/datasource/remote/visit_api_service.dart';
 import 'package:flutter_practice_sr_level/data/models/my_visits_response.dart';
+import 'package:flutter_practice_sr_level/data/models/visit_history_response.dart';
 
 class VisitOrderItemModel {
   final String no;
@@ -119,11 +120,18 @@ class VisitHistoryViewModel extends GetxController {
 
   // Loading & Error States
   final RxBool isLoading = true.obs;
+  final RxBool isFetchingMore = false.obs;
   final RxBool hasError = false.obs;
   final RxString errorMessage = ''.obs;
 
   // Visit List Data
   final RxList<VisitItemModel> visits = <VisitItemModel>[].obs;
+
+  // Summary Metrics from API
+  final RxInt apiTotalVisits = (-1).obs;
+  final RxInt apiVisitsWithOrder = (-1).obs;
+  final RxInt apiVisitsWithoutOrder = (-1).obs;
+  final RxDouble apiTotalOrderAmount = (-1.0).obs;
 
   // Filter States
   // mode: 'none', 'date', 'month'
@@ -136,8 +144,10 @@ class VisitHistoryViewModel extends GetxController {
   final RxString selectedChip = 'all'.obs;
 
   // Pagination State
-  static const int pageSize = 5;
-  final RxInt shownCount = pageSize.obs;
+  static const int pageSize = 20;
+  final RxInt shownCount = 5.obs;
+  final RxInt currentPage = 0.obs;
+  final RxBool hasMorePages = false.obs;
 
   // Selected Visit for Details Screen
   final Rx<VisitItemModel?> selectedVisit = Rx<VisitItemModel?>(null);
@@ -156,27 +166,165 @@ class VisitHistoryViewModel extends GetxController {
     fetchVisits();
   }
 
-  Future<void> fetchVisits() async {
-    isLoading.value = true;
-    hasError.value = false;
-    errorMessage.value = '';
+  /// Fetches visit history from GET /api/v1/sfa/visits/history
+  Future<void> fetchVisits({bool isLoadMore = false}) async {
+    if (isLoadMore) {
+      if (isFetchingMore.value || !hasMorePages.value) return;
+      isFetchingMore.value = true;
+    } else {
+      isLoading.value = true;
+      hasError.value = false;
+      errorMessage.value = '';
+      currentPage.value = 0;
+      visits.clear();
+      shownCount.value = 5;
+    }
 
+    String? dateParam;
+    if (filterMode.value == 'date' && selectedDate.value != null) {
+      dateParam = DateFormat('yyyy-MM-dd').format(selectedDate.value!);
+    }
+
+    String resultParam = 'ALL';
+    if (selectedChip.value == 'o') {
+      resultParam = 'WITH_ORDER';
+    } else if (selectedChip.value == 'n') {
+      resultParam = 'WITHOUT_ORDER';
+    }
+
+    try {
+      final response = await _visitApiService.getVisitHistory(
+        date: dateParam,
+        result: resultParam,
+        page: currentPage.value,
+        size: pageSize,
+      );
+
+      if (response.success && response.data != null) {
+        final data = response.data!;
+
+        // Update Summary Data if present
+        if (data.summary != null) {
+          apiTotalVisits.value = data.summary!.totalVisits;
+          apiVisitsWithOrder.value = data.summary!.visitsWithOrder;
+          apiVisitsWithoutOrder.value = data.summary!.visitsWithoutOrder;
+          apiTotalOrderAmount.value = data.summary!.totalOrderAmount;
+        }
+
+        // Exclude all MISSED visits & include only COMPLETED and IN_PROGRESS
+        final validItems = data.content.where((item) {
+          final s = item.status.toUpperCase();
+          return s == 'COMPLETED' || s == 'IN_PROGRESS';
+        }).toList();
+
+        final mapped = validItems.map((item) => _mapVisitHistoryItemToModel(item)).toList();
+
+        if (isLoadMore) {
+          final existingIds = visits.map((v) => v.id).toSet();
+          for (final m in mapped) {
+            if (!existingIds.contains(m.id)) {
+              visits.add(m);
+            }
+          }
+        } else {
+          visits.value = mapped;
+        }
+
+        hasMorePages.value = !data.last && ((currentPage.value + 1) < data.totalPages);
+      } else {
+        // Fallback: If primary API is empty or unavailable on initial load, attempt fallback to getMyVisits or prototype dataset
+        if (!isLoadMore && visits.isEmpty) {
+          await _fetchVisitsFallback();
+        }
+      }
+    } catch (e) {
+      if (!isLoadMore && visits.isEmpty) {
+        await _fetchVisitsFallback();
+      } else if (!isLoadMore) {
+        hasError.value = true;
+        errorMessage.value = 'Failed to load visits. Please try again.';
+      }
+    } finally {
+      isLoading.value = false;
+      isFetchingMore.value = false;
+    }
+  }
+
+  Future<void> _fetchVisitsFallback() async {
     try {
       final response = await _visitPlansApiService.getMyVisits(scope: 'MINE');
       final content = response.data?.content ?? [];
-
       if (content.isNotEmpty) {
-        visits.value = content.map((item) => _mapMyVisitItemToModel(item)).toList();
+        final valid = content.where((c) => (c.status ?? '').toUpperCase() != 'MISSED').toList();
+        visits.value = valid.map((item) => _mapMyVisitItemToModel(item)).toList();
       } else {
-        // Fallback to HTML prototype dataset if API returned no content
         visits.value = _getPrototypeVisits();
       }
-    } catch (e) {
-      // In case of error, load prototype visits as graceful fallback so UI works reliably
+    } catch (_) {
       visits.value = _getPrototypeVisits();
-    } finally {
-      isLoading.value = false;
     }
+  }
+
+  VisitItemModel _mapVisitHistoryItemToModel(VisitHistoryItem item) {
+    String formatTime(String? timeStr, String fallback) {
+      if (timeStr == null || timeStr.trim().isEmpty) return fallback;
+      try {
+        if (timeStr.contains('T')) {
+          final dt = DateTime.parse(timeStr);
+          return DateFormat('HH:mm').format(dt);
+        }
+        final parts = timeStr.trim().split(':');
+        if (parts.length >= 2) {
+          final h = parts[0].padLeft(2, '0');
+          final m = parts[1].padLeft(2, '0');
+          return '$h:$m';
+        }
+      } catch (_) {}
+      return timeStr;
+    }
+
+    final dateStr = item.visitDate ?? DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final inT = formatTime(item.checkInTime, '10:00');
+    final outT = formatTime(item.checkOutTime, '10:35');
+
+    VisitOrderItemModel? orderModel;
+    if (item.visitResult == 'WITH_ORDER' || item.orders.isNotEmpty || (item.orderAmount != null && item.orderAmount! > 0)) {
+      if (item.orders.isNotEmpty) {
+        final firstOrder = item.orders.first;
+        orderModel = VisitOrderItemModel(
+          no: firstOrder.orderNumber.isNotEmpty ? firstOrder.orderNumber : 'ORD-${item.visitUuid.substring(0, item.visitUuid.length > 6 ? 6 : item.visitUuid.length)}',
+          amount: firstOrder.amount > 0 ? firstOrder.amount : (item.orderAmount ?? 0.0),
+          status: firstOrder.status,
+          items: firstOrder.itemCount,
+        );
+      } else {
+        orderModel = VisitOrderItemModel(
+          no: 'ORD-${item.visitUuid.substring(0, item.visitUuid.length > 6 ? 6 : item.visitUuid.length)}',
+          amount: item.orderAmount ?? 0.0,
+          status: 'Confirmed',
+          items: item.orderCount > 0 ? item.orderCount : 1,
+        );
+      }
+    }
+
+    final outletObj = item.outlet;
+    final String shopName = outletObj?.shopName.isNotEmpty == true ? outletObj!.shopName : 'Outlet Store';
+    final String custCode = outletObj?.customerCode.isNotEmpty == true ? outletObj!.customerCode : 'RTL-001';
+    final String custType = outletObj?.customerTypeName.isNotEmpty == true ? outletObj!.customerTypeName : 'Retailer';
+    final String address = outletObj?.address ?? '${outletObj?.city ?? ''}'.trim();
+
+    return VisitItemModel(
+      id: item.visitUuid,
+      outlet: shopName,
+      code: custCode,
+      type: custType,
+      addr: address.isNotEmpty ? address : 'Address Not Available',
+      date: dateStr,
+      inTime: inT,
+      outTime: outT,
+      planned: item.visitType == 'PLANNED',
+      order: orderModel,
+    );
   }
 
   VisitItemModel _mapMyVisitItemToModel(MyVisitItem item) {
@@ -243,13 +391,22 @@ class VisitHistoryViewModel extends GetxController {
   }
 
   // Statistics Summary
-  int get totalVisitsCount => filteredVisits.length;
+  int get totalVisitsCount {
+    if (apiTotalVisits.value >= 0) return apiTotalVisits.value;
+    return filteredVisits.length;
+  }
 
-  int get withOrderCount => filteredVisits.where((v) => v.hasOrder).length;
+  int get withOrderCount {
+    if (apiVisitsWithOrder.value >= 0) return apiVisitsWithOrder.value;
+    return filteredVisits.where((v) => v.hasOrder).length;
+  }
 
-  double get totalOrderValue => filteredVisits
-      .where((v) => v.hasOrder)
-      .fold(0.0, (sum, v) => sum + (v.order?.amount ?? 0.0));
+  double get totalOrderValue {
+    if (apiTotalOrderAmount.value >= 0) return apiTotalOrderAmount.value;
+    return filteredVisits
+        .where((v) => v.hasOrder)
+        .fold(0.0, (sum, v) => sum + (v.order?.amount ?? 0.0));
+  }
 
   String get formattedTotalOrderValue {
     final v = totalOrderValue;
@@ -266,12 +423,17 @@ class VisitHistoryViewModel extends GetxController {
     return list.sublist(0, shownCount.value);
   }
 
-  bool get hasMoreVisits => filteredVisits.length > visibleVisits.length;
+  bool get hasMoreVisits => hasMorePages.value || (filteredVisits.length > visibleVisits.length);
 
   int get remainingVisitsCount => filteredVisits.length - visibleVisits.length;
 
   void loadMore() {
-    shownCount.value += pageSize;
+    if (hasMorePages.value && !isFetchingMore.value) {
+      currentPage.value++;
+      fetchVisits(isLoadMore: true);
+    } else {
+      shownCount.value += 5;
+    }
   }
 
   // Header Date Label Text
@@ -315,19 +477,19 @@ class VisitHistoryViewModel extends GetxController {
       final now = DateTime.now();
       selectedMonthStr.value = DateFormat('yyyy-MM').format(now);
     }
-    shownCount.value = pageSize;
+    fetchVisits();
   }
 
   void selectDate(DateTime date) {
     filterMode.value = 'date';
     selectedDate.value = date;
-    shownCount.value = pageSize;
+    fetchVisits();
   }
 
   void selectMonth(DateTime month) {
     filterMode.value = 'month';
     selectedMonthStr.value = DateFormat('yyyy-MM').format(month);
-    shownCount.value = pageSize;
+    fetchVisits();
   }
 
   void previousStep() {
@@ -351,7 +513,7 @@ class VisitHistoryViewModel extends GetxController {
       }
       selectedMonthStr.value = '$year-${month.toString().padLeft(2, '0')}';
     }
-    shownCount.value = pageSize;
+    fetchVisits();
   }
 
   void nextStep() {
@@ -375,7 +537,7 @@ class VisitHistoryViewModel extends GetxController {
       }
       selectedMonthStr.value = '$year-${month.toString().padLeft(2, '0')}';
     }
-    shownCount.value = pageSize;
+    fetchVisits();
   }
 
   void clearFilter() {
@@ -383,12 +545,12 @@ class VisitHistoryViewModel extends GetxController {
     selectedDate.value = null;
     selectedMonthStr.value = '';
     isPanelOpen.value = false;
-    shownCount.value = pageSize;
+    fetchVisits();
   }
 
   void selectChip(String chipKey) {
     selectedChip.value = chipKey;
-    shownCount.value = pageSize;
+    fetchVisits();
   }
 
   // Detail View Management

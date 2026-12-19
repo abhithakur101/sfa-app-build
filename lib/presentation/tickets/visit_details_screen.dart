@@ -176,11 +176,17 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
 
         final String codeStr = cust?.customerCode?.trim().isNotEmpty == true
             ? cust!.customerCode!.trim()
-            : (outlet?.id?.trim().isNotEmpty == true
-                ? outlet!.id!.trim()
-                : 'Not Available');
+            : (outlet?.mobileNumber.trim().isNotEmpty == true && outlet!.mobileNumber.trim() != 'Not Available'
+                ? outlet.mobileNumber.trim()
+                : (outlet?.id?.trim().isNotEmpty == true
+                    ? outlet!.id!.trim()
+                    : 'Not Available'));
 
-        final String subDetails = '$addressStr · $codeStr';
+        final String displayNameWithCode = (codeStr.isNotEmpty && codeStr != 'Not Available')
+            ? '$firmName ($codeStr)'
+            : firmName;
+
+        final String subDetails = addressStr;
 
         return Scaffold(
           backgroundColor: const Color(0xFFF4F3F9),
@@ -251,7 +257,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                       : Column(
                           children: [
                             // Outlet Info Card
-                            _buildOutletHeaderCard(firmName, subDetails, cust?.shopPhotoUrl),
+                            _buildOutletHeaderCard(displayNameWithCode, subDetails, cust?.shopPhotoUrl),
                             const SizedBox(height: 10),
 
                             // Segmented Tab Switcher (Overview vs Needs)
@@ -265,8 +271,8 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                                 child: Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: _selectedTab == 0
-                                      ? _buildOverviewTab(outlet, viewModel)
-                                      : _buildNeedsTab(outlet, viewModel),
+                                      ? _buildOverviewTab(outlet, viewModel, codeStr)
+                                      : _buildNeedsTab(outlet, viewModel, codeStr),
                                 ),
                               ),
                             ),
@@ -528,7 +534,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   }
 
   // --- TAB 0: OVERVIEW TAB CONTENT ---
-  Widget _buildOverviewTab(Outlet? outlet, [VisitDetailsViewModel? viewModel]) {
+  Widget _buildOverviewTab(Outlet? outlet, [VisitDetailsViewModel? viewModel, String codeStr = 'Not Available']) {
     final apiData = viewModel?.visitDetailsData.value;
     final customer = apiData?.customerDetails;
     final sales = apiData?.salesSummary;
@@ -682,6 +688,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                 ],
               ),
               const SizedBox(height: 6),
+              _buildInfoRow('Customer code', codeStr),
               _buildInfoRow('Outlet type', outletType),
               _buildInfoRow('Last order', lastOrderStr),
               _buildInfoRow('Pending collection', pendingCollection),
@@ -741,10 +748,80 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   }
 
   // --- TAB 1: NEEDS TAB CONTENT (DHRUVA AI) ---
-  Widget _buildNeedsTab(Outlet? outlet, [VisitDetailsViewModel? viewModel]) {
+  Widget _buildNeedsTab(Outlet? outlet, [VisitDetailsViewModel? viewModel, String codeStr = 'Not Available']) {
+    final apiData = viewModel?.visitDetailsData.value;
+    final customer = apiData?.customerDetails;
+    String retailerType = 'Not Available';
+    if (customer?.customerTypeName != null && customer!.customerTypeName!.trim().isNotEmpty) {
+      retailerType = customer.customerTypeName!.trim();
+    } else if (outlet != null && outlet.customerType.trim().isNotEmpty) {
+      retailerType = outlet.customerType.trim();
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Customer Code Info Card
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cardBorderColor),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: primaryLightBlue,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.badge_outlined,
+                  color: primaryBlue,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Customer Code',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: secondaryTextColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      codeStr,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.bold,
+                        color: primaryDarkBlue,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              _buildPillBadge(
+                retailerType,
+                color: primaryBlue,
+                bg: primaryLightBlue,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
         // Dhruva AI Banner (Interactive)
         InkWell(
           onTap: () {
