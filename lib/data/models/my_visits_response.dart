@@ -55,6 +55,29 @@ class MyVisitsData {
   }
 }
 
+class VisitOrderItem {
+  final String? no;
+  final double amount;
+  final String status;
+  final int items;
+
+  VisitOrderItem({
+    this.no,
+    required this.amount,
+    required this.status,
+    required this.items,
+  });
+
+  factory VisitOrderItem.fromJson(Map<String, dynamic> json) {
+    return VisitOrderItem(
+      no: json['no']?.toString() ?? json['orderNo']?.toString() ?? json['number']?.toString(),
+      amount: (json['amount'] as num?)?.toDouble() ?? (json['orderAmount'] as num?)?.toDouble() ?? (json['totalAmount'] as num?)?.toDouble() ?? 0.0,
+      status: json['status']?.toString() ?? json['orderStatus']?.toString() ?? 'Confirmed',
+      items: (json['items'] as num?)?.toInt() ?? (json['itemCount'] as num?)?.toInt() ?? (json['totalItems'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class MyVisitItem {
   final String? uuid;
   final String? planUuid;
@@ -71,6 +94,12 @@ class MyVisitItem {
   final String? planToDate;
   final String? startedAt;
   final String? completedAt;
+  final String? customerType;
+  final String? address;
+  final bool? planned;
+  final String? checkIn;
+  final String? checkOut;
+  final VisitOrderItem? order;
 
   MyVisitItem({
     this.uuid,
@@ -88,15 +117,33 @@ class MyVisitItem {
     this.planToDate,
     this.startedAt,
     this.completedAt,
+    this.customerType,
+    this.address,
+    this.planned,
+    this.checkIn,
+    this.checkOut,
+    this.order,
   });
 
   factory MyVisitItem.fromJson(Map<String, dynamic> json) {
+    VisitOrderItem? parsedOrder;
+    if (json['order'] is Map<String, dynamic>) {
+      parsedOrder = VisitOrderItem.fromJson(json['order']);
+    } else if (json['orderNo'] != null || json['orderAmount'] != null) {
+      parsedOrder = VisitOrderItem(
+        no: json['orderNo']?.toString(),
+        amount: (json['orderAmount'] as num?)?.toDouble() ?? 0.0,
+        status: json['orderStatus']?.toString() ?? 'Confirmed',
+        items: (json['orderItems'] as num?)?.toInt() ?? (json['items'] as num?)?.toInt() ?? 0,
+      );
+    }
+
     return MyVisitItem(
-      uuid: json['uuid']?.toString(),
+      uuid: json['uuid']?.toString() ?? json['id']?.toString(),
       planUuid: json['planUuid']?.toString() ?? json['planID']?.toString(),
       customerUuid: json['customerUuid']?.toString(),
-      customerName: json['customerName']?.toString() ?? json['shopName']?.toString() ?? json['name']?.toString(),
-      customerCode: json['customerCode']?.toString(),
+      customerName: json['customerName']?.toString() ?? json['shopName']?.toString() ?? json['outlet']?.toString() ?? json['name']?.toString(),
+      customerCode: json['customerCode']?.toString() ?? json['code']?.toString(),
       employeeUuid: json['employeeUuid']?.toString(),
       date: json['date']?.toString(),
       status: json['status']?.toString(),
@@ -105,8 +152,14 @@ class MyVisitItem {
       planType: json['planType']?.toString(),
       planFromDate: json['planFromDate']?.toString(),
       planToDate: json['planToDate']?.toString(),
-      startedAt: json['startedAt']?.toString(),
-      completedAt: json['completedAt']?.toString(),
+      startedAt: json['startedAt']?.toString() ?? json['checkInTime']?.toString(),
+      completedAt: json['completedAt']?.toString() ?? json['checkOutTime']?.toString(),
+      customerType: json['customerType']?.toString() ?? json['type']?.toString() ?? json['customerTypeCode']?.toString(),
+      address: json['address']?.toString() ?? json['addr']?.toString(),
+      planned: json['planned'] is bool ? json['planned'] : (json['visitType']?.toString().toUpperCase() == 'PLANNED'),
+      checkIn: json['checkIn']?.toString() ?? json['in']?.toString() ?? json['startedAt']?.toString(),
+      checkOut: json['checkOut']?.toString() ?? json['out']?.toString() ?? json['completedAt']?.toString(),
+      order: parsedOrder,
     );
   }
 }

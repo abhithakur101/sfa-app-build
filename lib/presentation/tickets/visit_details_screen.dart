@@ -130,7 +130,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
 
   void _handleBackToHome(BuildContext context) {
     if (Get.isRegistered<DashboardViewModel>()) {
-      Get.find<DashboardViewModel>().changeTabIndex(0);
+      Get.find<DashboardViewModel>().changeTabIndex(2);
     }
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop('NAVIGATE_TO_HOME');
@@ -1595,7 +1595,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                   onPressed: () {
                     Get.back(); // close dialog
                     if (Get.isRegistered<DashboardViewModel>()) {
-                      Get.find<DashboardViewModel>().changeTabIndex(0);
+                      Get.find<DashboardViewModel>().changeTabIndex(2);
                     }
                     if (Get.currentRoute == RoutesName.visit_details_view) {
                       Get.back(result: 'CHECK_OUT_SUCCESS');

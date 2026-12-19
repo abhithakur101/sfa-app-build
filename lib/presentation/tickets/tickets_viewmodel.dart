@@ -197,12 +197,12 @@ class TicketsViewModel extends GetxController {
         hasActiveVisit.value = false;
         activeVisit.value = null;
         if (Get.isRegistered<DashboardViewModel>()) {
-          Get.find<DashboardViewModel>().changeTabIndex(0);
+          Get.find<DashboardViewModel>().changeTabIndex(2);
         }
       } else {
         // Navigated back via app/hardware back button
         if (Get.isRegistered<DashboardViewModel>()) {
-          Get.find<DashboardViewModel>().changeTabIndex(0);
+          Get.find<DashboardViewModel>().changeTabIndex(2);
         }
       }
     });

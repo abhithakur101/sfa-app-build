@@ -88,7 +88,7 @@ class _TicketCardState extends State<TicketCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. HEADER (Store avatar, Name & Customer Type Tag)
+            // 1. HEADER (Store avatar, Name, ID & Location on Left; Customer Type Badge Fixed on Right)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -109,36 +109,27 @@ class _TicketCardState extends State<TicketCard> {
                 ),
                 const SizedBox(width: 8),
 
-                // Name & Type Tag
+                // Left Column: Customer Name, ID & Location/Address directly below
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              name,
-                              style: TextStyle(
-                                fontSize: name == 'Not Available' ? 12.5 : 14.5,
-                                fontWeight: name == 'Not Available'
-                                    ? FontWeight.w500
-                                    : FontWeight.w600,
-                                color: name == 'Not Available' ? pinColor : inkColor,
-                                height: 1.2,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          _buildCustomerTypeBadge(
-                            outlet.customerTypeCode,
-                            outlet.customerTypeLabel,
-                          ),
-                        ],
+                      // Customer Name
+                      Text(
+                        name,
+                        style: TextStyle(
+                          fontSize: name == 'Not Available' ? 12.5 : 14.5,
+                          fontWeight: name == 'Not Available'
+                              ? FontWeight.w500
+                              : FontWeight.w600,
+                          color: name == 'Not Available' ? pinColor : inkColor,
+                          height: 1.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 3),
+
                       // ID Pill Badge
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
@@ -176,36 +167,41 @@ class _TicketCardState extends State<TicketCard> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 4),
+
+                      // Location / Address Row directly below Customer Name
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.location_on_rounded,
+                            size: 13,
+                            color: pinColor,
+                          ),
+                          const SizedBox(width: 2),
+                          Flexible(
+                            child: Text(
+                              locationText,
+                              style: TextStyle(
+                                fontSize: locationText == 'Not Available' ? 10.0 : 11.0,
+                                color: locationText == 'Not Available' ? pinColor : mutedColor,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
 
-                // Location on Top-Right
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.location_on_rounded,
-                      size: 13,
-                      color: pinColor,
-                    ),
-                    const SizedBox(width: 2),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 90),
-                      child: Text(
-                        locationText,
-                        style: TextStyle(
-                          fontSize: locationText == 'Not Available' ? 10.0 : 11.0,
-                          color: locationText == 'Not Available' ? pinColor : mutedColor,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                      ),
-                    ),
-                  ],
+                // Right Side: Fixed Customer Type Badge
+                _buildCustomerTypeBadge(
+                  outlet.customerTypeCode,
+                  outlet.customerTypeLabel,
                 ),
               ],
             ),

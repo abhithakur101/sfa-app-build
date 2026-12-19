@@ -24,6 +24,62 @@ class LeaveApiService {
     return "Bearer ***MASKED***";
   }
 
+  String _extractCleanErrorMessage(Map<String, dynamic>? json, {int? statusCode, String? defaultMsg}) {
+    if (json == null) {
+      return defaultMsg ?? "An error occurred while processing your request.";
+    }
+
+    String? extractedMsg;
+
+    // 1. Extract from errors list
+    if (json['errors'] is List && (json['errors'] as List).isNotEmpty) {
+      for (final item in json['errors']) {
+        if (item is Map) {
+          final m = item['message']?.toString() ?? item['msg']?.toString();
+          if (m != null && m.trim().isNotEmpty) {
+            extractedMsg = m.trim();
+            break;
+          }
+        } else if (item is String && item.trim().isNotEmpty) {
+          extractedMsg = item.trim();
+          break;
+        }
+      }
+    }
+
+    // 2. Extract top-level message if not found in errors list
+    if (extractedMsg == null || extractedMsg.isEmpty) {
+      final topMsg = json['message']?.toString();
+      if (topMsg != null && topMsg.trim().isNotEmpty && topMsg.trim() != 'Request validation failed') {
+        extractedMsg = topMsg.trim();
+      }
+    }
+
+    // 3. Fallback to default message
+    if (extractedMsg == null || extractedMsg.isEmpty) {
+      extractedMsg = defaultMsg ?? "Request validation failed. Please verify your selected dates and details.";
+    }
+
+    // Clean up raw JSON / technical syntax if present
+    extractedMsg = extractedMsg
+        .replaceAll(RegExp(r'^Request validation failed:?\s*'), '')
+        .replaceAll(RegExp(r'\{field:\s*[^,]+,\s*message:\s*([^}]+)\}'), r'$1')
+        .replaceAll(RegExp(r'\{[^}]*\}'), '')
+        .trim();
+
+    // Capitalize first letter and format cleanly
+    if (extractedMsg.isNotEmpty) {
+      extractedMsg = extractedMsg[0].toUpperCase() + extractedMsg.substring(1);
+      if (!extractedMsg.endsWith('.')) {
+        extractedMsg = '$extractedMsg.';
+      }
+    } else {
+      extractedMsg = "Unable to process leave request. Please try again.";
+    }
+
+    return extractedMsg;
+  }
+
   // ---------------------------------------------------------------------------
   // A. GET /api/v1/sfa/leave/types
   // ---------------------------------------------------------------------------
@@ -214,11 +270,7 @@ class LeaveApiService {
           : Map<String, dynamic>.from(data);
 
       if (response.statusCode == 400 || json['code'] == 'VALIDATION_ERROR') {
-        String errorMsg = json['message']?.toString() ?? "Validation Error";
-        if (json['errors'] is List && (json['errors'] as List).isNotEmpty) {
-          final errs = (json['errors'] as List).map((e) => e.toString()).join(", ");
-          errorMsg = "$errorMsg: $errs";
-        }
+        final errorMsg = _extractCleanErrorMessage(json, statusCode: 400);
         debugPrint("Validation Error (400) : $errorMsg");
         debugPrint("========================================================================\n");
         throw Exception(errorMsg);
@@ -227,12 +279,13 @@ class LeaveApiService {
       if (response.statusCode == 409 ||
           json['code'] == 'INSUFFICIENT_LEAVE_BALANCE' ||
           json['code'] == 'LEAVE_OVERLAP') {
-        String errorMsg = json['message']?.toString() ?? "Conflict or insufficient balance";
-        if (json['code'] == 'INSUFFICIENT_LEAVE_BALANCE') {
-          errorMsg = json['message']?.toString() ?? "Insufficient leave balance for the requested leave type.";
-        } else if (json['code'] == 'LEAVE_OVERLAP') {
-          errorMsg = json['message']?.toString() ?? "An existing leave request overlaps with the selected dates.";
-        }
+        final errorMsg = _extractCleanErrorMessage(
+          json,
+          statusCode: 409,
+          defaultMsg: json['code'] == 'INSUFFICIENT_LEAVE_BALANCE'
+              ? "Insufficient leave balance for the requested leave type."
+              : "An existing leave request overlaps with the selected dates.",
+        );
         debugPrint("Conflict Error (409) : ${json['code']} - $errorMsg");
         debugPrint("========================================================================\n");
         throw Exception(errorMsg);
