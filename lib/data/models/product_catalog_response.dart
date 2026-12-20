@@ -66,6 +66,7 @@ class ProductItemModel {
   final String categoryName;
   final String brandUuid;
   final String brandName;
+  final String? oemPartNumber;
 
   ProductItemModel({
     required this.productUuid,
@@ -79,6 +80,7 @@ class ProductItemModel {
     required this.categoryName,
     required this.brandUuid,
     required this.brandName,
+    this.oemPartNumber,
   });
 
   factory ProductItemModel.fromJson(Map<String, dynamic> json) {
@@ -94,6 +96,7 @@ class ProductItemModel {
       categoryName: json['categoryName'] ?? '',
       brandUuid: json['brandUuid'] ?? '',
       brandName: json['brandName'] ?? '',
+      oemPartNumber: json['oemPartNumber']?.toString() ?? json['oemPartNo']?.toString(),
     );
   }
 }

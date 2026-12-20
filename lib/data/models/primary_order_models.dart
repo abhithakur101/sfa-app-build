@@ -158,6 +158,10 @@ class PrimaryOrderProductModel {
   final double? purchaseRate;
   final double? taxRate;
   final bool orderable;
+  final String? size;
+  final String? brandName;
+  final String? brandUuid;
+  final String? oemPartNumber;
 
   PrimaryOrderProductModel({
     required this.productUuid,
@@ -166,6 +170,10 @@ class PrimaryOrderProductModel {
     this.purchaseRate,
     this.taxRate,
     this.orderable = true,
+    this.size,
+    this.brandName,
+    this.brandUuid,
+    this.oemPartNumber,
   });
 
   factory PrimaryOrderProductModel.fromJson(Map<String, dynamic> json) {
@@ -176,6 +184,10 @@ class PrimaryOrderProductModel {
       purchaseRate: json['purchaseRate'] != null ? _parseDouble(json['purchaseRate']) : null,
       taxRate: json['taxRate'] != null ? _parseDouble(json['taxRate']) : null,
       orderable: json['orderable'] ?? true,
+      size: json['size']?.toString(),
+      brandName: json['brandName']?.toString() ?? json['brand']?.toString(),
+      brandUuid: json['brandUuid']?.toString(),
+      oemPartNumber: json['oemPartNumber']?.toString() ?? json['oemPartNo']?.toString(),
     );
   }
 }

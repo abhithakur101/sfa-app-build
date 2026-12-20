@@ -54,6 +54,8 @@ class TakeOrderProduct {
   final SchemeOffer? scheme;
   final int stock;
   final List<UnitOfMeasure> uoms;
+  final String? oemPartNumber;
+  final String? size;
 
   TakeOrderProduct({
     required this.id,
@@ -68,6 +70,8 @@ class TakeOrderProduct {
     this.scheme,
     required this.stock,
     required this.uoms,
+    this.oemPartNumber,
+    this.size,
   });
 
   factory TakeOrderProduct.fromApiModel(ProductItemModel m) {
@@ -93,6 +97,8 @@ class TakeOrderProduct {
         UnitOfMeasure(name: 'Box', multiplier: 10),
         UnitOfMeasure(name: 'Case', multiplier: 50),
       ],
+      oemPartNumber: m.oemPartNumber,
+      size: m.size,
     );
   }
 }
@@ -1610,6 +1616,22 @@ class _OrderScreenState extends State<OrderScreen> {
     final baseQty = _quantities[product.id] ?? 0;
     final selectedUomUnits = baseQty ~/ multiplier;
 
+    final List<String> details = [];
+    if (product.brand.isNotEmpty && product.brand != 'General') {
+      details.add(product.brand);
+    }
+    if (product.code.isNotEmpty) {
+      details.add('Code: ${product.code}');
+    }
+    if (product.size != null && product.size!.trim().isNotEmpty) {
+      details.add('Size: ${product.size!.trim()}');
+    }
+    if (product.oemPartNumber != null && product.oemPartNumber!.trim().isNotEmpty) {
+      details.add('OEM No: ${product.oemPartNumber!.trim()}');
+    }
+    details.add('UOM ${product.baseUom}');
+    final subtitleText = details.join(' · ');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -1633,7 +1655,7 @@ class _OrderScreenState extends State<OrderScreen> {
                       style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: primaryDarkBlue),
                     ),
                     Text(
-                      '${product.brand} · Code: ${product.code} · UOM ${product.baseUom}',
+                      subtitleText,
                       style: const TextStyle(fontSize: 11.5, color: secondaryTextColor),
                     ),
                   ],

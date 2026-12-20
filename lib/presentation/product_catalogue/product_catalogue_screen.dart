@@ -369,7 +369,6 @@ class ProductCatalogueScreen extends StatelessWidget {
                 color: isSecondary
                     ? secondaryTextColor
                     : primaryDarkBlue,
-                decoration: isSecondary ? TextDecoration.lineThrough : null,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

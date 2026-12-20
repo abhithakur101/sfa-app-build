@@ -527,6 +527,26 @@ class TakePrimaryOrderScreen extends StatelessWidget {
     return Obx(() {
       final qty = controller.cartQuantities[product.productUuid] ?? 0;
 
+      final List<String> details = [];
+      if (product.brandName != null &&
+          product.brandName!.trim().isNotEmpty &&
+          product.brandName!.trim() != 'General') {
+        details.add(product.brandName!.trim());
+      }
+      if (product.productCode.trim().isNotEmpty) {
+        details.add('Code: ${product.productCode.trim()}');
+      }
+      if (product.size != null && product.size!.trim().isNotEmpty) {
+        details.add('Size: ${product.size!.trim()}');
+      }
+      if (product.oemPartNumber != null &&
+          product.oemPartNumber!.trim().isNotEmpty) {
+        details.add('OEM No: ${product.oemPartNumber!.trim()}');
+      }
+      final subtitleText = details.isNotEmpty
+          ? details.join(' · ')
+          : 'Code: ${product.productCode}';
+
       return Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
@@ -554,7 +574,7 @@ class TakePrimaryOrderScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    "Code: ${product.productCode}",
+                    subtitleText,
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: secondaryTextColor,
@@ -726,6 +746,30 @@ class TakePrimaryOrderScreen extends StatelessWidget {
                   physics: const BouncingScrollPhysics(),
                   children: controller.cartQuantities.entries.map((entry) {
                     final prod = controller.cartProducts[entry.key];
+                    final List<String> itemDetails = [];
+                    if (prod != null) {
+                      if (prod.brandName != null &&
+                          prod.brandName!.trim().isNotEmpty &&
+                          prod.brandName!.trim() != 'General') {
+                        itemDetails.add(prod.brandName!.trim());
+                      }
+                      if (prod.productCode.trim().isNotEmpty) {
+                        itemDetails.add('Code: ${prod.productCode.trim()}');
+                      }
+                      if (prod.size != null && prod.size!.trim().isNotEmpty) {
+                        itemDetails.add('Size: ${prod.size!.trim()}');
+                      }
+                      if (prod.oemPartNumber != null &&
+                          prod.oemPartNumber!.trim().isNotEmpty) {
+                        itemDetails.add('OEM No: ${prod.oemPartNumber!.trim()}');
+                      }
+                    }
+                    final itemSubtitle = itemDetails.isNotEmpty
+                        ? itemDetails.join(' · ')
+                        : (prod?.productCode != null && prod!.productCode.isNotEmpty
+                            ? "Code: ${prod.productCode}"
+                            : "");
+
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(10),
@@ -745,9 +789,10 @@ class TakePrimaryOrderScreen extends StatelessWidget {
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold,
                                         color: primaryNavy)),
-                                Text("Code: ${prod?.productCode ?? ''}",
-                                    style: const TextStyle(
-                                        fontSize: 11, color: secondaryTextColor)),
+                                if (itemSubtitle.isNotEmpty)
+                                  Text(itemSubtitle,
+                                      style: const TextStyle(
+                                          fontSize: 11, color: secondaryTextColor)),
                               ],
                             ),
                           ),
