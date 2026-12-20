@@ -888,7 +888,7 @@ class _OrderScreenState extends State<OrderScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Select Supplier',
+            'Select Distributor',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
@@ -913,7 +913,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 }
               },
               decoration: const InputDecoration(
-                hintText: 'Search supplier by name...',
+                hintText: 'Search distributor by name...',
                 hintStyle: TextStyle(fontSize: 13, color: secondaryTextColor),
                 prefixIcon: Icon(Icons.search_rounded, color: secondaryTextColor, size: 20),
                 border: InputBorder.none,
@@ -931,7 +931,7 @@ class _OrderScreenState extends State<OrderScreen> {
                     CircularProgressIndicator(color: primaryBlue),
                     SizedBox(height: 12),
                     Text(
-                      'Loading suppliers...',
+                      'Loading distributors...',
                       style: TextStyle(fontSize: 13, color: secondaryTextColor),
                     ),
                   ],
@@ -983,7 +983,7 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
               child: const Center(
                 child: Text(
-                  'No suppliers available',
+                  'No distributors available',
                   style: TextStyle(fontSize: 13, color: secondaryTextColor),
                   textAlign: TextAlign.center,
                 ),
@@ -1694,7 +1694,7 @@ class _OrderScreenState extends State<OrderScreen> {
           ),
           const SizedBox(height: 8),
 
-          // Price Grid Tiers (MRP, PTR, Selling)
+          // Price Grid Tiers (MRP, Selling)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
             decoration: BoxDecoration(
@@ -1704,7 +1704,6 @@ class _OrderScreenState extends State<OrderScreen> {
             child: Row(
               children: [
                 Expanded(child: _buildPriceCell('MRP', _formatCurrency(product.mrp * multiplier))),
-                Expanded(child: _buildPriceCell('PTR', _formatCurrency(product.ptr * multiplier))),
                 Expanded(child: _buildPriceCell('Selling', _formatCurrency(product.sellingPrice * multiplier), isHighlight: true)),
               ],
             ),

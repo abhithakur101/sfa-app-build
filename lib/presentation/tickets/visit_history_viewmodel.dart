@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_practice_sr_level/data/datasource/remote/visit_plans_api_service.dart';
@@ -458,10 +457,21 @@ class VisitHistoryViewModel extends GetxController {
   }
 
   String get subText {
-    if (filterMode.value == 'none' || selectedDate.value == null) {
-      return 'No visits recorded';
+    if (selectedChip.value == 'o') {
+      if (filterMode.value == 'date' && selectedDate.value != null) {
+        return 'No visits with orders on ${DateFormat('d MMM yyyy').format(selectedDate.value!)}';
+      }
+      return 'No visits with orders recorded';
+    } else if (selectedChip.value == 'n') {
+      if (filterMode.value == 'date' && selectedDate.value != null) {
+        return 'No visits without orders on ${DateFormat('d MMM yyyy').format(selectedDate.value!)}';
+      }
+      return 'No visits without orders recorded';
     }
-    return 'No visits recorded on ${DateFormat('d MMM yyyy').format(selectedDate.value!)}';
+    if (filterMode.value == 'date' && selectedDate.value != null) {
+      return 'No visits recorded on ${DateFormat('d MMM yyyy').format(selectedDate.value!)}';
+    }
+    return 'No visits recorded';
   }
 
   // Navigation / Filter Actions

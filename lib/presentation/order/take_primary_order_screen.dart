@@ -164,13 +164,15 @@ class TakePrimaryOrderScreen extends StatelessWidget {
 
   Widget _buildSupplierSection(
       BuildContext context, PrimaryOrderController controller) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Obx(() {
-        if (controller.suppliers.isEmpty) return const SizedBox.shrink();
+    return Obx(() {
+      if (controller.suppliers.isEmpty) return const SizedBox.shrink();
 
-        return Column(
+      final filtered = controller.filteredSuppliers;
+
+      return Container(
+        color: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
@@ -182,40 +184,183 @@ class TakePrimaryOrderScreen extends StatelessWidget {
                 letterSpacing: 0.5,
               ),
             ),
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: cardBorderColor),
+            const SizedBox(height: 8),
+
+            // Supplier Search Field (when multiple suppliers exist or search is active)
+            if (controller.suppliers.length > 1 ||
+                controller.supplierSearchQuery.value.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: cardBorderColor),
+                ),
+                child: Row(
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(left: 12),
+                      child: Icon(Icons.search_rounded,
+                          color: secondaryTextColor, size: 20),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        onChanged: (val) => controller.setSupplierSearchQuery(val),
+                        style: const TextStyle(fontSize: 13, color: primaryNavy),
+                        decoration: const InputDecoration(
+                          hintText: 'Search supplier by name or code...',
+                          hintStyle: TextStyle(
+                              fontSize: 13, color: secondaryTextColor),
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(
+                              vertical: 10, horizontal: 10),
+                        ),
+                      ),
+                    ),
+                    if (controller.supplierSearchQuery.value.isNotEmpty)
+                      GestureDetector(
+                        onTap: () => controller.setSupplierSearchQuery(''),
+                        child: const Padding(
+                          padding: EdgeInsets.only(right: 12),
+                          child: Icon(Icons.close_rounded,
+                              size: 18, color: secondaryTextColor),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<PrimaryOrderSupplierModel>(
-                  isExpanded: true,
-                  value: controller.selectedSupplier.value,
-                  items: controller.suppliers
-                      .map((s) => DropdownMenuItem(
-                            value: s,
-                            child: Text(
-                              s.displayName,
+
+            // Supplier Cards List
+            if (filtered.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: Text(
+                    'No suppliers matching "${controller.supplierSearchQuery.value}"',
+                    style: const TextStyle(
+                        fontSize: 12.5, color: secondaryTextColor),
+                  ),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: controller.suppliers.length > 2 ? 230 : double.infinity,
+                ),
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    children: filtered
+                        .map((supplier) =>
+                            _buildSupplierCard(supplier, controller))
+                        .toList(),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildSupplierCard(
+      PrimaryOrderSupplierModel supplier, PrimaryOrderController controller) {
+    return Obx(() {
+      final isSelected =
+          controller.selectedSupplier.value?.supplierUuid == supplier.supplierUuid;
+      final code =
+          supplier.supplierCode.isNotEmpty ? supplier.supplierCode : 'N/A';
+      final addressText = supplier.fullAddress;
+
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? primaryLightBlue : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isSelected ? primaryBlue : cardBorderColor,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => controller.onSupplierChanged(supplier),
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? primaryBlue.withValues(alpha: 0.15)
+                              : const Color(0xFFF3F5FA),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.factory_outlined,
+                          color: isSelected ? primaryNavy : secondaryTextColor,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              supplier.name,
                               style: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 14.5,
                                 fontWeight: FontWeight.bold,
                                 color: primaryNavy,
                               ),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                          ))
-                      .toList(),
-                  onChanged: (val) => controller.onSupplierChanged(val),
-                ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Code: $code',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: secondaryTextColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (isSelected)
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: primaryBlue,
+                          size: 20,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Divider(height: 1, color: cardBorderColor),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Address: $addressText',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: secondaryTextColor,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
-          ],
-        );
-      }),
-    );
+          ),
+        ),
+      );
+    });
   }
 
   Widget _buildEmptySuppliersState(PrimaryOrderController controller) {

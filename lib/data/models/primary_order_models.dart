@@ -42,16 +42,26 @@ class PrimaryOrderSupplierModel {
           '',
       supplierCode: json['supplierCode']?.toString() ??
           json['code']?.toString() ??
+          json['distributorCode']?.toString() ??
           '',
       name: json['name']?.toString() ??
           json['supplierName']?.toString() ??
+          json['firmName']?.toString() ??
           'Supplier',
-      addressLine1: json['addressLine1']?.toString() ?? json['address']?.toString(),
-      addressLine2: json['addressLine2']?.toString(),
-      addressLine3: json['addressLine3']?.toString(),
+      addressLine1: json['addressLine1']?.toString() ??
+          json['address']?.toString() ??
+          json['streetAddress']?.toString() ??
+          json['street']?.toString(),
+      addressLine2: json['addressLine2']?.toString() ??
+          json['city']?.toString() ??
+          json['area']?.toString(),
+      addressLine3: json['addressLine3']?.toString() ??
+          json['state']?.toString() ??
+          json['district']?.toString(),
       pincode: json['pincode']?.toString() ??
           json['pinCode']?.toString() ??
-          json['postalCode']?.toString(),
+          json['postalCode']?.toString() ??
+          json['zipCode']?.toString(),
     );
   }
 
@@ -68,7 +78,7 @@ class PrimaryOrderSupplierModel {
         .map((s) => s!.trim())
         .toList();
     if (parts.isNotEmpty) return parts.join(', ');
-    return '';
+    return 'Address Not Available';
   }
 }
 

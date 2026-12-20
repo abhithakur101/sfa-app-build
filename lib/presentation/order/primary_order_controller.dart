@@ -18,6 +18,22 @@ class PrimaryOrderController extends GetxController {
   final selectedSupplier = Rxn<PrimaryOrderSupplierModel>();
   final isLoadingSuppliers = false.obs;
   final supplierError = ''.obs;
+  final supplierSearchQuery = ''.obs;
+
+  List<PrimaryOrderSupplierModel> get filteredSuppliers {
+    if (supplierSearchQuery.value.trim().isEmpty) return suppliers;
+    final q = supplierSearchQuery.value.trim().toLowerCase();
+    return suppliers.where((s) {
+      final name = s.name.toLowerCase();
+      final code = s.supplierCode.toLowerCase();
+      final address = s.fullAddress.toLowerCase();
+      return name.contains(q) || code.contains(q) || address.contains(q);
+    }).toList();
+  }
+
+  void setSupplierSearchQuery(String query) {
+    supplierSearchQuery.value = query;
+  }
 
   // Product State
   final products = <PrimaryOrderProductModel>[].obs;

@@ -61,7 +61,13 @@ class VisitHistoryScreen extends StatelessWidget {
               // 3. Date / Month Filter Expandable Panel
               _buildFilterPanel(context, viewModel),
 
-              // 4. Main Body Content (Loading / Error / Empty / Data)
+              // 4. Stats Row (Visits, With Order, Order Value)
+              _buildStatsRow(viewModel),
+
+              // 5. Filter Chips Row (All, With Order, Without Order)
+              _buildFilterChipsRow(viewModel),
+
+              // 6. Main Body Content (Loading / Error / Empty / Data)
               Expanded(
                 child: _buildMainBody(viewModel),
               ),
@@ -385,12 +391,6 @@ class VisitHistoryScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Stats Row (Visits, With Order, Order Value) - Center Aligned & Prominent
-          _buildStatsRow(viewModel),
-
-          // Filter Chips Row (All, With Order, Without Order)
-          _buildFilterChipsRow(viewModel),
-
           // Visit Cards Grouped by Date
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
