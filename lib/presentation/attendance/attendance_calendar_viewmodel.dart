@@ -187,9 +187,10 @@ class AttendanceCalendarViewModel extends GetxController {
       }
 
       String durationStr = 'N/A';
-      if (dayData?.workedMinutes != null && dayData!.workedMinutes! > 0) {
-        final hrs = dayData!.workedMinutes! ~/ 60;
-        final mins = dayData.workedMinutes! % 60;
+      final minutes = dayData?.workedMinutes;
+      if (minutes != null && minutes > 0) {
+        final hrs = minutes ~/ 60;
+        final mins = minutes % 60;
         durationStr = hrs > 0 ? '${hrs}h ${mins}m' : '${mins}m';
       }
 

@@ -12,14 +12,18 @@ class EmployeeProfileResponse {
   });
 
   factory EmployeeProfileResponse.fromJson(Map<String, dynamic> json) {
-    dynamic rawData = json['data'] ?? json['employee'] ?? json['user'] ?? json;
-    
-    // If the top-level json itself contains displayName/email/employeeCode, use top-level
-    if (rawData is! Map<String, dynamic> || 
-        (!rawData.containsKey('displayName') && 
-         !rawData.containsKey('employeeCode') && 
-         !rawData.containsKey('email') && 
-         json.containsKey('displayName'))) {
+    Map<String, dynamic> rawData;
+    final candidate = json['data'] ?? json['employee'] ?? json['user'] ?? json;
+    if (candidate is Map<String, dynamic>) {
+      rawData = candidate;
+    } else {
+      rawData = json;
+    }
+
+    if (!rawData.containsKey('displayName') &&
+        !rawData.containsKey('employeeCode') &&
+        !rawData.containsKey('email') &&
+        json.containsKey('displayName')) {
       rawData = json;
     }
 
@@ -27,9 +31,7 @@ class EmployeeProfileResponse {
       success: json['success'] as bool? ?? true,
       message: json['message']?.toString() ?? '',
       code: json['code']?.toString() ?? '',
-      data: rawData is Map<String, dynamic>
-          ? EmployeeProfile.fromJson(rawData)
-          : null,
+      data: EmployeeProfile.fromJson(rawData),
     );
   }
 }

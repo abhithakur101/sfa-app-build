@@ -93,7 +93,7 @@ class ApplyRegularizationViewModel extends GetxController {
       context: context,
       initialTime: TimeOfDay.now(),
     );
-    if (picked != null) {
+    if (picked != null && context.mounted) {
       correctLogin.value = picked.format(context);
     }
   }
@@ -103,7 +103,7 @@ class ApplyRegularizationViewModel extends GetxController {
       context: context,
       initialTime: TimeOfDay.now(),
     );
-    if (picked != null) {
+    if (picked != null && context.mounted) {
       correctLogout.value = picked.format(context);
     }
   }

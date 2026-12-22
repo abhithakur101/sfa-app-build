@@ -8,27 +8,15 @@ import 'core/utils/shared_prefs_manager.dart';
 import 'core/services/notification_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart';
-
-
 
 // top-level handler
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
- // await Firebase.initializeApp();
+  // Background message handler
 }
-
-
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-
-  //await NotificationService.instance.initialize(); // before runApp
-
-
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
@@ -38,11 +26,20 @@ void main() async {
     return true;
   };
 
-  // Essential Initialization Only
   String initialRoute = RoutesName.login_view;
   try {
-    await SharedPrefsManager.init();
-    await NotificationService.instance.initialize();
+    // Parallelize core storage and Firebase initialization for instant launch
+    await Future.wait([
+      Firebase.initializeApp(),
+      SharedPrefsManager.init(),
+    ]);
+
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+
+    // Non-blocking notification service initialization
+    NotificationService.instance.initialize().catchError((e) {
+      debugPrint("Notification init error: $e");
+    });
 
     if (!SharedPrefsManager.isOnboardingComplete()) {
       initialRoute = RoutesName.onboarding_view;
@@ -82,6 +79,4 @@ class MyApp extends StatelessWidget {
       getPages: AppRoutes.appRoutes(),
     );
   }
-
-
 }

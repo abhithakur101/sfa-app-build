@@ -16,9 +16,7 @@ class _HomeTabContentState extends State<HomeTabContent>
   // Color Constants matching My Profile Screen (ProfileScreen)
   static const Color primaryBlue = Color(0xFF555ABC);
   static const Color primaryDarkBlue = Color(0xFF17193F);
-  static const Color primaryLightBlue = Color(0xFF8B8ED3);
   static const Color softBlueBg = Color(0xFFEFF6FF);
-  static const Color lineColor = Color(0xFFDCDBEA);
 
   late AnimationController _rocketAnimationController;
 

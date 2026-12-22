@@ -16,6 +16,18 @@
 # SharedPreferences
 -keep class androidx.preference.** { *; }
 
+# Google Play Services & Google Maps
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.google.android.gms.**
+
+# Firebase
+-keep class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**
+
+# AndroidX
+-keep class androidx.** { *; }
+-dontwarn androidx.**
+
 # Ignore Play Core warnings (referenced by Flutter engine but often missing)
 -dontwarn com.google.android.play.core.**
 -dontwarn com.google.android.play.core.splitcompat.SplitCompatApplication

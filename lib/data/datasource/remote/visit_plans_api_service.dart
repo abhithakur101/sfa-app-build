@@ -16,9 +16,9 @@ class VisitPlansApiService {
   String get baseUrl => ApiConfig.baseUrl;
 
   void _logChunked(String tag, String message, {int chunkSize = 800}) {
+    if (!kDebugMode) return;
     if (message.length <= chunkSize) {
       developer.log(message, name: tag);
-      print("[$tag] $message");
     } else {
       int totalChunks = (message.length / chunkSize).ceil();
       for (int i = 0; i < message.length; i += chunkSize) {
@@ -27,7 +27,6 @@ class VisitPlansApiService {
         final chunkIndex = (i / chunkSize).floor() + 1;
         final chunkHeader = "--- Chunk [$chunkIndex/$totalChunks] ---\n";
         developer.log("$chunkHeader$chunk", name: tag);
-        print("[$tag] $chunkHeader$chunk");
       }
     }
   }

@@ -225,7 +225,7 @@ class _EVisitMapWidgetState extends State<EVisitMapWidget> {
           ),
           icon: _blueEmployeeUserIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
           anchor: const Offset(0.5, 0.5),
-          zIndex: 10,
+          zIndexInt: 10,
         ),
       );
     }
@@ -241,7 +241,7 @@ class _EVisitMapWidgetState extends State<EVisitMapWidget> {
           ),
           icon: _redCustomerUserIcon ?? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
           anchor: const Offset(0.5, 0.5),
-          zIndex: 10,
+          zIndexInt: 10,
         ),
       );
     }

@@ -17,7 +17,6 @@ class _AttendanceCameraScreenState extends State<AttendanceCameraScreen>
     with WidgetsBindingObserver {
   CameraController? _controller;
   bool _isInitialized = false;
-  String _status = 'Initializing...';
   String? _error;
   XFile? _capturedImage;
   bool _isCapturing = false;
@@ -59,13 +58,11 @@ class _AttendanceCameraScreenState extends State<AttendanceCameraScreen>
     setState(() {
       _isInitialized = false;
       _error = null;
-      _status = 'Checking permissions...';
     });
 
     try {
       var status = await Permission.camera.status;
       if (!status.isGranted) {
-        setState(() => _status = 'Requesting camera...');
         status = await Permission.camera.request();
         if (!status.isGranted) {
           setState(
@@ -111,7 +108,6 @@ class _AttendanceCameraScreenState extends State<AttendanceCameraScreen>
       if (mounted) {
         setState(() {
           _isInitialized = true;
-          _status = 'Ready';
         });
       }
     } catch (e) {

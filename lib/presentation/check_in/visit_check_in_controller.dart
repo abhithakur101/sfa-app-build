@@ -15,6 +15,13 @@ import '../../domain/entities/outlet.dart';
 import '../../domain/repositories/ticket_repository.dart';
 import '../tickets/tickets_viewmodel.dart';
 
+// Top-level function for background isolate check-in photo compression
+Future<Uint8List?> _compressCheckInImageInIsolate(Uint8List originalBytes) async {
+  final decoded = img.decodeImage(originalBytes);
+  if (decoded == null) return null;
+  return Uint8List.fromList(img.encodeJpg(decoded, quality: 80));
+}
+
 enum CheckInState {
   initial,
   checkingAttendance,
@@ -323,22 +330,20 @@ class VisitCheckInController extends GetxController {
     final int bytes = await file.length();
     String finalPath = rawPath;
 
-    // Compress image if file size > 5 MB
+    // Compress image if file size > 5 MB using background isolate compute()
     if (bytes > 5 * 1024 * 1024) {
       try {
         final imageBytes = await file.readAsBytes();
-        final decoded = img.decodeImage(imageBytes);
-        if (decoded != null) {
-          final compressed = img.encodeJpg(decoded, quality: 80);
+        final compressed = await compute(_compressCheckInImageInIsolate, imageBytes);
+        if (compressed != null) {
           final tempDir = await getTemporaryDirectory();
-          final targetFile = File('${tempDir.path}/shop_compressed_${DateTime.now()
-              .millisecondsSinceEpoch}.jpg');
+          final targetFile = File('${tempDir.path}/shop_compressed_${DateTime.now().millisecondsSinceEpoch}.jpg');
           await targetFile.writeAsBytes(compressed);
           finalPath = targetFile.path;
         }
       } catch (e) {
         if (kDebugMode) {
-          print("Compression error: $e");
+          debugPrint("Compression error: $e");
         }
       }
     }

@@ -293,9 +293,11 @@ class CustomerApiService {
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
     
-    print('============= UPLOAD API RESPONSE BODY =============');
-    print(response.body);
-    print('====================================================');
+    if (kDebugMode) {
+      debugPrint('============= UPLOAD API RESPONSE BODY =============');
+      debugPrint(response.body);
+      debugPrint('====================================================');
+    }
     
     developer.log('UPLOAD RESPONSE STATUS: ${response.statusCode}', name: 'CustomerApiService');
     developer.log('UPLOAD RESPONSE BODY: ${response.body}', name: 'CustomerApiService');
