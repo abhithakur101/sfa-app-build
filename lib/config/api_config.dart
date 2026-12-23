@@ -1,8 +1,8 @@
 enum ApiEnvironment { staging, production }
 
 class ApiConfig {
-  static const String stagingBaseUrl = 'https://api-staging.rahulpatel.online';
-  static const String productionBaseUrl = 'https://api.rahulpatel.online';
+  static const String stagingBaseUrl = 'https://luman-staging.microlence.com';
+  static const String productionBaseUrl = 'https://luman-api-dev.microlence.com';
 
   static const String _envFromDartDefine =
       String.fromEnvironment('ENVIRONMENT', defaultValue: 'staging');

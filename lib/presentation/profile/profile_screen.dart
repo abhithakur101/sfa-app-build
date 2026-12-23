@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/utils/hero_tags.dart';
+import '../../core/widgets/app_hero.dart';
 import 'profile_viewmodel.dart';
 
 /// My Profile screen displaying complete dynamic employee information from /auth/me.
@@ -166,23 +168,26 @@ class ProfileScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFF171B78),
-                          ),
-                          child: ClipOval(
-                            child: Obx(() {
-                              final photoUrl = viewModel.profilePhoto.value;
-                              if (photoUrl.isNotEmpty && photoUrl != '-' && photoUrl != 'null') {
-                                return Image.network(
-                                  photoUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => _buildInitialText(viewModel),
-                                );
-                              }
-                              return _buildInitialText(viewModel);
-                            }),
+                        child: AppHero(
+                          tag: HeroTags.userAvatar,
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF171B78),
+                            ),
+                            child: ClipOval(
+                              child: Obx(() {
+                                final photoUrl = viewModel.profilePhoto.value;
+                                if (photoUrl.isNotEmpty && photoUrl != '-' && photoUrl != 'null') {
+                                  return Image.network(
+                                    photoUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => _buildInitialText(viewModel),
+                                  );
+                                }
+                                return _buildInitialText(viewModel);
+                              }),
+                            ),
                           ),
                         ),
                       ),

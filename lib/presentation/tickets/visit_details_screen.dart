@@ -11,6 +11,9 @@ import '../../domain/entities/outlet.dart';
 import '../../data/models/active_visit_response.dart';
 import '../../routes/route_names.dart';
 import '../../core/widgets/authenticated_network_image.dart';
+import '../../core/widgets/app_shimmer.dart';
+import '../../core/utils/hero_tags.dart';
+import '../../core/widgets/app_hero.dart';
 import '../explore/widgets/shop_camera_preview_screen.dart';
 import '../dashboard/dashboard_viewmodel.dart';
 import 'visit_details_viewmodel.dart';
@@ -155,6 +158,8 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
         }
       },
       child: Obx(() {
+        final isLoading = viewModel.isLoading.value;
+        final errorMessage = viewModel.errorMessage.value;
         final apiData = viewModel.visitDetailsData.value;
         final cust = apiData?.customerDetails;
 
@@ -196,7 +201,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                 // 1. Top Screen Header Bar
                 _buildTopHeader(context),
 
-              if (viewModel.isLoading.value)
+              if (isLoading)
                 const LinearProgressIndicator(
                   minHeight: 3,
                   backgroundColor: Color(0xFFEFF6FF),
@@ -207,21 +212,9 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                  child: viewModel.isLoading.value && apiData == null
-                      ? const Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              CircularProgressIndicator(color: primaryBlue),
-                              SizedBox(height: 12),
-                              Text(
-                                'Loading visit details...',
-                                style: TextStyle(fontSize: 13, color: secondaryTextColor),
-                              ),
-                            ],
-                          ),
-                        )
-                      : viewModel.errorMessage.value != null && apiData == null
+                  child: isLoading && apiData == null
+                      ? const VisitDetailsSkeleton()
+                      : errorMessage != null && apiData == null
                       ? Center(
                           child: Container(
                             padding: const EdgeInsets.all(20),
@@ -257,7 +250,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                       : Column(
                           children: [
                             // Outlet Info Card
-                            _buildOutletHeaderCard(displayNameWithCode, subDetails, cust?.shopPhotoUrl),
+                            _buildOutletHeaderCard(displayNameWithCode, subDetails, cust?.shopPhotoUrl, outlet?.id),
                             const SizedBox(height: 10),
 
                             // Segmented Tab Switcher (Overview vs Needs)
@@ -343,7 +336,8 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   }
 
   // --- 2. Outlet Header Card ---
-  Widget _buildOutletHeaderCard(String firmName, String subDetails, [String? shopPhotoUrl]) {
+  Widget _buildOutletHeaderCard(String firmName, String subDetails, [String? shopPhotoUrl, String? outletId]) {
+    final String validId = outletId ?? '';
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -360,52 +354,59 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
       ),
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [primaryDarkBlue, primaryBlue],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+          AppHero(
+            tag: HeroTags.outletAvatar(validId),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [primaryDarkBlue, primaryBlue],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: (shopPhotoUrl != null && shopPhotoUrl.isNotEmpty)
-                  ? AuthenticatedNetworkImage(
-                      imageUrl: shopPhotoUrl,
-                      width: 42,
-                      height: 42,
-                      fit: BoxFit.cover,
-                      errorWidget: const Icon(
+                child: (shopPhotoUrl != null && shopPhotoUrl.isNotEmpty)
+                    ? AuthenticatedNetworkImage(
+                        imageUrl: shopPhotoUrl,
+                        width: 42,
+                        height: 42,
+                        fit: BoxFit.cover,
+                        errorWidget: const Icon(
+                          Icons.storefront_outlined,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      )
+                    : const Icon(
                         Icons.storefront_outlined,
                         color: Colors.white,
                         size: 22,
                       ),
-                    )
-                  : const Icon(
-                      Icons.storefront_outlined,
-                      color: Colors.white,
-                      size: 22,
-                    ),
+              ),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  firmName,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: primaryDarkBlue,
+                AppHero(
+                  tag: HeroTags.outletName(validId),
+                  child: Text(
+                    firmName,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: primaryDarkBlue,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -2009,6 +2010,84 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: primaryDarkBlue,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class VisitDetailsSkeleton extends StatelessWidget {
+  const VisitDetailsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            // Top Customer Banner Card
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E3F0)),
+              ),
+              child: Row(
+                children: [
+                  const SkeletonBox(width: 48, height: 48, borderRadius: 12),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        SkeletonBox(width: 180, height: 16),
+                        SizedBox(height: 6),
+                        SkeletonBox(width: 110, height: 12),
+                        SizedBox(height: 6),
+                        SkeletonBox(width: 140, height: 10),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Action Grid
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 1.4,
+              children: List.generate(6, (index) {
+                return const SkeletonBox(borderRadius: 14);
+              }),
+            ),
+            const SizedBox(height: 14),
+
+            // History & Orders Card
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E3F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  SkeletonBox(width: 120, height: 16),
+                  SizedBox(height: 12),
+                  SkeletonBox(height: 40, borderRadius: 10),
+                  SizedBox(height: 10),
+                  SkeletonBox(height: 40, borderRadius: 10),
+                ],
               ),
             ),
           ],

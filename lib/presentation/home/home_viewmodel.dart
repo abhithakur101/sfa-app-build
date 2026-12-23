@@ -38,6 +38,13 @@ Future<Uint8List?> _compressImageInIsolate(Uint8List originalBytes) async {
   return img.encodeJpg(resizedImage, quality: 75);
 }
 
+enum AttendanceLoaderState {
+  hidden,
+  loading,
+  success,
+  failure,
+}
+
 class HomeViewModel extends GetxController {
   final AttendanceRepository _attendanceRepository;
   final DashboardApiService _dashboardApiService = DashboardApiService();
@@ -126,6 +133,14 @@ class HomeViewModel extends GetxController {
   final attendanceStatus = ''.obs; // CHECKED_IN, CHECKED_OUT
   final attendanceUuid = RxnString();
   final isAttendanceLoading = false.obs;
+
+  // Loader Overlay Observables
+  final loaderState = AttendanceLoaderState.hidden.obs;
+  final loaderTitleText = 'Marking Attendance'.obs;
+  final loaderStepText = 'Fetching your location...'.obs;
+  final loaderSuccessTitleText = 'Attendance Marked'.obs;
+  final loaderSuccessMessageText = 'Your attendance has been recorded successfully.'.obs;
+  final loaderErrorMessage = ''.obs;
 
   // Top Tab Navigation
   final selectedTopTabIndex = 0.obs;
@@ -434,18 +449,33 @@ class HomeViewModel extends GetxController {
 
   Future<void> performAttendance(String imagePath, bool isCheckIn) async {
     isAttendanceLoading.value = true;
+    loaderErrorMessage.value = '';
+    loaderStepText.value = 'Fetching your location...';
+
+    if (isCheckIn) {
+      loaderTitleText.value = 'Marking Attendance';
+      loaderSuccessTitleText.value = 'Attendance Marked';
+      loaderSuccessMessageText.value = 'Your attendance has been recorded successfully.';
+    } else {
+      loaderTitleText.value = 'Ending Your Day';
+      loaderSuccessTitleText.value = 'Checked Out Successfully!';
+      loaderSuccessMessageText.value = 'Your day has been successfully ended.';
+    }
+
+    loaderState.value = AttendanceLoaderState.loading;
+
     try {
       // 1. Get Location
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          throw Exception('Location permission denied');
+          throw Exception('Location permission denied. Please enable it in settings.');
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        throw Exception('Location permissions are permanently denied');
+        throw Exception('Location permissions are permanently denied in settings.');
       }
 
       Position position = await Geolocator.getCurrentPosition(
@@ -455,29 +485,19 @@ class HomeViewModel extends GetxController {
       );
 
       // 2. Prepare Selfie - Resize and Compress
+      loaderStepText.value = 'Verifying your location...';
+
       final File imageFile = File(imagePath);
       if (!await imageFile.exists()) {
-        throw Exception("Captured image file not found at: $imagePath");
+        throw Exception("Captured selfie image file not found.");
       }
 
       final Uint8List originalBytes = await imageFile.readAsBytes();
 
-      // Get original dimensions
-      try {
-        final ui.ImmutableBuffer buffer =
-            await ui.ImmutableBuffer.fromUint8List(originalBytes);
-        final ui.ImageDescriptor descriptor = await ui.ImageDescriptor.encoded(
-          buffer,
-        );
-        descriptor.dispose();
-      } catch (e) {
-        // Error handling removed from debugPrint
-      }
-
       // Perform Compression and Resizing
       final Uint8List? compressedBytes = await compute(_compressImageInIsolate, originalBytes);
       if (compressedBytes == null) {
-        throw Exception("Failed to decode captured image for compression.");
+        throw Exception("Failed to process captured image.");
       }
 
       final tempDir = await getTemporaryDirectory();
@@ -486,38 +506,11 @@ class HomeViewModel extends GetxController {
       final compressedFile = File(targetPath);
       await compressedFile.writeAsBytes(compressedBytes);
 
-      // 3. Log Metadata Safely
-      // Removed debugPrint block
+      // 3. Create Request with standardized data
+      loaderStepText.value = isCheckIn ? 'Marking your attendance...' : 'Ending your day...';
 
-      // 4. Create Request with standardized data
       final now = DateTime.now().toUtc();
-      // Ensure format: 2026-09-14T12:17:49.000Z
       final capturedAt = "${now.toIso8601String().split('.').first}.000Z";
-
-      // Pre-validation check
-      bool hasError = false;
-
-      if (targetPath.isEmpty) {
-        hasError = true;
-      }
-      if (position.latitude == 0.0) {
-        hasError = true;
-      }
-      if (position.longitude == 0.0) {
-        hasError = true;
-      }
-      if (position.accuracy == 0.0) {
-        hasError = true;
-      }
-      if (capturedAt.isEmpty) {
-        hasError = true;
-      }
-
-      if (hasError) {
-        throw Exception(
-          "Required attendance parameters are missing. Check logs for details.",
-        );
-      }
 
       final request = AttendanceRequest(
         selfie: targetPath,
@@ -527,7 +520,7 @@ class HomeViewModel extends GetxController {
         capturedAt: capturedAt,
       );
 
-      // 5. Call API
+      // 4. Call API
       if (isCheckIn) {
         final response = await _attendanceRepository.checkIn(request);
         if (response.success && response.data != null) {
@@ -535,36 +528,41 @@ class HomeViewModel extends GetxController {
           attendanceStatus.value = response.data!.status;
           isDayStarted.value = true;
           presentStatus.value = 'Marked';
-          Get.snackbar(
-            'Success',
-            'Check-In successful!',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.green,
-            colorText: Colors.white,
-          );
+          canCheckIn.value = false;
+          canCheckOut.value = true;
+
+          loaderState.value = AttendanceLoaderState.success;
+          await Future.delayed(const Duration(milliseconds: 1400));
+        } else {
+          final errStr = response.message.isNotEmpty
+              ? response.message
+              : 'Attendance was not confirmed. Please try again.';
+          throw Exception(errStr);
         }
       } else {
         final response = await _attendanceRepository.checkOut(request);
         if (response.success && response.data != null) {
           attendanceStatus.value = response.data!.status;
-          Get.snackbar(
-            'Success',
-            'Check-Out successful!',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.green,
-            colorText: Colors.white,
-          );
+          isDayStarted.value = false;
+          canCheckIn.value = false;
+          canCheckOut.value = false;
+
+          loaderState.value = AttendanceLoaderState.success;
+          await Future.delayed(const Duration(milliseconds: 1400));
+        } else {
+          final errStr = response.message.isNotEmpty
+              ? response.message
+              : 'Check-out was not confirmed. Please try again.';
+          throw Exception(errStr);
         }
       }
     } catch (e) {
-      Get.snackbar(
-        'Error',
-        e.toString().replaceAll('Exception: ', ''),
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
+      final msg = e.toString().replaceAll('Exception: ', '');
+      loaderErrorMessage.value = msg;
+      loaderState.value = AttendanceLoaderState.failure;
+      await Future.delayed(const Duration(milliseconds: 2500));
     } finally {
+      loaderState.value = AttendanceLoaderState.hidden;
       isAttendanceLoading.value = false;
     }
   }

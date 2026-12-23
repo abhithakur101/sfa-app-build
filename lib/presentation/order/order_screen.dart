@@ -12,6 +12,7 @@ import '../../data/models/order_suppliers_models.dart';
 import '../../data/models/product_catalog_response.dart';
 import '../../data/models/place_order_models.dart';
 import '../../data/models/visit_plan_customers_response.dart';
+import '../../core/widgets/app_shimmer.dart';
 
 // --- Data Models for Order Flow ---
 class UnitOfMeasure {
@@ -929,19 +930,13 @@ class _OrderScreenState extends State<OrderScreen> {
           ),
 
           if (_isLoadingSuppliers)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 30),
-              child: Center(
-                child: Column(
-                  children: [
-                    CircularProgressIndicator(color: primaryBlue),
-                    SizedBox(height: 12),
-                    Text(
-                      'Loading distributors...',
-                      style: TextStyle(fontSize: 13, color: secondaryTextColor),
-                    ),
-                  ],
-                ),
+            const AppShimmer(
+              child: Column(
+                children: [
+                  SkeletonBox(height: 52, borderRadius: 12),
+                  SizedBox(height: 8),
+                  SkeletonBox(height: 52, borderRadius: 12),
+                ],
               ),
             )
           else if (_supplierErrorMessage != null && _apiSuppliers.isEmpty)
@@ -1353,17 +1348,39 @@ class _OrderScreenState extends State<OrderScreen> {
   // --- STEP 1: PRODUCT CATALOG STEP ---
   Widget _buildProductCatalogStep() {
     if (_isLoadingProducts) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(color: primaryBlue),
-            SizedBox(height: 16),
-            Text(
-              'Loading Product Catalog...',
-              style: TextStyle(fontSize: 14, color: secondaryTextColor, fontWeight: FontWeight.w500),
-            ),
-          ],
+      return AppShimmer(
+        child: ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 5,
+          itemBuilder: (context, index) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E3F0)),
+              ),
+              child: Row(
+                children: [
+                  const SkeletonBox(width: 50, height: 50, borderRadius: 10),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        SkeletonBox(width: 160, height: 14),
+                        SizedBox(height: 6),
+                        SkeletonBox(width: 90, height: 12),
+                      ],
+                    ),
+                  ),
+                  const SkeletonBox(width: 70, height: 32, borderRadius: 8),
+                ],
+              ),
+            );
+          },
         ),
       );
     }

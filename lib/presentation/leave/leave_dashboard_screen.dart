@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../core/utils/hero_tags.dart';
+import '../../core/widgets/app_hero.dart';
+import '../../core/widgets/app_shimmer.dart';
 import 'leave_dashboard_viewmodel.dart';
 import '../../data/models/leave_models.dart';
 
@@ -55,9 +58,7 @@ class LeaveDashboardScreen extends StatelessWidget {
       ),
       body: Obx(() {
         if (viewModel.isLoading.value && viewModel.balance.value == null && viewModel.history.isEmpty) {
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFF4F46C8)),
-          );
+          return const LeaveDashboardSkeleton();
         }
 
         return RefreshIndicator(
@@ -489,13 +490,15 @@ class LeaveDashboardScreen extends StatelessWidget {
         ? ' · #${item.clientReference}'
         : (item.uuid.isNotEmpty ? ' · #${item.uuid.length > 8 ? item.uuid.substring(0, 8) : item.uuid}' : '');
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => viewModel.goToRequestDetails(item),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
+    return AppHero(
+      tag: HeroTags.leaveCard(item.uuid),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => viewModel.goToRequestDetails(item),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
             children: [
               // Calendar date tile (.date)
               Container(
@@ -614,8 +617,9 @@ class LeaveDashboardScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   // ---------------------------------------------------------------------------
   // Date Helpers
@@ -644,5 +648,62 @@ class LeaveDashboardScreen extends StatelessWidget {
     }
 
     return '${DateFormat('dd MMM').format(startDt)} – ${DateFormat('dd MMM yyyy').format(endDt)}';
+  }
+}
+
+class LeaveDashboardSkeleton extends StatelessWidget {
+  const LeaveDashboardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          children: [
+            Row(
+              children: const [
+                Expanded(child: SkeletonBox(height: 100, borderRadius: 16)),
+                SizedBox(width: 8),
+                Expanded(child: SkeletonBox(height: 100, borderRadius: 16)),
+                SizedBox(width: 8),
+                Expanded(child: SkeletonBox(height: 100, borderRadius: 16)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Column(
+              children: List.generate(4, (index) {
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE6E8F2)),
+                  ),
+                  child: Row(
+                    children: [
+                      const SkeletonBox(width: 48, height: 48, borderRadius: 12),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            SkeletonBox(width: 140, height: 14),
+                            SizedBox(height: 6),
+                            SkeletonBox(width: 100, height: 12),
+                          ],
+                        ),
+                      ),
+                      const SkeletonBox(width: 60, height: 20, borderRadius: 999),
+                    ],
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

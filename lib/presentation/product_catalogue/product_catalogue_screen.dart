@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../core/widgets/app_shimmer.dart';
 import '../../data/models/product_catalog_response.dart';
 import 'product_catalogue_viewmodel.dart';
 
@@ -63,7 +64,7 @@ class ProductCatalogueScreen extends StatelessWidget {
             Expanded(
               child: Obx(() {
                 if (viewModel.isLoading.value) {
-                  return const Center(child: CircularProgressIndicator(color: primaryBlue));
+                  return const ProductGridSkeleton();
                 }
 
                 if (viewModel.errorMessage.value.isNotEmpty) {
@@ -139,7 +140,9 @@ class ProductCatalogueScreen extends StatelessWidget {
                       if (index == products.length) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(vertical: 12.0),
-                          child: Center(child: CircularProgressIndicator(color: primaryBlue)),
+                          child: AppShimmer(
+                            child: SkeletonBox(height: 70, borderRadius: 14),
+                          ),
                         );
                       }
 
@@ -388,5 +391,48 @@ class ProductCatalogueScreen extends StatelessWidget {
 
   Widget _buildVerticalDivider() {
     return Container(height: 20, width: 1, color: const Color(0xFFEEF0F5));
+  }
+}
+
+class ProductGridSkeleton extends StatelessWidget {
+  const ProductGridSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: ListView.builder(
+        padding: const EdgeInsets.all(14),
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 5,
+        itemBuilder: (context, index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE6E8F0)),
+            ),
+            child: Row(
+              children: [
+                const SkeletonBox(width: 50, height: 50, borderRadius: 10),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      SkeletonBox(width: 160, height: 14),
+                      SizedBox(height: 6),
+                      SkeletonBox(width: 90, height: 12),
+                    ],
+                  ),
+                ),
+                const SkeletonBox(width: 60, height: 24, borderRadius: 8),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 }

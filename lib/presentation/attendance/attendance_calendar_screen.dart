@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../core/widgets/app_shimmer.dart';
 import 'attendance_calendar_viewmodel.dart';
 import '../account/attendance_viewmodel.dart';
 import '../../routes/route_names.dart';
@@ -162,12 +163,7 @@ class AttendanceCalendarScreen extends StatelessWidget {
                           // Calendar Grid
                           Obx(() {
                             if (viewModel.isLoading.value) {
-                              return const SizedBox(
-                                height: 220,
-                                child: Center(
-                                  child: CircularProgressIndicator(color: primaryBlue),
-                                ),
-                              );
+                              return const AttendanceCalendarSkeleton();
                             }
                             return _buildCalendarGrid(viewModel);
                           }),
@@ -1222,6 +1218,38 @@ class AttendanceCalendarScreen extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       children: gridItems,
+    );
+  }
+}
+
+class AttendanceCalendarSkeleton extends StatelessWidget {
+  const AttendanceCalendarSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: Container(
+        height: 220,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: List.generate(7, (i) => const SkeletonBox(width: 32, height: 16)),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: GridView.count(
+                crossAxisCount: 7,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                physics: const NeverScrollableScrollPhysics(),
+                children: List.generate(28, (i) => const SkeletonBox(borderRadius: 8)),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

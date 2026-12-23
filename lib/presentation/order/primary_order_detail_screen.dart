@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/utils/hero_tags.dart';
+import '../../core/widgets/app_hero.dart';
+import '../../core/widgets/app_shimmer.dart';
 import '../../data/models/primary_order_models.dart';
 import '../../domain/repositories/primary_order_repository.dart';
 
@@ -63,13 +66,15 @@ class PrimaryOrderDetailScreen extends StatelessWidget {
 
             Expanded(
               child: Obx(() {
-                if (controller.isLoading.value) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: primaryBlue),
-                  );
+                final isLoading = controller.isLoading.value;
+                final errorMessage = controller.errorMessage.value;
+                final detail = controller.orderDetail.value;
+
+                if (isLoading && detail == null) {
+                  return const PrimaryOrderDetailSkeleton();
                 }
 
-                if (controller.errorMessage.value.isNotEmpty) {
+                if (errorMessage.isNotEmpty && detail == null) {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(20),
@@ -79,7 +84,7 @@ class PrimaryOrderDetailScreen extends StatelessWidget {
                           const Icon(Icons.error_outline_rounded,
                               size: 40, color: Colors.red),
                           const SizedBox(height: 8),
-                          Text(controller.errorMessage.value,
+                          Text(errorMessage,
                               textAlign: TextAlign.center,
                               style: const TextStyle(fontSize: 13)),
                           const SizedBox(height: 12),
@@ -170,14 +175,17 @@ class PrimaryOrderDetailScreen extends StatelessWidget {
   }
 
   Widget _buildHeaderCard(PrimaryOrderDetailModel order) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cardBorderColor),
-      ),
+    return AppHero(
+      tag: HeroTags.orderCard(order.orderUuid),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: cardBorderColor),
+        ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -234,8 +242,9 @@ class PrimaryOrderDetailScreen extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildItemsCard(PrimaryOrderDetailModel order) {
     return Container(
@@ -434,6 +443,65 @@ class PrimaryOrderDetailScreen extends StatelessWidget {
             );
           }),
         ],
+      ),
+    );
+  }
+}
+
+class PrimaryOrderDetailSkeleton extends StatelessWidget {
+  const PrimaryOrderDetailSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE6E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  SkeletonBox(width: 140, height: 18),
+                  SizedBox(height: 10),
+                  SkeletonBox(width: 200, height: 14),
+                  SizedBox(height: 6),
+                  SkeletonBox(width: 160, height: 12),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE6E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: List.generate(3, (index) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: const [
+                        SkeletonBox(width: 150, height: 14),
+                        SkeletonBox(width: 60, height: 14),
+                      ],
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/utils/app_haptics.dart';
+import '../../core/widgets/app_scale_button.dart';
+import '../../core/widgets/app_shimmer.dart';
 import '../../routes/route_names.dart';
 import '../dashboard/dashboard_viewmodel.dart';
 import 'tickets_viewmodel.dart';
 import 'widgets/ticket_card.dart';
 import 'widgets/empty_state_widget.dart';
-
 import 'widgets/app_header_bar.dart';
 
 class TicketsScreen extends StatelessWidget {
@@ -21,10 +23,10 @@ class TicketsScreen extends StatelessWidget {
   static const Color bgColor = Color(0xFFF4F3F9);
 
   void _handleBackNavigation(BuildContext context) {
-    if (Get.isRegistered<DashboardViewModel>()) {
-      Get.find<DashboardViewModel>().changeTabIndex(0);
-    } else if (Navigator.of(context).canPop()) {
+    if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
+    } else if (Get.isRegistered<DashboardViewModel>()) {
+      Get.find<DashboardViewModel>().changeTabIndex(0);
     } else {
       Get.back();
     }
@@ -261,23 +263,7 @@ class TicketsScreen extends StatelessWidget {
                 child: Obx(() {
                   if (viewModel.isCheckingActiveVisit.value ||
                       viewModel.state.value == TicketsState.loading) {
-                    return const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          CircularProgressIndicator(color: blueColor),
-                          SizedBox(height: 16),
-                          Text(
-                            'Checking active visit status...',
-                            style: TextStyle(
-                              color: slateColor,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
+                    return const TicketCardSkeletonList();
                   }
 
                   if (viewModel.state.value == TicketsState.error) {
@@ -444,9 +430,9 @@ class TicketsScreen extends StatelessWidget {
                       itemBuilder: (context, index) {
                         if (index == tickets.length) {
                           return const Padding(
-                            padding: EdgeInsets.all(16.0),
-                            child: Center(
-                              child: CircularProgressIndicator(color: blueColor, strokeWidth: 2),
+                            padding: EdgeInsets.symmetric(vertical: 12.0),
+                            child: AppShimmer(
+                              child: SkeletonBox(height: 90, borderRadius: 16),
                             ),
                           );
                         }
@@ -506,7 +492,8 @@ class TicketsScreen extends StatelessWidget {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return AppScaleButton(
+      hapticType: HapticType.selection,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
@@ -571,7 +558,8 @@ class TicketsScreen extends StatelessWidget {
   }) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: GestureDetector(
+      child: AppScaleButton(
+        hapticType: HapticType.selection,
         onTap: () => viewModel.selectChip(label),
         child: Container(
           height: 36,
@@ -768,6 +756,65 @@ class TicketsScreen extends StatelessWidget {
             color: isSelected ? Colors.white : inkColor,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class TicketCardSkeletonList extends StatelessWidget {
+  const TicketCardSkeletonList({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 6,
+        itemBuilder: (context, index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E3F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SkeletonBox(width: 36, height: 36, borderRadius: 10),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          SkeletonBox(width: 150, height: 14),
+                          SizedBox(height: 6),
+                          SkeletonBox(width: 90, height: 12),
+                          SizedBox(height: 6),
+                          SkeletonBox(width: 120, height: 10),
+                        ],
+                      ),
+                    ),
+                    const SkeletonBox(width: 60, height: 20, borderRadius: 6),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: const [
+                    SkeletonBox(width: 84, height: 32, borderRadius: 10),
+                    SkeletonBox(width: 104, height: 32, borderRadius: 10),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

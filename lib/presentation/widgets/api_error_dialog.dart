@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/network/api_exception.dart';
+import '../../core/utils/app_haptics.dart';
 
 /// Shows a professional center-screen API validation error dialog
 /// matching the exact visual styling specified in design guidelines.
@@ -10,6 +11,8 @@ void showApiErrorDialog({
   List<String>? errors,
   Object? error,
 }) {
+  AppHaptics.error();
+
   // Prevent multiple overlapping error dialogs
   if (Get.isDialogOpen == true) {
     Get.back();
@@ -63,116 +66,123 @@ void showApiErrorDialog({
               ),
             ],
           ),
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header Row: Circular Icon Avatar, Title & Subtitle, Close (X)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xFFFCDAD9),
-                      ),
-                      child: Icon(
-                        _getHeaderIcon(dialogTitle),
-                        color: const Color(0xFF8B2525),
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Header Row: Circular Icon Avatar, Title & Subtitle, Close (X)
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            dialogTitle,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF17193F),
-                              height: 1.2,
+                          Container(
+                            width: 44,
+                            height: 44,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFFFCDAD9),
+                            ),
+                            child: Icon(
+                              _getHeaderIcon(dialogTitle),
+                              color: const Color(0xFF8B2525),
+                              size: 24,
                             ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            dialogDescription,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF6B6F93),
-                              height: 1.3,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  dialogTitle,
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF17193F),
+                                    height: 1.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  dialogDescription,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF6B6F93),
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () => Get.back(),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                color: Color(0xFF6B6F93),
+                                size: 20,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () => Get.back(),
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        child: const Icon(
-                          Icons.close_rounded,
-                          color: Color(0xFF6B6F93),
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
 
-                // Stacked Error Rows
-                if (displayErrors.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: List.generate(displayErrors.length, (index) {
-                      final errText = displayErrors[index];
-                      final fieldName = index < structuredErrors.length ? structuredErrors[index].field : null;
-                      final iconData = _getFieldIcon(fieldName, errText);
+                      // Stacked Error Rows
+                      if (displayErrors.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: List.generate(displayErrors.length, (index) {
+                            final errText = displayErrors[index];
+                            final fieldName = index < structuredErrors.length ? structuredErrors[index].field : null;
+                            final iconData = _getFieldIcon(fieldName, errText);
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFADBD8),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFF5B7B1), width: 0.8),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              iconData,
-                              color: const Color(0xFF8B2525),
-                              size: 18,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                errText,
-                                style: const TextStyle(
-                                  color: Color(0xFF8B2525),
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.25,
-                                ),
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFADBD8),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFF5B7B1), width: 0.8),
                               ),
-                            ),
-                          ],
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    iconData,
+                                    color: const Color(0xFF8B2525),
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      errText,
+                                      style: const TextStyle(
+                                        color: Color(0xFF8B2525),
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.25,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
                         ),
-                      );
-                    }),
+                      ],
+                    ],
                   ),
-                ],
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

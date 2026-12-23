@@ -85,7 +85,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: const [
                 Text(
-                  'Daily Visit Plans',
+                  'Daily Visit Reports',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,

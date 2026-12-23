@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/utils/app_haptics.dart';
+import '../../core/utils/hero_tags.dart';
+import '../../core/widgets/app_hero.dart';
+import '../../core/widgets/app_scale_button.dart';
 import '../../routes/route_names.dart';
 import 'favorites_viewmodel.dart';
 
@@ -64,7 +68,7 @@ class FavoritesScreen extends StatelessWidget {
             _buildGroupCard([
               _buildRowItem(
                 icon: Icons.alt_route_rounded,
-                title: 'Daily Visit Plans',
+                title: 'Daily Visit Reports',
                 gradient: const LinearGradient(
                   colors: [Color(0xFF12B886), Color(0xFF63E6BE)],
                   begin: Alignment.topLeft,
@@ -362,23 +366,26 @@ class FavoritesScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFF171B78),
-                          ),
-                          child: ClipOval(
-                            child: Obx(() {
-                              final photoUrl = viewModel.profilePhoto.value;
-                              if (photoUrl.isNotEmpty && photoUrl != '-' && photoUrl != 'null') {
-                                return Image.network(
-                                  photoUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) => _buildInitialText(viewModel),
-                                );
-                              }
-                              return _buildInitialText(viewModel);
-                            }),
+                        child: AppHero(
+                          tag: HeroTags.userAvatar,
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF171B78),
+                            ),
+                            child: ClipOval(
+                              child: Obx(() {
+                                final photoUrl = viewModel.profilePhoto.value;
+                                if (photoUrl.isNotEmpty && photoUrl != '-' && photoUrl != 'null') {
+                                  return Image.network(
+                                    photoUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) => _buildInitialText(viewModel),
+                                  );
+                                }
+                                return _buildInitialText(viewModel);
+                              }),
+                            ),
                           ),
                         ),
                       ),
@@ -785,7 +792,8 @@ class FavoritesScreen extends StatelessWidget {
     required LinearGradient gradient,
     required VoidCallback onTap,
   }) {
-    return InkWell(
+    return AppScaleButton(
+      hapticType: HapticType.light,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),

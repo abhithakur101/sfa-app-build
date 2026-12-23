@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/colors/app_colors.dart';
+import '../../core/utils/app_haptics.dart';
+import '../../core/widgets/app_scale_button.dart';
 import '../home/home_screen.dart';
 import '../explore/explore_screen.dart';
 import '../tickets/tickets_screen.dart';
@@ -98,7 +100,8 @@ class DashboardScreen extends StatelessWidget {
     final isSelected = viewModel.selectedIndex == index;
 
     return Expanded(
-      child: InkWell(
+      child: AppScaleButton(
+        hapticType: HapticType.selection,
         onTap: () => viewModel.changeTabIndex(index),
         child: Column(
           mainAxisSize: MainAxisSize.min,

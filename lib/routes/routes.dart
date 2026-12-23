@@ -427,9 +427,9 @@ class AppRoutes {
     ),
     GetPage(
       name: RoutesName.monthly_journey_plan_view,
-      page: () => const MonthlyJourneyPlanScreen(),
+      page: () => const CreatePlanScreen(title: 'Monthly Journey Plan'),
       binding: BindingsBuilder(() {
-        Get.lazyPut(() => MonthlyJourneyViewModel());
+        Get.lazyPut(() => CreatePlanViewModel());
       }),
     ),
     GetPage(

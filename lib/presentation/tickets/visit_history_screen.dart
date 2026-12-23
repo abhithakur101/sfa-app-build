@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../core/widgets/app_shimmer.dart';
 import 'visit_history_viewmodel.dart';
 
 class VisitHistoryScreen extends StatelessWidget {
@@ -365,7 +366,7 @@ class VisitHistoryScreen extends StatelessWidget {
   // --- 4. Main Body Content ---
   Widget _buildMainBody(VisitHistoryViewModel viewModel) {
     if (viewModel.isLoading.value) {
-      return _buildSkeletonLoading();
+      return const VisitHistorySkeletonList();
     }
 
     if (viewModel.hasError.value) {
@@ -1250,26 +1251,6 @@ class VisitHistoryScreen extends StatelessWidget {
   }
 
   // --- States: Loading, Error, Empty ---
-  Widget _buildSkeletonLoading() {
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        children: List.generate(
-          3,
-          (index) => Container(
-            height: 112,
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: lineColor),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildErrorState(VisitHistoryViewModel viewModel) {
     return Center(
       child: Padding(
@@ -1371,5 +1352,141 @@ class VisitHistoryScreen extends StatelessWidget {
       decimalDigits: n % 1 == 0 ? 0 : 2,
     );
     return formatter.format(n);
+  }
+}
+
+class VisitHistorySkeletonList extends StatelessWidget {
+  const VisitHistorySkeletonList({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Section Date Header Skeleton
+            const Padding(
+              padding: EdgeInsets.only(top: 4, bottom: 8, left: 2),
+              child: SkeletonBox(width: 100, height: 12),
+            ),
+
+            // Card Items
+            ...List.generate(4, (index) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE3E5F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top Info Section
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: const [
+                              SkeletonBox(width: 140, height: 16),
+                              SkeletonBox(width: 100, height: 22, borderRadius: 10),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: const [
+                              SkeletonBox(width: 50, height: 14),
+                              SizedBox(width: 6),
+                              SkeletonBox(width: 55, height: 18, borderRadius: 6),
+                              SizedBox(width: 6),
+                              SkeletonBox(width: 60, height: 18, borderRadius: 6),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: const [
+                              SkeletonBox(width: 22, height: 22, borderRadius: 6),
+                              SizedBox(width: 6),
+                              SkeletonBox(width: 180, height: 12),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Times Divider & Row
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: const BoxDecoration(
+                        border: Border(top: BorderSide(color: Color(0xFFE3E5F0))),
+                      ),
+                      child: Row(
+                        children: List.generate(4, (i) {
+                          return Expanded(
+                            child: Row(
+                              children: const [
+                                SkeletonBox(width: 20, height: 20, borderRadius: 6),
+                                SizedBox(width: 4),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      SkeletonBox(width: 24, height: 10),
+                                      SizedBox(height: 2),
+                                      SkeletonBox(width: 36, height: 12),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+
+                    // Order Banner Section Skeleton (for alternating cards)
+                    if (index % 2 == 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF0FDF4),
+                          border: Border(top: BorderSide(color: Color(0xFFC7F0D8))),
+                          borderRadius: BorderRadius.only(
+                            bottomLeft: Radius.circular(16),
+                            bottomRight: Radius.circular(16),
+                          ),
+                        ),
+                        child: Row(
+                          children: const [
+                            SkeletonBox(width: 28, height: 28, borderRadius: 8),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SkeletonBox(width: 100, height: 12),
+                                  SizedBox(height: 4),
+                                  SkeletonBox(width: 70, height: 10),
+                                ],
+                              ),
+                            ),
+                            SkeletonBox(width: 70, height: 18),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/utils/app_haptics.dart';
+import '../../../core/widgets/app_scale_button.dart';
 
 class AppHeaderBar extends StatelessWidget {
   final String title;
@@ -42,15 +44,17 @@ class AppHeaderBar extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: Colors.white,
-              size: 20,
+          AppScaleButton(
+            hapticType: HapticType.light,
+            onTap: onBackPressed,
+            child: const Padding(
+              padding: EdgeInsets.all(4.0),
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
-            onPressed: onBackPressed,
           ),
           const SizedBox(width: 10),
           Expanded(

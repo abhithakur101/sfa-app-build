@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../core/utils/hero_tags.dart';
+import '../../core/widgets/app_hero.dart';
+import '../../core/widgets/app_shimmer.dart';
 import 'leave_request_details_viewmodel.dart';
 import '../../data/models/leave_models.dart';
 
@@ -35,70 +38,31 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
             ),
           ),
         ),
-        title: Obx(() {
-          final item = viewModel.requestData.value;
-          final requestId = item?.clientReference ?? item?.uuid ?? '';
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Leave details',
-                style: TextStyle(
-                  color: Color(0xFF14162E),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              if (requestId.isNotEmpty)
-                GestureDetector(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: requestId));
-                    Get.snackbar(
-                      'Copied',
-                      'Request ID copied to clipboard',
-                      snackPosition: SnackPosition.BOTTOM,
-                      duration: const Duration(seconds: 2),
-                      backgroundColor: const Color(0xFF14162E),
-                      colorText: Colors.white,
-                      margin: const EdgeInsets.all(12),
-                      borderRadius: 10,
-                    );
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          requestId,
-                          style: const TextStyle(color: Color(0xFF6B6F8D), fontSize: 11.5),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.copy_outlined, size: 12, color: Color(0xFF6B6F8D)),
-                    ],
-                  ),
-                ),
-            ],
-          );
-        }),
+        title: const Text(
+          'Leave details',
+          style: TextStyle(
+            color: Color(0xFF14162E),
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+            letterSpacing: -0.2,
+          ),
+        ),
       ),
       body: Obx(() {
-        if (viewModel.isLoading.value && viewModel.requestData.value == null) {
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFF4F46C8)),
-          );
+        final isLoading = viewModel.isLoading.value;
+        final errorMessage = viewModel.errorMessage.value;
+        final item = viewModel.requestData.value;
+
+        if (isLoading && item == null) {
+          return const LeaveDetailSkeleton();
         }
 
-        if (viewModel.errorMessage.value.isNotEmpty && viewModel.requestData.value == null) {
+        if (errorMessage.isNotEmpty && item == null) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(20.0),
               child: Text(
-                viewModel.errorMessage.value,
+                errorMessage,
                 style: const TextStyle(color: Color(0xFFB42335)),
                 textAlign: TextAlign.center,
               ),
@@ -106,7 +70,6 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
           );
         }
 
-        final item = viewModel.requestData.value;
         if (item == null) {
           return const Center(
             child: Text('No request details found', style: TextStyle(color: Color(0xFF6B6F8D))),
@@ -128,7 +91,10 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Summary Hero Card
-                        _buildHeroSummaryCard(item),
+                        AppHero(
+                          tag: HeroTags.leaveCard(item.uuid),
+                          child: _buildHeroSummaryCard(item),
+                        ),
                         const SizedBox(height: 10),
 
                         // Information and Timeline Cards
@@ -275,6 +241,7 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
         ],
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Top row (Kind & Chip)
@@ -329,6 +296,7 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
 
           // Date Tile & Date details
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // Date tile (.date)
               Container(
@@ -383,6 +351,7 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
               // Date info
               Expanded(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -931,3 +900,57 @@ class LeaveRequestDetailsScreen extends StatelessWidget {
 }
 
 enum _TimelineState { done, wait, stop }
+
+class LeaveDetailSkeleton extends StatelessWidget {
+  const LeaveDetailSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE6E8F2)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  SkeletonBox(width: 140, height: 16),
+                  SizedBox(height: 10),
+                  SkeletonBox(width: 200, height: 14),
+                  SizedBox(height: 6),
+                  SkeletonBox(width: 120, height: 12),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE6E8F2)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  SkeletonBox(width: 100, height: 14),
+                  SizedBox(height: 10),
+                  SkeletonBox(height: 12),
+                  SizedBox(height: 6),
+                  SkeletonBox(height: 12),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

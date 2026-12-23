@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../core/widgets/app_shimmer.dart';
 import 'attendance_viewmodel.dart';
 import '../../data/repositories/attendance_repository_impl.dart';
 import '../../data/datasource/remote/attendance_api_service.dart';
@@ -104,9 +105,7 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
                   Expanded(
                     child: Obx(() {
                       if (viewModel.isLoading.value && viewModel.attendanceRecords.isEmpty) {
-                        return const Center(
-                          child: CircularProgressIndicator(color: primaryBlue),
-                        );
+                        return const AttendanceHistorySkeletonList();
                       }
 
                       if (viewModel.errorMessage.value.isNotEmpty &&
@@ -158,9 +157,9 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
                           itemBuilder: (context, index) {
                             if (index == viewModel.attendanceRecords.length) {
                               return const Padding(
-                                padding: EdgeInsets.all(16.0),
-                                child: Center(
-                                  child: CircularProgressIndicator(color: primaryBlue),
+                                padding: EdgeInsets.symmetric(vertical: 12.0),
+                                child: AppShimmer(
+                                  child: SkeletonBox(height: 70, borderRadius: 14),
                                 ),
                               );
                             }
@@ -679,5 +678,51 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
       default:
         return Icons.info_outline_rounded;
     }
+  }
+}
+
+class AttendanceHistorySkeletonList extends StatelessWidget {
+  const AttendanceHistorySkeletonList({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 6,
+        itemBuilder: (context, index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE6E8F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: const [
+                    SkeletonBox(width: 120, height: 16),
+                    SkeletonBox(width: 70, height: 20, borderRadius: 50),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: const [
+                    Expanded(child: SkeletonBox(height: 36, borderRadius: 8)),
+                    SizedBox(width: 10),
+                    Expanded(child: SkeletonBox(height: 36, borderRadius: 8)),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 }

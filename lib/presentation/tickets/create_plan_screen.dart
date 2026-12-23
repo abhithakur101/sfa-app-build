@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../core/widgets/app_shimmer.dart';
 import '../../data/models/my_geographies_response.dart';
 import '../../data/models/visit_plan_models.dart';
 import '../dashboard/dashboard_viewmodel.dart';
 import 'create_plan_viewmodel.dart';
+import 'widgets/app_header_bar.dart';
 
 class CreatePlanScreen extends StatelessWidget {
-  const CreatePlanScreen({super.key});
+  final String? title;
+  const CreatePlanScreen({super.key, this.title});
 
   // Color Constants strictly matching Add Outlet theme & prototype
   static const Color bgColor = Color(0xFFF4F3F9);
@@ -66,76 +69,110 @@ class CreatePlanScreen extends StatelessWidget {
     );
   }
 
+  // --- Top Header Widget ---
+  Widget _buildHeader(BuildContext context, CreatePlanViewModel viewModel) {
+    if (title == 'Monthly Journey Plan') {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF17193F), Color(0xFF555ABC)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Row(
+          children: [
+            InkWell(
+              onTap: () => _handleBackNavigation(context, viewModel),
+              child: const Icon(
+                Icons.chevron_left_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Text(
+                    'Monthly Journey Plan',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  SizedBox(height: 1),
+                  Text(
+                    'Manage travel and tour plans',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => _showPlanTypeBottomSheet(context, viewModel),
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text(
+                'Create Plan',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEFF6FF),
+                foregroundColor: const Color(0xFF555ABC),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return AppHeaderBar(
+      title: title ?? 'Visit',
+      onBackPressed: () => _handleBackNavigation(context, viewModel),
+      trailing: SizedBox(
+        height: 36,
+        child: ElevatedButton(
+          onPressed: () => _showPlanTypeBottomSheet(context, viewModel),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: priColor,
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          child: const Text(
+            '＋ Create Plan',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ),
+    );
+  }
+
   // --- 1. MY PLAN – TAB-BASED LISTING SCREEN ---
   Widget _buildListScreen(BuildContext context, CreatePlanViewModel viewModel) {
     final filters = ['All', 'Pending', 'Approved', 'Rejected'];
 
     return Column(
       children: [
-        // Header matching Add Outlet screen header design
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          constraints: const BoxConstraints(minHeight: 60),
-          decoration: BoxDecoration(
-            color: priColor,
-            borderRadius: const BorderRadius.only(
-              bottomLeft: Radius.circular(18),
-              bottomRight: Radius.circular(18),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: priColor.withValues(alpha: 0.18),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                icon: const Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                onPressed: () => _handleBackNavigation(context, viewModel),
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text(
-                  'Visit',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 36,
-                child: ElevatedButton(
-                  onPressed: () => _showPlanTypeBottomSheet(context, viewModel),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: priColor,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    '＋ Create Plan',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        // Header matching original Monthly Journey Plan design when titled "Monthly Journey Plan"
+        _buildHeader(context, viewModel),
 
         // Main List Content
         Expanded(
@@ -195,12 +232,7 @@ class CreatePlanScreen extends StatelessWidget {
               // Plan Cards List
               Obx(() {
                 if (viewModel.isLoading.value && viewModel.apiVisitPlans.isEmpty && viewModel.plans.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: CircularProgressIndicator(color: priColor),
-                    ),
-                  );
+                  return const PlanCardSkeletonList();
                 }
 
                 if (viewModel.apiVisitPlans.isNotEmpty) {
@@ -287,6 +319,7 @@ class CreatePlanScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Row 1: Ref & Status
@@ -380,87 +413,45 @@ class CreatePlanScreen extends StatelessWidget {
   Widget _buildCreateScreen(BuildContext context, CreatePlanViewModel viewModel) {
     return Column(
       children: [
-        // Header matching Add Outlet screen header design
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          constraints: const BoxConstraints(minHeight: 60),
-          decoration: BoxDecoration(
-            color: priColor,
-            borderRadius: const BorderRadius.only(
-              bottomLeft: Radius.circular(18),
-              bottomRight: Radius.circular(18),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: priColor.withValues(alpha: 0.18),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                icon: const Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  color: Colors.white,
-                  size: 20,
+        // Standard AppHeaderBar matching app design
+        Obx(() {
+          final mode = viewModel.currentMode.value;
+          final displayMode = mode == 'Upcountry' ? 'OutStation' : mode;
+          return AppHeaderBar(
+            title: 'Create Plan ($displayMode)',
+            onBackPressed: () => _handleBackNavigation(context, viewModel),
+            trailing: GestureDetector(
+              onTap: () => _showPlanTypeBottomSheet(context, viewModel),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
                 ),
-                onPressed: () => _handleBackNavigation(context, viewModel),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Obx(() {
-                  final mode = viewModel.currentMode.value;
-                  return Text(
-                    'Create Plan ($mode)',
-                    style: const TextStyle(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      displayMode == 'Local' ? '🏙️ Local' : '🚚 OutStation',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
                       color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                      size: 16,
                     ),
-                  );
-                }),
+                  ],
+                ),
               ),
-              GestureDetector(
-                onTap: () => _showPlanTypeBottomSheet(context, viewModel),
-                child: Obx(() {
-                  final mode = viewModel.currentMode.value;
-                  return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          mode == 'Local' ? '🏙️ Local' : '🚚 Upcountry',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                      ],
-                    ),
-                  );
-                }),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        }),
 
         // Scrollable Form Content
         Expanded(
@@ -794,12 +785,7 @@ class CreatePlanScreen extends StatelessWidget {
               // Customer Cards / Empty State
               Obx(() {
                 if (viewModel.isCustomersLoading.value) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: CircularProgressIndicator(color: priColor),
-                    ),
-                  );
+                  return const CustomerCardSkeletonList();
                 }
 
                 if (viewModel.customersError.value.isNotEmpty) {
@@ -1036,19 +1022,21 @@ class CreatePlanScreen extends StatelessWidget {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               // Handle bar
               Center(
                 child: Container(
@@ -1133,7 +1121,7 @@ class CreatePlanScreen extends StatelessWidget {
                               ),
                               SizedBox(height: 2),
                               Text(
-                                'Daily visit plan for local beats & market routes',
+                                'Daily visit reports for local beats & market routes',
                                 style: TextStyle(fontSize: 12, color: mutColor),
                               ),
                             ],
@@ -1214,10 +1202,12 @@ class CreatePlanScreen extends StatelessWidget {
               const SizedBox(height: 10),
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
-  }
+  },
+);
+}
 
 
 
@@ -1332,6 +1322,7 @@ class CreatePlanScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Row 1: Ref & Status
@@ -1479,64 +1470,24 @@ class CreatePlanScreen extends StatelessWidget {
 
       return Column(
         children: [
-          // Header matching Add Outlet screen header design
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            constraints: const BoxConstraints(minHeight: 60),
-            decoration: BoxDecoration(
-              color: priColor,
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(18),
-                bottomRight: Radius.circular(18),
+          // AppHeaderBar matching standard app header design
+          AppHeaderBar(
+            title: plan.ref,
+            onBackPressed: () => _handleBackNavigation(context, viewModel),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: statusBg,
+                borderRadius: BorderRadius.circular(99),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: priColor.withValues(alpha: 0.18),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
+              child: Text(
+                plan.status,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: statusTextColor,
                 ),
-              ],
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  onPressed: () => _handleBackNavigation(context, viewModel),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    plan.ref,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: statusBg,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    plan.status,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: statusTextColor,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
 
@@ -1741,67 +1692,27 @@ class CreatePlanScreen extends StatelessWidget {
 
     return Column(
       children: [
-        // Header matching Add Outlet screen header design
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          constraints: const BoxConstraints(minHeight: 60),
-          decoration: BoxDecoration(
-            color: priColor,
-            borderRadius: const BorderRadius.only(
-              bottomLeft: Radius.circular(18),
-              bottomRight: Radius.circular(18),
+        // Standard AppHeaderBar matching app design
+        AppHeaderBar(
+          title: plan.displayId,
+          onBackPressed: () {
+            viewModel.selectedApiPlan.value = null;
+            _handleBackNavigation(context, viewModel);
+          },
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: statusBg,
+              borderRadius: BorderRadius.circular(99),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: priColor.withValues(alpha: 0.18),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
+            child: Text(
+              status,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.bold,
+                color: statusTextColor,
               ),
-            ],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                icon: const Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                onPressed: () {
-                  viewModel.selectedApiPlan.value = null;
-                  _handleBackNavigation(context, viewModel);
-                },
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  plan.displayId, // e.g. PLN-C006
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  status,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: statusTextColor,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
 
@@ -2145,6 +2056,99 @@ class CreatePlanScreen extends StatelessWidget {
           fontWeight: FontWeight.bold,
           color: fg,
         ),
+      ),
+    );
+  }
+}
+
+class PlanCardSkeletonList extends StatelessWidget {
+  const PlanCardSkeletonList({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: Column(
+        children: List.generate(4, (index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFDCDBEA)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: const [
+                    SkeletonBox(width: 90, height: 16),
+                    SkeletonBox(width: 65, height: 20, borderRadius: 99),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: const [
+                    SkeletonBox(width: 90, height: 12),
+                    SizedBox(width: 12),
+                    SkeletonBox(width: 110, height: 12),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: const [
+                    SkeletonBox(width: 60, height: 18, borderRadius: 6),
+                    SkeletonBox(width: 80, height: 12),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
+  }
+}
+
+class CustomerCardSkeletonList extends StatelessWidget {
+  const CustomerCardSkeletonList({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: Column(
+        children: List.generate(5, (index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFDCDBEA)),
+            ),
+            child: Row(
+              children: [
+                const SkeletonBox(width: 20, height: 20, borderRadius: 4),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      SkeletonBox(width: 160, height: 14),
+                      SizedBox(height: 6),
+                      SkeletonBox(width: 100, height: 12),
+                      SizedBox(height: 6),
+                      SkeletonBox(width: 130, height: 10),
+                    ],
+                  ),
+                ),
+                const SkeletonBox(width: 55, height: 20, borderRadius: 6),
+              ],
+            ),
+          );
+        }),
       ),
     );
   }

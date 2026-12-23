@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../core/utils/app_haptics.dart';
 import '../../data/datasource/remote/visit_plans_api_service.dart';
 import '../../data/models/my_geographies_response.dart';
 import '../../data/models/visit_plan_customers_response.dart';
@@ -496,6 +497,8 @@ class CreatePlanViewModel extends GetxController {
       selectedCustomerUuids.clear();
       await fetchVisitPlansFromApi();
       go('list');
+
+      AppHaptics.success();
 
       Get.snackbar(
         'Success',

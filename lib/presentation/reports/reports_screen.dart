@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/app_shimmer.dart';
 import 'reports_viewmodel.dart';
 import '../../data/models/reports_models.dart';
 
@@ -36,9 +37,7 @@ class ReportsScreen extends StatelessWidget {
             Expanded(
               child: Obx(() {
                 if (viewModel.isLoading.value) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: primaryBlue),
-                  );
+                  return const ReportsSummarySkeleton();
                 }
 
                 if (viewModel.errorMessage.value.isNotEmpty) {
@@ -906,6 +905,47 @@ class ReportsScreen extends StatelessWidget {
     final otherNumbers = str.substring(0, str.length - 3);
     final formattedOther = otherNumbers.replaceAllRegExp(RegExp(r'\B(?=(\d{2})+(?!\d))'), ',');
     return '$formattedOther,$lastThree';
+  }
+}
+
+class ReportsSummarySkeleton extends StatelessWidget {
+  const ReportsSummarySkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Row(
+              children: const [
+                Expanded(child: SkeletonBox(height: 90, borderRadius: 16)),
+                SizedBox(width: 10),
+                Expanded(child: SkeletonBox(height: 90, borderRadius: 16)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE6E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  SkeletonBox(width: 140, height: 16),
+                  SizedBox(height: 12),
+                  SkeletonBox(height: 120, borderRadius: 12),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'home_viewmodel.dart';
 import 'tabs/home_tab_content.dart';
+import 'widgets/attendance_loader_overlay.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -17,16 +18,23 @@ class HomeScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 1. Header Section matching My Profile header design
-            _buildHeader(viewModel),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                // 1. Header Section matching My Profile header design
+                _buildHeader(viewModel),
 
-            // 2. Main Content Area
-            const Expanded(child: HomeTabContent()),
-          ],
-        ),
+                // 2. Main Content Area
+                const Expanded(child: HomeTabContent()),
+              ],
+            ),
+          ),
+
+          // 3. Attendance Location + Image Loader Overlay
+          AttendanceLoaderOverlay(viewModel: viewModel),
+        ],
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/app_shimmer.dart';
 import '../../data/models/expense_models.dart';
 import 'expense_claim_viewmodel.dart';
 
@@ -66,9 +67,7 @@ class ExpenseClaimScreen extends StatelessWidget {
                     Expanded(
                       child: Obx(() {
                         if (viewModel.isLoading.value) {
-                          return const Center(
-                            child: CircularProgressIndicator(color: primaryBlue),
-                          );
+                          return const ExpenseClaimSkeletonList();
                         }
 
                         if (viewModel.isError.value && viewModel.claims.isEmpty) {
@@ -1584,5 +1583,51 @@ class ExpenseClaimScreen extends StatelessWidget {
       default:
         return Icons.info_outline_rounded;
     }
+  }
+}
+
+class ExpenseClaimSkeletonList extends StatelessWidget {
+  const ExpenseClaimSkeletonList({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: ListView.builder(
+        padding: const EdgeInsets.all(14),
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 5,
+        itemBuilder: (context, index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE6E8F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: const [
+                    SkeletonBox(width: 120, height: 16),
+                    SkeletonBox(width: 70, height: 20, borderRadius: 50),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: const [
+                    SkeletonBox(width: 100, height: 12),
+                    SkeletonBox(width: 80, height: 16),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 }

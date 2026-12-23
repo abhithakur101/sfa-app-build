@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/utils/app_haptics.dart';
+import '../../../core/utils/hero_tags.dart';
+import '../../../core/widgets/app_hero.dart';
+import '../../../core/widgets/app_scale_button.dart';
 import '../../../domain/entities/outlet.dart';
 import '../../../routes/route_names.dart';
 
@@ -93,18 +97,21 @@ class _TicketCardState extends State<TicketCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Store Avatar Icon (36x36, radius 10)
-                Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: softBg,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.storefront_outlined,
-                    color: brandColor,
-                    size: 20,
+                AppHero(
+                  tag: HeroTags.outletAvatar(outlet.id ?? ''),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: softBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.storefront_outlined,
+                      color: brandColor,
+                      size: 20,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -115,18 +122,21 @@ class _TicketCardState extends State<TicketCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Customer Name
-                      Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: name == 'Not Available' ? 12.5 : 14.5,
-                          fontWeight: name == 'Not Available'
-                              ? FontWeight.w500
-                              : FontWeight.w600,
-                          color: name == 'Not Available' ? pinColor : inkColor,
-                          height: 1.2,
+                      AppHero(
+                        tag: HeroTags.outletName(outlet.id ?? ''),
+                        child: Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: name == 'Not Available' ? 12.5 : 14.5,
+                            fontWeight: name == 'Not Available'
+                                ? FontWeight.w500
+                                : FontWeight.w600,
+                            color: name == 'Not Available' ? pinColor : inkColor,
+                            height: 1.2,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 3),
 
@@ -212,14 +222,14 @@ class _TicketCardState extends State<TicketCard> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // View More / View Less Button (Restored original 32px height)
-                  InkWell(
+                  // View More / View Less Button
+                  AppScaleButton(
+                    hapticType: HapticType.selection,
                     onTap: () {
                       setState(() {
                         _isExpanded = !_isExpanded;
                       });
                     },
-                    borderRadius: BorderRadius.circular(10),
                     child: Container(
                       height: 32,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -252,10 +262,10 @@ class _TicketCardState extends State<TicketCard> {
                     ),
                   ),
 
-                  // Start Visit / Already Visited Button (Restored original 32px height)
-                  InkWell(
+                  // Start Visit / Already Visited Button
+                  AppScaleButton(
+                    hapticType: HapticType.medium,
                     onTap: _onStartVisit,
-                    borderRadius: BorderRadius.circular(10),
                     child: Container(
                       height: 32,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
