@@ -1,9 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:geolocator/geolocator.dart';
-import 'dart:ui' as ui;
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
@@ -448,6 +446,11 @@ class HomeViewModel extends GetxController {
   }
 
   Future<void> performAttendance(String imagePath, bool isCheckIn) async {
+    if (isAttendanceLoading.value) {
+      debugPrint('[HomeViewModel] Attendance operation already in progress. Ignoring duplicate trigger.');
+      return;
+    }
+
     isAttendanceLoading.value = true;
     loaderErrorMessage.value = '';
     loaderStepText.value = 'Fetching your location...';
@@ -463,6 +466,7 @@ class HomeViewModel extends GetxController {
     }
 
     loaderState.value = AttendanceLoaderState.loading;
+    String? createdTempPath;
 
     try {
       // 1. Get Location
@@ -484,7 +488,7 @@ class HomeViewModel extends GetxController {
         ),
       );
 
-      // 2. Prepare Selfie - Resize and Compress
+      // 2. Prepare Selfie - Resize, Compress, and Detailed Size Diagnostics
       loaderStepText.value = 'Verifying your location...';
 
       final File imageFile = File(imagePath);
@@ -493,6 +497,11 @@ class HomeViewModel extends GetxController {
       }
 
       final Uint8List originalBytes = await imageFile.readAsBytes();
+      final double originalSizeMB = originalBytes.length / (1024 * 1024);
+
+      img.Image? decodedOriginal = img.decodeImage(originalBytes);
+      final int origWidth = decodedOriginal?.width ?? 0;
+      final int origHeight = decodedOriginal?.height ?? 0;
 
       // Perform Compression and Resizing
       final Uint8List? compressedBytes = await compute(_compressImageInIsolate, originalBytes);
@@ -500,10 +509,29 @@ class HomeViewModel extends GetxController {
         throw Exception("Failed to process captured image.");
       }
 
+      final double compressedSizeMB = compressedBytes.length / (1024 * 1024);
+      img.Image? decodedCompressed = img.decodeImage(compressedBytes);
+      final int compWidth = decodedCompressed?.width ?? 0;
+      final int compHeight = decodedCompressed?.height ?? 0;
+      final double savedPercent = originalBytes.length > 0
+          ? ((originalBytes.length - compressedBytes.length) / originalBytes.length) * 100
+          : 0;
+
+      if (kDebugMode) {
+        final buffer = StringBuffer();
+        buffer.writeln("\n========== PROFILE / SELFIE IMAGE OPTIMIZATION REPORT ==========");
+        buffer.writeln("Original Image Size    : ${originalSizeMB.toStringAsFixed(2)} MB (${(originalBytes.length / 1024).toStringAsFixed(1)} KB)");
+        buffer.writeln("Original Dimensions    : ${origWidth}x${origHeight} px");
+        buffer.writeln("Compressed Image Size  : ${compressedSizeMB.toStringAsFixed(2)} MB (${(compressedBytes.length / 1024).toStringAsFixed(1)} KB)");
+        buffer.writeln("Compressed Dimensions  : ${compWidth}x${compHeight} px");
+        buffer.writeln("Storage/Network Saved  : ${savedPercent.toStringAsFixed(1)}%");
+        buffer.writeln("=================================================================\n");
+        debugPrint(buffer.toString());
+      }
+
       final tempDir = await getTemporaryDirectory();
-      final targetPath =
-          '${tempDir.path}/selfie_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final compressedFile = File(targetPath);
+      createdTempPath = '${tempDir.path}/selfie_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final compressedFile = File(createdTempPath);
       await compressedFile.writeAsBytes(compressedBytes);
 
       // 3. Create Request with standardized data
@@ -513,7 +541,7 @@ class HomeViewModel extends GetxController {
       final capturedAt = "${now.toIso8601String().split('.').first}.000Z";
 
       final request = AttendanceRequest(
-        selfie: targetPath,
+        selfie: createdTempPath,
         latitude: double.parse(position.latitude.toStringAsFixed(6)),
         longitude: double.parse(position.longitude.toStringAsFixed(6)),
         accuracyMeters: position.accuracy,
@@ -562,6 +590,29 @@ class HomeViewModel extends GetxController {
       loaderState.value = AttendanceLoaderState.failure;
       await Future.delayed(const Duration(milliseconds: 2500));
     } finally {
+      // 5. Cleanup temporary selfie files
+      if (createdTempPath != null) {
+        try {
+          final fileToDelete = File(createdTempPath);
+          if (await fileToDelete.exists()) {
+            await fileToDelete.delete();
+            if (kDebugMode) {
+              debugPrint("[HomeViewModel] Cleaned up temp compressed selfie file: $createdTempPath");
+            }
+          }
+        } catch (cleanupErr) {
+          if (kDebugMode) {
+            debugPrint("[HomeViewModel] Temp file cleanup warning: $cleanupErr");
+          }
+        }
+      }
+      try {
+        final origFile = File(imagePath);
+        if (await origFile.exists() && origFile.path.contains('cache')) {
+          await origFile.delete();
+        }
+      } catch (_) {}
+
       loaderState.value = AttendanceLoaderState.hidden;
       isAttendanceLoading.value = false;
     }

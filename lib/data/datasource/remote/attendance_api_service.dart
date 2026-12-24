@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '../../../config/api_config.dart';
@@ -15,9 +16,13 @@ import '../../models/regularization_status_response.dart';
 
 class AttendanceApiService {
   String get baseUrl => ApiConfig.baseUrl;
+
   late final Dio _dio = Dio(
     BaseOptions(
       baseUrl: baseUrl,
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 15),
       headers: {"Accept": "application/json"},
       validateStatus: (status) => status != null,
     ),
@@ -254,9 +259,9 @@ class AttendanceApiService {
     }
 
     final completeUrl = "$baseUrl$endpoint?date=$date";
-    final maskedToken = token.length > 10
-        ? "Bearer ${token.substring(0, 6)}...***"
-        : "Bearer ***MASKED***";
+    final maskedToken = token.length > 12
+        ? "Bearer ${token.substring(0, 6)}...***[MASKED]"
+        : "Bearer ***[MASKED]";
     final headers = {
       "Accept": "application/json",
       "Authorization": maskedToken,
@@ -397,35 +402,139 @@ class AttendanceApiService {
     String endpoint,
     AttendanceRequest request,
   ) async {
+    final startTime = DateTime.now();
+    final apiName = endpoint.contains("check-in")
+        ? "Mark Attendance"
+        : endpoint.contains("check-out")
+            ? "End Day"
+            : "Attendance Action";
+
     final token = SharedPrefsManager.getToken();
     if (token == null || token.isEmpty) {
       throw Exception("Authentication token not found. Please login again.");
     }
 
-    final formData = FormData.fromMap({
-      "selfie": await MultipartFile.fromFile(
-        request.selfie,
-        filename: "selfie.jpg",
-        contentType: DioMediaType('image', 'jpeg'),
-      ),
+    final fullUrl = "$baseUrl$endpoint";
+    final maskedToken = token.length > 12
+        ? "Bearer ${token.substring(0, 6)}...***[MASKED]"
+        : "Bearer ***[MASKED]";
+
+    final requestHeaders = {
+      "Accept": "application/json",
+      "Authorization": maskedToken,
+    };
+
+    final payloadMap = {
+      "selfie": request.selfie.split(Platform.pathSeparator).last,
       "latitude": request.latitude,
       "longitude": request.longitude,
       "accuracyMeters": request.accuracyMeters.round(),
       "capturedAt": request.capturedAt,
-    });
+    };
 
+    if (kDebugMode) {
+      final buffer = StringBuffer();
+      buffer.writeln("\n========== ATTENDANCE API REQUEST ==========");
+      buffer.writeln("API: $apiName");
+      buffer.writeln("Method: POST");
+      buffer.writeln("URL: $fullUrl");
+      buffer.writeln("Headers: ${jsonEncode(requestHeaders)}");
+      buffer.writeln("Request Body: ${jsonEncode(payloadMap)}");
+      buffer.writeln("Request Time: ${startTime.toIso8601String()}");
+      buffer.writeln("=============================================\n");
+      debugPrint(buffer.toString());
+    }
+
+    FormData formData;
     try {
-      final response = await _dio.post(
+      formData = FormData.fromMap({
+        "selfie": await MultipartFile.fromFile(
+          request.selfie,
+          filename: "selfie.jpg",
+          contentType: DioMediaType('image', 'jpeg'),
+        ),
+        "latitude": request.latitude,
+        "longitude": request.longitude,
+        "accuracyMeters": request.accuracyMeters.round(),
+        "capturedAt": request.capturedAt,
+      });
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint("!!! ATTENDANCE REQUEST ERROR PREPARING FORM DATA: $e");
+      }
+      throw Exception("Failed to prepare selfie upload payload: $e");
+    }
+
+    Response? response;
+    try {
+      response = await _dio.post(
         endpoint,
         data: formData,
         options: Options(headers: {"Authorization": "Bearer $token"}),
       );
 
+      final endTime = DateTime.now();
+      final executionTimeMs = endTime.difference(startTime).inMilliseconds;
+
+      if (kDebugMode) {
+        final buffer = StringBuffer();
+        buffer.writeln("\n========== ATTENDANCE API RESPONSE ==========");
+        buffer.writeln("Status Code: ${response.statusCode}");
+        buffer.writeln("Response Body: ${response.data}");
+        buffer.writeln("Response Time: $executionTimeMs ms");
+        buffer.writeln("=============================================\n");
+        debugPrint(buffer.toString());
+      }
+
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw Exception(
+          "Session expired or unauthorized (HTTP ${response.statusCode}). Please log out and log in again to renew your session.",
+        );
+      }
+
       return _handleResponse(response);
-    } catch (e) {
+    } on DioException catch (e) {
+      final endTime = DateTime.now();
+      final executionTimeMs = endTime.difference(startTime).inMilliseconds;
+
+      if (kDebugMode) {
+        final buffer = StringBuffer();
+        buffer.writeln("\n========== ATTENDANCE API ERROR ==========");
+        buffer.writeln("API: $apiName");
+        buffer.writeln("DioException Type: ${e.type}");
+        buffer.writeln("Execution Time: $executionTimeMs ms");
+        buffer.writeln("Error Message: ${e.message}");
+        buffer.writeln("Status Code: ${e.response?.statusCode}");
+        buffer.writeln("Server Response Body: ${e.response?.data}");
+        buffer.writeln("Stack Trace:\n${e.stackTrace}");
+        buffer.writeln("===========================================\n");
+        debugPrint(buffer.toString());
+      }
+
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.sendTimeout) {
+        throw Exception("Network request timed out. Please check your connection and try again.");
+      } else if (e.type == DioExceptionType.connectionError) {
+        throw Exception("Network connection error. Please verify your internet connectivity.");
+      }
+      rethrow;
+    } catch (e, stack) {
+      final endTime = DateTime.now();
+      final executionTimeMs = endTime.difference(startTime).inMilliseconds;
+
+      if (kDebugMode && response == null) {
+        final buffer = StringBuffer();
+        buffer.writeln("\n========== ATTENDANCE API ERROR ==========");
+        buffer.writeln("API: $apiName");
+        buffer.writeln("Execution Time: $executionTimeMs ms");
+        buffer.writeln("Exception Details: $e");
+        buffer.writeln("Stack Trace:\n$stack");
+        buffer.writeln("===========================================\n");
+        debugPrint(buffer.toString());
+      }
       if (e is Exception) rethrow;
-      debugPrint("Dio Error: $e");
-      throw Exception("Failed to connect to server: $e");
+      throw Exception("Failed to complete attendance request: $e");
     }
   }
 

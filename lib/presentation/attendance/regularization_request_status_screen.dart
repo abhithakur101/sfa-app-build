@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/app_shimmer.dart';
 import 'regularization_request_status_viewmodel.dart';
 
 class RegularizationRequestStatusScreen extends StatelessWidget {
@@ -28,9 +29,7 @@ class RegularizationRequestStatusScreen extends StatelessWidget {
             Expanded(
               child: Obx(() {
                 if (viewModel.isLoading.value) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: primaryBlue),
-                  );
+                  return const RegularizationRequestStatusSkeleton();
                 }
 
                 if (viewModel.errorMessage.value.isNotEmpty) {
@@ -242,6 +241,70 @@ class RegularizationRequestStatusScreen extends StatelessWidget {
             'Done',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class RegularizationRequestStatusSkeleton extends StatelessWidget {
+  const RegularizationRequestStatusSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(14),
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            // Header Icon Circle Skeleton
+            const SkeletonBox(
+              width: 64,
+              height: 64,
+              shape: CircleBorder(),
+            ),
+            const SizedBox(height: 12),
+            // Title text line
+            const SkeletonBox(width: 160, height: 20),
+            const SizedBox(height: 8),
+            // Subtitle text line
+            const SkeletonBox(width: 240, height: 13),
+            const SizedBox(height: 12),
+            // Status badge pill skeleton
+            const SkeletonBox(width: 90, height: 24, borderRadius: 99),
+            const SizedBox(height: 20),
+
+            // Details Card Container Skeleton
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE6E8F0)),
+              ),
+              child: Column(
+                children: List.generate(5, (index) {
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: const [
+                            SkeletonBox(width: 110, height: 14),
+                            SkeletonBox(width: 120, height: 14),
+                          ],
+                        ),
+                      ),
+                      if (index < 4) const Divider(height: 16, color: Color(0xFFEEF0F5)),
+                    ],
+                  );
+                }),
+              ),
+            ),
+          ],
         ),
       ),
     );

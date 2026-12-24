@@ -687,36 +687,77 @@ class AttendanceHistorySkeletonList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppShimmer(
-      child: ListView.builder(
+      child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         physics: const NeverScrollableScrollPhysics(),
         itemCount: 6,
+        separatorBuilder: (context, index) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: const Color(0xFFE6E8F0)),
+              borderRadius: BorderRadius.circular(16),
             ),
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: const [
-                    SkeletonBox(width: 120, height: 16),
-                    SkeletonBox(width: 70, height: 20, borderRadius: 50),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: const [
-                    Expanded(child: SkeletonBox(height: 36, borderRadius: 8)),
-                    SizedBox(width: 10),
-                    Expanded(child: SkeletonBox(height: 36, borderRadius: 8)),
-                  ],
+                const SkeletonBox(width: 52, height: 64, borderRadius: 12),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: const [
+                          SkeletonBox(width: 85, height: 22, borderRadius: 99),
+                          SkeletonBox(width: 18, height: 18, borderRadius: 99),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: const [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                SkeletonBox(width: 16, height: 16, borderRadius: 4),
+                                SizedBox(width: 6),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SkeletonBox(width: 30, height: 10),
+                                    SizedBox(height: 4),
+                                    SkeletonBox(width: 60, height: 13),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                SkeletonBox(width: 16, height: 16, borderRadius: 4),
+                                SizedBox(width: 6),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SkeletonBox(width: 30, height: 10),
+                                    SizedBox(height: 4),
+                                    SkeletonBox(width: 60, height: 13),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const SkeletonBox(width: 110, height: 22, borderRadius: 99),
+                    ],
+                  ),
                 ),
               ],
             ),

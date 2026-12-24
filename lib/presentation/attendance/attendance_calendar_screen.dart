@@ -220,12 +220,7 @@ class AttendanceCalendarScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: Obx(() {
                         if (viewModel.isHistoryLoading.value && viewModel.recentHistoryList.isEmpty) {
-                          return const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(16.0),
-                              child: CircularProgressIndicator(color: primaryBlue),
-                            ),
-                          );
+                          return const RecentHistorySkeletonList();
                         }
 
                         if (viewModel.recentHistoryList.isEmpty) {
@@ -288,23 +283,7 @@ class AttendanceCalendarScreen extends StatelessWidget {
         final dateHeaderStr = DateFormat('EEEE, dd MMM yyyy').format(selectedDate);
 
         if (viewModel.isDayStatusLoading.value) {
-          return SizedBox(
-            height: 90,
-            child: Center(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: primaryBlue),
-                  ),
-                  SizedBox(width: 10),
-                  Text('Fetching day details...', style: TextStyle(color: secondaryTextColor, fontSize: 13)),
-                ],
-              ),
-            ),
-          );
+          return const SelectedDayStatusSkeletonContent();
         }
 
         final dayData = viewModel.selectedDayStatus.value;
@@ -1249,6 +1228,170 @@ class AttendanceCalendarSkeleton extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class SelectedDayStatusSkeletonContent extends StatelessWidget {
+  const SelectedDayStatusSkeletonContent({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: const [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(width: 140, height: 16),
+                  SizedBox(height: 6),
+                  SkeletonBox(width: 100, height: 12),
+                ],
+              ),
+              SkeletonBox(width: 80, height: 24, borderRadius: 99),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(color: Color(0xFFEEF0F5), height: 1),
+          const SizedBox(height: 12),
+          Row(
+            children: const [
+              Expanded(
+                child: Row(
+                  children: [
+                    SkeletonBox(width: 16, height: 16, borderRadius: 4),
+                    SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonBox(width: 45, height: 10),
+                        SizedBox(height: 4),
+                        SkeletonBox(width: 65, height: 14),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Row(
+                  children: [
+                    SkeletonBox(width: 16, height: 16, borderRadius: 4),
+                    SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonBox(width: 45, height: 10),
+                        SizedBox(height: 4),
+                        SkeletonBox(width: 65, height: 14),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const SkeletonBox(width: double.infinity, height: 38, borderRadius: 10),
+        ],
+      ),
+    );
+  }
+}
+
+class RecentHistorySkeletonList extends StatelessWidget {
+  final int itemCount;
+  const RecentHistorySkeletonList({super.key, this.itemCount = 3});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: ListView.separated(
+        padding: EdgeInsets.zero,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: itemCount,
+        separatorBuilder: (context, index) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFE6E8F0)),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Left Calendar Badge Skeleton
+                const SkeletonBox(width: 52, height: 64, borderRadius: 12),
+                const SizedBox(width: 12),
+                // Card Main Body Skeleton
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Status Pill & Chevron row
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: const [
+                          SkeletonBox(width: 85, height: 22, borderRadius: 99),
+                          SkeletonBox(width: 18, height: 18, borderRadius: 99),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      // Times Row: In & Out blocks
+                      Row(
+                        children: const [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                SkeletonBox(width: 16, height: 16, borderRadius: 4),
+                                SizedBox(width: 6),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SkeletonBox(width: 30, height: 10),
+                                    SizedBox(height: 4),
+                                    SkeletonBox(width: 60, height: 13),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                SkeletonBox(width: 16, height: 16, borderRadius: 4),
+                                SizedBox(width: 6),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SkeletonBox(width: 30, height: 10),
+                                    SizedBox(height: 4),
+                                    SkeletonBox(width: 60, height: 13),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      // Worked duration pill skeleton
+                      const SkeletonBox(width: 110, height: 22, borderRadius: 99),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
