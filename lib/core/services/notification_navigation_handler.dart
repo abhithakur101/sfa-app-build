@@ -108,7 +108,9 @@ class NotificationNavigationHandler {
       case RoutesName.event_planner_view:
       case '/event_planner':
       case '/event':
-        return RoutesName.event_planner_view;
+      case '/meeting':
+      case RoutesName.meeting_activities_view:
+        return RoutesName.meeting_activities_view;
 
       case RoutesName.create_event_view:
       case '/create_event':
@@ -187,7 +189,9 @@ class NotificationNavigationHandler {
 
       case 'event':
       case 'event_planner':
-        return RoutesName.event_planner_view;
+      case 'meeting':
+      case 'meeting_activity':
+        return RoutesName.meeting_activities_view;
 
       case 'order':
       case 'orders':

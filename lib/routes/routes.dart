@@ -1,4 +1,7 @@
 import 'package:get/get.dart';
+import 'package:flutter_practice_sr_level/presentation/meetings/meeting_activity_list_screen.dart';
+import 'package:flutter_practice_sr_level/presentation/meetings/create_meeting_activity_screen.dart';
+import 'package:flutter_practice_sr_level/presentation/meetings/meeting_activity_viewmodel.dart';
 import 'package:flutter_practice_sr_level/data/datasource/remote/attendance_api_service.dart';
 import 'package:flutter_practice_sr_level/data/repositories/attendance_repository_impl.dart';
 import 'package:flutter_practice_sr_level/domain/repositories/attendance_repository.dart';
@@ -444,6 +447,22 @@ class AppRoutes {
       page: () => const CreateEventScreen(),
       binding: BindingsBuilder(() {
         Get.lazyPut(() => CreateEventViewModel());
+      }),
+    ),
+    GetPage(
+      name: RoutesName.meeting_activities_view,
+      page: () => const MeetingActivityListScreen(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => MeetingActivityViewModel());
+      }),
+    ),
+    GetPage(
+      name: RoutesName.create_meeting_activity_view,
+      page: () => const CreateMeetingActivityScreen(),
+      binding: BindingsBuilder(() {
+        if (!Get.isRegistered<MeetingActivityViewModel>()) {
+          Get.lazyPut(() => MeetingActivityViewModel());
+        }
       }),
     ),
     GetPage(

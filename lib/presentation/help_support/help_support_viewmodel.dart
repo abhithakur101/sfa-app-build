@@ -2,9 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 class HelpSupportViewModel extends GetxController {
-  final supportPhone = '+918349254726';
-  final supportEmail = 'support.demo@dhruve.com';
-  final supportWebsite = 'www.dhruve.AI.com';
+  final supportPhone = '+918889526567';
+  final supportEmail = 'support@microlence.com';
+  final supportWebsite = 'www.microlence.com';
 
   void callSupport() {
     // Implement call logic (e.g., url_launcher)

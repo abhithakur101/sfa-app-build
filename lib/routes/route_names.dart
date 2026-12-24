@@ -60,4 +60,8 @@ class RoutesName {
 
   // Mechanic Coupon Scanner Route
   static const String mechanic_coupon_scanner_view = '/mechanic-coupon-scanner';
+
+  // Meeting Activity Routes
+  static const String meeting_activities_view = '/meeting-activities';
+  static const String create_meeting_activity_view = '/create-meeting-activity';
 }

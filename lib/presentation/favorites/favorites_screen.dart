@@ -101,14 +101,14 @@ class FavoritesScreen extends StatelessWidget {
             _buildCategoryHeader('EVENTS & MEETINGS'),
             _buildGroupCard([
               _buildRowItem(
-                icon: Icons.groups_outlined,
-                title: 'Meeting or Exhibition',
+                icon: Icons.event_note_outlined,
+                title: 'Meeting & Execution',
                 gradient: const LinearGradient(
-                  colors: [Color(0xFFF59F00), Color(0xFFFFD24A)],
+                  colors: [Color(0xFF0284C7), Color(0xFF38BDF8)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                onTap: () => Get.toNamed(RoutesName.event_planner_view),
+                onTap: () => Get.toNamed(RoutesName.meeting_activities_view),
               ),
             ]),
 
