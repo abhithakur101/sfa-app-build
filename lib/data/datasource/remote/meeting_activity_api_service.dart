@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
@@ -33,27 +34,32 @@ class MeetingActivityApiService {
     final headers = await _getHeaders();
     final jsonBody = jsonEncode(request.toJson());
 
-    _log("CREATE_MEETING_REQ", "POST $uri\nPayload: $jsonBody");
+    _log("MEETING_API", "POST /api/v1/sfa/meeting-activities");
 
     try {
-      final response = await http.post(uri, headers: headers, body: jsonBody);
-      _log("CREATE_MEETING_RESP", "Status: ${response.statusCode}, Body: ${response.body}");
+      final response = await http
+          .post(uri, headers: headers, body: jsonBody)
+          .timeout(const Duration(seconds: 15));
+      _log("MEETING_API", "POST /meeting-activities Status: ${response.statusCode}");
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final decoded = jsonDecode(response.body);
         return MeetingActivityDetailResponse.fromJson(decoded);
       } else {
-        if (response.statusCode == 403) {
-          final userRoles = SharedPrefsManager.getRoles();
-          _log("MEETING_403_PERM_ERROR", "User Role: $userRoles, Permission MEETING_ACTIVITY_CREATE required");
-        }
-
         throw ApiException.fromResponse(
           response.statusCode,
           response.body,
           defaultTitle: 'Unable to Save Meeting',
         );
       }
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        title: 'Request Timeout',
+        message: 'The server took too long to respond. Please check your connection and try again.',
+        errors: const [],
+        rawBody: '',
+      );
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
@@ -83,27 +89,32 @@ class MeetingActivityApiService {
         .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
 
     final headers = await _getHeaders();
-    _log("GET_MEETINGS_REQ", "GET $uri");
+    _log("MEETING_API", "GET /api/v1/sfa/meeting-activities (page=$page)");
 
     try {
-      final response = await http.get(uri, headers: headers);
-      _log("GET_MEETINGS_RESP", "Status: ${response.statusCode}, Body: ${response.body}");
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+      _log("MEETING_API", "GET /meeting-activities Status: ${response.statusCode}");
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         return MeetingActivityListResponse.fromJson(decoded);
       } else {
-        if (response.statusCode == 403) {
-          final userRoles = SharedPrefsManager.getRoles();
-          _log("MEETING_403_PERM_ERROR", "User Role: $userRoles, Permission MEETING_ACTIVITY_VIEW required");
-        }
-
         throw ApiException.fromResponse(
           response.statusCode,
           response.body,
           defaultTitle: 'Failed to load Meetings',
         );
       }
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        title: 'Request Timeout',
+        message: 'The server took too long to respond. Please check your connection and try again.',
+        errors: const [],
+        rawBody: '',
+      );
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
@@ -122,11 +133,13 @@ class MeetingActivityApiService {
     final uri = Uri.parse("$baseUrl/api/v1/sfa/meeting-activities/$id");
     final headers = await _getHeaders();
 
-    _log("GET_MEETING_DETAIL_REQ", "GET $uri");
+    _log("MEETING_API", "GET /api/v1/sfa/meeting-activities/$id");
 
     try {
-      final response = await http.get(uri, headers: headers);
-      _log("GET_MEETING_DETAIL_RESP", "Status: ${response.statusCode}, Body: ${response.body}");
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+      _log("MEETING_API", "GET /meeting-activities/$id Status: ${response.statusCode}");
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
@@ -141,10 +154,6 @@ class MeetingActivityApiService {
             rawBody: response.body,
           );
         }
-        if (response.statusCode == 403) {
-          final userRoles = SharedPrefsManager.getRoles();
-          _log("MEETING_403_PERM_ERROR", "User Role: $userRoles, Permission MEETING_ACTIVITY_VIEW required");
-        }
 
         throw ApiException.fromResponse(
           response.statusCode,
@@ -152,6 +161,14 @@ class MeetingActivityApiService {
           defaultTitle: 'Failed to load Meeting Details',
         );
       }
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        title: 'Request Timeout',
+        message: 'The server took too long to respond. Please check your connection and try again.',
+        errors: const [],
+        rawBody: '',
+      );
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(

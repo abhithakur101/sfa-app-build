@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/app_shimmer.dart';
 import '../../data/models/daily_visit_report_models.dart';
 import 'visit_plans_viewmodel.dart';
@@ -188,51 +189,65 @@ class DailyVisitPlansScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              Obx(() => _buildFilterChip(
-                    'Week',
-                    viewModel.selectedFilterType.value == DateFilterType.week,
-                    () => viewModel.setFilterType(DateFilterType.week),
-                  )),
-              const SizedBox(width: 8),
-              Obx(() => _buildFilterChip(
-                    'Month',
-                    viewModel.selectedFilterType.value == DateFilterType.month,
-                    () => viewModel.setFilterType(DateFilterType.month),
-                  )),
-              const SizedBox(width: 8),
-              Obx(() => _buildFilterChip(
-                    'Custom Range',
-                    viewModel.selectedFilterType.value == DateFilterType.custom,
-                    () async {
-                      final picked = await showDateRangePicker(
-                        context: context,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime(2030),
-                        initialDateRange: DateTimeRange(
-                          start: viewModel.customFromDate.value ?? DateTime.now().subtract(const Duration(days: 7)),
-                          end: viewModel.customToDate.value ?? DateTime.now(),
-                        ),
-                      );
-                      if (picked != null) {
-                        viewModel.setFilterType(
-                          DateFilterType.custom,
-                          customFrom: picked.start,
-                          customTo: picked.end,
-                        );
-                      }
-                    },
-                  )),
+              Expanded(
+                child: Center(
+                  child: Obx(() => _buildFilterChip(
+                        'Week',
+                        viewModel.selectedFilterType.value == DateFilterType.week,
+                        () => viewModel.setFilterType(DateFilterType.week),
+                      )),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: Obx(() => _buildFilterChip(
+                        'Month',
+                        viewModel.selectedFilterType.value == DateFilterType.month,
+                        () => viewModel.setFilterType(DateFilterType.month),
+                      )),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: Obx(() => _buildFilterChip(
+                        'Custom Range',
+                        viewModel.selectedFilterType.value == DateFilterType.custom,
+                        () async {
+                          final picked = await showDateRangePicker(
+                            context: context,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2030),
+                            initialDateRange: DateTimeRange(
+                              start: viewModel.customFromDate.value ?? DateTime.now().subtract(const Duration(days: 7)),
+                              end: viewModel.customToDate.value ?? DateTime.now(),
+                            ),
+                          );
+                          if (picked != null) {
+                            viewModel.setFilterType(
+                              DateFilterType.custom,
+                              customFrom: picked.start,
+                              customTo: picked.end,
+                            );
+                          }
+                        },
+                      )),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Obx(() {
             if (viewModel.activeFromDateStr.value.isNotEmpty) {
+              final formattedFrom = DateTimeUtils.formatDisplayDate(viewModel.activeFromDateStr.value);
+              final formattedTo = DateTimeUtils.formatDisplayDate(viewModel.activeToDateStr.value);
               return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(Icons.calendar_today_rounded, size: 13, color: primaryBlue),
                   const SizedBox(width: 5),
                   Text(
-                    '${viewModel.activeFromDateStr.value}  to  ${viewModel.activeToDateStr.value}',
+                    '$formattedFrom  to  $formattedTo',
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
@@ -252,8 +267,9 @@ class DailyVisitPlansScreen extends StatelessWidget {
   Widget _buildFilterChip(String label, bool isSelected, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: isSelected ? primaryBlue : Colors.grey.shade100,
           borderRadius: BorderRadius.circular(12),
@@ -263,6 +279,9 @@ class DailyVisitPlansScreen extends StatelessWidget {
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: isSelected ? Colors.white : secondaryTextColor,
             fontSize: 11.5,
@@ -661,7 +680,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
                       const Icon(Icons.calendar_month_outlined, size: 16, color: primaryBlue),
                       const SizedBox(width: 6),
                       Text(
-                        day.date,
+                        DateTimeUtils.formatDisplayDate(day.date),
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -1027,7 +1046,7 @@ class DailyVisitPlansScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  customer.date,
+                  DateTimeUtils.formatDisplayDate(customer.date),
                   style: const TextStyle(fontSize: 11, color: secondaryTextColor),
                 ),
               ],
@@ -1102,44 +1121,28 @@ class DailyVisitPlansScreen extends StatelessWidget {
   // TAB 2: PERFORMANCE COMPARISON
   // ==========================================
   Widget _buildComparisonTab(BuildContext context, VisitPlansViewModel viewModel) {
-    return Obx(() {
-      if (viewModel.isLoadingComparison.value) {
-        return _buildComparisonTabSkeleton();
-      }
-
-      if (viewModel.comparisonError.value.isNotEmpty) {
-        return _buildErrorState(
-          viewModel.comparisonError.value,
-          () => viewModel.fetchComparisonData(),
-        );
-      }
-
-      final data = viewModel.comparisonData.value;
-      if (data == null) {
-        return _buildEmptyState('No Comparison Data', 'No comparison data found for the selected period.');
-      }
-
-      return ListView(
-        padding: const EdgeInsets.all(14),
-        physics: const BouncingScrollPhysics(),
-        children: [
-          // Mode Toggle & Anchor Date Selector
-          Row(
+    return Column(
+      children: [
+        // Mode Toggle & Anchor Date Selector (ALWAYS VISIBLE ABOVE CONDITIONAL RENDERING)
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
-                  _buildFilterChip(
-                    'Week vs Week',
-                    viewModel.compareMode.value == 'WEEK',
-                    () => viewModel.setCompareMode('WEEK'),
-                  ),
+                  Obx(() => _buildFilterChip(
+                        'Week vs Week',
+                        viewModel.compareMode.value == 'WEEK',
+                        () => viewModel.setCompareMode('WEEK'),
+                      )),
                   const SizedBox(width: 8),
-                  _buildFilterChip(
-                    'Month vs Month',
-                    viewModel.compareMode.value == 'MONTH',
-                    () => viewModel.setCompareMode('MONTH'),
-                  ),
+                  Obx(() => _buildFilterChip(
+                        'Month vs Month',
+                        viewModel.compareMode.value == 'MONTH',
+                        () => viewModel.setCompareMode('MONTH'),
+                      )),
                 ],
               ),
               IconButton(
@@ -1159,34 +1162,56 @@ class DailyVisitPlansScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+        ),
 
-          // Changes / Difference Cards Section
-          _buildSectionHeader('Period Performance Changes'),
-          const SizedBox(height: 8),
-          _buildChangesCard(data.changes),
+        // Conditional Body
+        Expanded(
+          child: Obx(() {
+            if (viewModel.isLoadingComparison.value) {
+              return _buildComparisonTabSkeleton();
+            }
 
-          const SizedBox(height: 20),
+            if (viewModel.comparisonError.value.isNotEmpty) {
+              return _buildErrorState(
+                viewModel.comparisonError.value,
+                () => viewModel.fetchComparisonData(),
+              );
+            }
 
-          // Side by side Comparison Section
-          _buildSectionHeader('Current vs Previous Period'),
-          const SizedBox(height: 8),
-          _buildComparisonSideBySide(data.currentPeriod, data.previousPeriod),
+            final data = viewModel.comparisonData.value;
+            if (data == null) {
+              return _buildEmptyState('No Comparison Data', 'No comparison data found for the selected period.');
+            }
 
-          const SizedBox(height: 20),
-        ],
-      );
-    });
+            return ListView(
+              padding: const EdgeInsets.all(14),
+              physics: const BouncingScrollPhysics(),
+              children: [
+                // Changes / Difference Cards Section
+                _buildSectionHeader('Period Performance Changes'),
+                const SizedBox(height: 8),
+                _buildChangesCard(data.changes),
+
+                const SizedBox(height: 20),
+
+                // Side by side Comparison Section
+                _buildSectionHeader('Current vs Previous Period'),
+                const SizedBox(height: 8),
+                _buildComparisonSideBySide(data),
+
+                const SizedBox(height: 20),
+              ],
+            );
+          }),
+        ),
+      ],
+    );
   }
 
   Widget _buildChangesCard(DailyVisitComparisonChanges changes) {
-    final absStr = changes.absoluteChange != null ? '${changes.absoluteChange}' : '-';
-    final pctStr = changes.percentageChange != null
-        ? '${changes.percentageChange!.toStringAsFixed(1)}%'
-        : '-';
-    final diffVal = changes.performanceDifference;
-    final diffStr = diffVal != null
-        ? '${diffVal >= 0 ? '+' : ''}${diffVal.toStringAsFixed(1)}%'
+    final perfDiff = changes.performancePoints;
+    final perfDiffStr = perfDiff != null
+        ? '${perfDiff >= 0 ? '+' : ''}${perfDiff.toStringAsFixed(1)}%'
         : 'N/A';
 
     return Container(
@@ -1203,13 +1228,54 @@ class DailyVisitPlansScreen extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(child: _buildMetricStatItem('Absolute Change', absStr, primaryBlue)),
-          Expanded(child: _buildMetricStatItem('Percentage Change', pctStr, const Color(0xFF059669))),
-          Expanded(child: _buildMetricStatItem('Perf Diff (% pts)', diffStr, const Color(0xFF7C3AED))),
+          Row(
+            children: [
+              Expanded(child: _buildMetricChangeItem('Planned', changes.planned, primaryBlue)),
+              Expanded(child: _buildMetricChangeItem('Completed', changes.completed, const Color(0xFF059669))),
+              Expanded(child: _buildMetricChangeItem('Missed', changes.missed, const Color(0xFFDC2626))),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _buildMetricChangeItem('Unplanned', changes.unplanned, const Color(0xFFD97706))),
+              Expanded(child: _buildMetricChangeItem('Actual Visited', changes.totalActualVisited, const Color(0xFF0284C7))),
+              Expanded(child: _buildMetricStatItem('Perf Diff (% pts)', perfDiffStr, const Color(0xFF7C3AED))),
+            ],
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMetricChangeItem(String label, ComparisonMetricChange change, Color color) {
+    final absStr = change.absolute != null ? '${change.absolute! >= 0 ? '+' : ''}${change.absolute}' : '-';
+    final pctStr = change.percent != null ? '(${change.percent! >= 0 ? '+' : ''}${change.percent!.toStringAsFixed(1)}%)' : '';
+
+    return Column(
+      children: [
+        Text(
+          '$absStr $pctStr'.trim(),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 10.5,
+            color: secondaryTextColor,
+          ),
+        ),
+      ],
     );
   }
 
@@ -1237,8 +1303,17 @@ class DailyVisitPlansScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildComparisonSideBySide(
-      DailyVisitTotals current, DailyVisitTotals previous) {
+  Widget _buildComparisonSideBySide(DailyVisitComparisonData data) {
+    final curPeriodStr = (data.currentPeriod.from.isNotEmpty && data.currentPeriod.to.isNotEmpty)
+        ? '${DateTimeUtils.formatDisplayDate(data.currentPeriod.from)} to ${DateTimeUtils.formatDisplayDate(data.currentPeriod.to)}'
+        : 'Current Period';
+    final prevPeriodStr = (data.previousPeriod.from.isNotEmpty && data.previousPeriod.to.isNotEmpty)
+        ? '${DateTimeUtils.formatDisplayDate(data.previousPeriod.from)} to ${DateTimeUtils.formatDisplayDate(data.previousPeriod.to)}'
+        : 'Previous Period';
+
+    final current = data.current;
+    final previous = data.previous;
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1247,37 +1322,64 @@ class DailyVisitPlansScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // Table Header
+          // Table Header displaying exact date ranges directly from API payload
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: const BoxDecoration(
               color: Color(0xFFF8FAFC),
               borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
             ),
-            child: Row(
-              children: const [
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    'Metric',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: primaryDarkBlue),
-                  ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: const [
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        'Metric',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: primaryDarkBlue),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        'Current',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: primaryBlue),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        'Previous',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: secondaryTextColor),
+                      ),
+                    ),
+                  ],
                 ),
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    'Current',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: primaryBlue),
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    'Previous',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: secondaryTextColor),
-                  ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Expanded(flex: 3, child: SizedBox()),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        curPeriodStr,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 10, color: primaryBlue, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        prevPeriodStr,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 10, color: secondaryTextColor),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

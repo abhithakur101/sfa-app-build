@@ -16,13 +16,11 @@ class ApiValidationErrorItem {
     final f = field?.trim();
 
     if (f != null && f.isNotEmpty) {
-      // Specific domain requirement mapping
       if ((f == 'toDate' || f == 'fromDate' || f == 'days') &&
           (msg.toLowerCase().contains('31 days') || msg.toLowerCase().contains('span at most'))) {
         return 'Plan duration must not exceed 31 days.';
       }
 
-      // Check if message already contains field name
       final lowerMsg = msg.toLowerCase();
       final lowerField = f.toLowerCase();
       if (!lowerMsg.contains(lowerField)) {
@@ -40,7 +38,6 @@ class ApiValidationErrorItem {
     if (fieldName == 'customerUuids') return 'Customers';
     if (fieldName == 'mobileNumber' || fieldName == 'mobile') return 'Mobile Number';
 
-    // Convert camelCase to Title Case
     final result = fieldName.replaceAllMapped(
       RegExp(r'([A-Z])'),
       (match) => ' ${match.group(1)}',
@@ -77,7 +74,7 @@ class ApiException implements Exception {
     String? defaultTitle,
   }) {
     String parsedTitle = defaultTitle ?? 'Unable to Process Request';
-    String parsedMessage = 'Please check the details below and try again.';
+    String parsedMessage = '';
     String? errorCode;
     List<ApiValidationErrorItem> errorItems = [];
 
@@ -90,16 +87,8 @@ class ApiException implements Exception {
         }
 
         if (json['message'] != null && json['message'].toString().trim().isNotEmpty) {
-          final serverMsg = json['message'].toString().trim();
-          if (errorCode == 'VALIDATION_ERROR' || serverMsg.toLowerCase().contains('validation failed')) {
-            if (defaultTitle != null && defaultTitle.isNotEmpty) {
-              parsedTitle = defaultTitle;
-            } else {
-              parsedTitle = 'Validation Error';
-            }
-          } else {
-            parsedTitle = serverMsg;
-          }
+          parsedMessage = json['message'].toString().trim();
+          parsedTitle = parsedMessage;
         }
 
         // Parse 'errors' field
@@ -133,21 +122,11 @@ class ApiException implements Exception {
       // Body not JSON
     }
 
-    // Default title tuning by status code / error code
-    if (errorCode == 'VALIDATION_ERROR' && (defaultTitle == null || defaultTitle.isEmpty)) {
-      parsedTitle = 'Unable to Create Plan';
-    } else if (statusCode == 409 && (defaultTitle == null || defaultTitle.isEmpty)) {
-      parsedTitle = 'Customer already exists';
-    }
-
-    // Fallbacks if no errors extracted
-    if (errorItems.isEmpty) {
-      if (statusCode == 409) {
-        errorItems.add(ApiValidationErrorItem(rawMessage: 'Mobile number or email is already registered'));
-      } else if (responseBody.isNotEmpty && !responseBody.trim().startsWith('{')) {
-        errorItems.add(ApiValidationErrorItem(rawMessage: responseBody.trim()));
+    if (parsedMessage.isEmpty) {
+      if (responseBody.isNotEmpty && !responseBody.trim().startsWith('{')) {
+        parsedMessage = responseBody.trim();
       } else {
-        errorItems.add(ApiValidationErrorItem(rawMessage: 'Request failed with status code $statusCode'));
+        parsedMessage = defaultTitle ?? 'Request failed with status code $statusCode';
       }
     }
 
@@ -161,6 +140,21 @@ class ApiException implements Exception {
     );
   }
 
+  /// Returns user-friendly server error message for UI display
+  String get displayServerMessage {
+    if (errors.isNotEmpty) {
+      final errDetails = errors.map((e) => e.displayMessage).join('; ');
+      if (message.isNotEmpty && message != errDetails) {
+        return '$message ($errDetails)';
+      }
+      return errDetails;
+    }
+    if (message.isNotEmpty) {
+      return message;
+    }
+    return title.isNotEmpty ? title : 'Request failed with status code $statusCode';
+  }
+
   @override
-  String toString() => '$title: ${errors.map((e) => e.displayMessage).join(', ')}';
+  String toString() => displayServerMessage;
 }

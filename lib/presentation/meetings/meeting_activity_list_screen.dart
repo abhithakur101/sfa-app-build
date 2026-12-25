@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/app_shimmer.dart';
 import '../../data/models/meeting_activity_models.dart';
 import '../../routes/route_names.dart';
@@ -267,7 +268,7 @@ class MeetingActivityListScreen extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          hasFilter ? 'Filter Date: $dateStr' : 'Filter Date: Last 30 Days (Default)',
+                          hasFilter ? 'Filter Date: ${DateTimeUtils.formatDisplayDate(viewModel.selectedDateFilter.value)}' : 'Filter Date: Last 30 Days (Default)',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: hasFilter ? FontWeight.bold : FontWeight.w500,
@@ -384,7 +385,7 @@ class MeetingActivityListScreen extends StatelessWidget {
                 ],
                 const Spacer(),
                 Text(
-                  item.meetingDate,
+                  DateTimeUtils.formatDisplayDate(item.meetingDate),
                   style: const TextStyle(fontSize: 11, color: secondaryTextColor),
                 ),
               ],

@@ -1,18 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../data/models/meeting_activity_models.dart';
 import 'meeting_activity_viewmodel.dart';
 
-class MeetingActivityDetailDialog extends StatelessWidget {
+class MeetingActivityDetailDialog extends StatefulWidget {
   final MeetingActivityItem initialItem;
 
   const MeetingActivityDetailDialog({super.key, required this.initialItem});
-
-  static const Color primaryBlue = Color(0xFF555ABC);
-  static const Color primaryDarkBlue = Color(0xFF17193F);
-  static const Color primaryLightBlue = Color(0xFFEFF6FF);
-  static const Color cardBorderColor = Color(0xFFE6E8F0);
-  static const Color secondaryTextColor = Color(0xFF5B6478);
 
   static void show(BuildContext context, MeetingActivityItem item) {
     showDialog(
@@ -22,14 +17,28 @@ class MeetingActivityDetailDialog extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final viewModel = Get.find<MeetingActivityViewModel>();
+  State<MeetingActivityDetailDialog> createState() => _MeetingActivityDetailDialogState();
+}
 
-    // Fetch detail by ID if available to ensure latest response
-    if (initialItem.id.isNotEmpty) {
-      viewModel.fetchMeetingDetail(initialItem.id);
+class _MeetingActivityDetailDialogState extends State<MeetingActivityDetailDialog> {
+  late final MeetingActivityViewModel viewModel;
+
+  static const Color primaryBlue = Color(0xFF555ABC);
+  static const Color primaryDarkBlue = Color(0xFF17193F);
+  static const Color cardBorderColor = Color(0xFFE6E8F0);
+  static const Color secondaryTextColor = Color(0xFF5B6478);
+
+  @override
+  void initState() {
+    super.initState();
+    viewModel = Get.find<MeetingActivityViewModel>();
+    if (widget.initialItem.id.isNotEmpty) {
+      viewModel.fetchMeetingDetail(widget.initialItem.id);
     }
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       backgroundColor: Colors.white,
@@ -84,7 +93,27 @@ class MeetingActivityDetailDialog extends StatelessWidget {
                   );
                 }
 
-                final item = viewModel.selectedDetail.value ?? initialItem;
+                if (viewModel.detailError.value.isNotEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline_rounded, color: Colors.red, size: 36),
+                        const SizedBox(height: 10),
+                        Text(
+                          viewModel.detailError.value,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.red, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                final item = viewModel.selectedDetail.value ?? widget.initialItem;
+                final formattedDate = DateTimeUtils.formatDisplayDate(item.meetingDate);
+                final formattedCreated = DateTimeUtils.formatDisplayDateTime(item.createdAt);
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
@@ -117,7 +146,7 @@ class MeetingActivityDetailDialog extends StatelessWidget {
                       _buildDetailRow(
                         icon: Icons.calendar_month_rounded,
                         label: 'Meeting Date',
-                        value: item.meetingDate.isNotEmpty ? item.meetingDate : 'Today',
+                        value: formattedDate.isNotEmpty ? formattedDate : 'Today',
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -182,10 +211,10 @@ class MeetingActivityDetailDialog extends StatelessWidget {
                         ),
                       ),
 
-                      if (item.createdAt != null && item.createdAt!.trim().isNotEmpty) ...[
+                      if (formattedCreated.isNotEmpty) ...[
                         const SizedBox(height: 16),
                         Text(
-                          'Created At: ${item.createdAt}',
+                          'Created At: $formattedCreated',
                           style: const TextStyle(
                             fontSize: 11,
                             color: secondaryTextColor,

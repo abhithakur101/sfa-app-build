@@ -2,20 +2,42 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'meeting_activity_viewmodel.dart';
 
-class CreateMeetingActivityScreen extends StatelessWidget {
+class CreateMeetingActivityScreen extends StatefulWidget {
   const CreateMeetingActivityScreen({super.key});
+
+  @override
+  State<CreateMeetingActivityScreen> createState() => _CreateMeetingActivityScreenState();
+}
+
+class _CreateMeetingActivityScreenState extends State<CreateMeetingActivityScreen> {
+  late final MeetingActivityViewModel viewModel;
+  late final TextEditingController subjectController;
+  late final TextEditingController descriptionController;
 
   static const Color primaryBlue = Color(0xFF555ABC);
   static const Color primaryDarkBlue = Color(0xFF17193F);
-  static const Color primaryLightBlue = Color(0xFFEFF6FF);
   static const Color cardBorderColor = Color(0xFFE6E8F0);
   static const Color secondaryTextColor = Color(0xFF5B6478);
   static const Color pageBgColor = Color(0xFFF4F3F9);
 
   @override
-  Widget build(BuildContext context) {
-    final viewModel = Get.find<MeetingActivityViewModel>();
+  void initState() {
+    super.initState();
+    viewModel = Get.find<MeetingActivityViewModel>();
+    viewModel.resetForm();
+    subjectController = TextEditingController();
+    descriptionController = TextEditingController();
+  }
 
+  @override
+  void dispose() {
+    subjectController.dispose();
+    descriptionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: pageBgColor,
       body: SafeArea(
@@ -122,6 +144,7 @@ class CreateMeetingActivityScreen extends StatelessWidget {
                                     Obx(() => _buildTimePickerBox(
                                           context: context,
                                           time: viewModel.startTime.value,
+                                          placeholder: 'Select Time',
                                           onTimePicked: (t) => viewModel.setStartTime(t),
                                         )),
                                   ],
@@ -137,6 +160,7 @@ class CreateMeetingActivityScreen extends StatelessWidget {
                                     Obx(() => _buildTimePickerBox(
                                           context: context,
                                           time: viewModel.endTime.value,
+                                          placeholder: 'Select Time',
                                           onTimePicked: (t) => viewModel.setEndTime(t),
                                         )),
                                   ],
@@ -185,6 +209,7 @@ class CreateMeetingActivityScreen extends StatelessWidget {
                           _buildFieldLabel('Subject', isRequired: true),
                           const SizedBox(height: 6),
                           TextField(
+                            controller: subjectController,
                             onChanged: (val) => viewModel.subject.value = val,
                             maxLength: 150,
                             decoration: InputDecoration(
@@ -211,6 +236,7 @@ class CreateMeetingActivityScreen extends StatelessWidget {
                           _buildFieldLabel('Remarks / Description', isRequired: false),
                           const SizedBox(height: 6),
                           TextField(
+                            controller: descriptionController,
                             onChanged: (val) => viewModel.description.value = val,
                             maxLength: 1000,
                             maxLines: 4,
@@ -273,7 +299,10 @@ class CreateMeetingActivityScreen extends StatelessWidget {
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () => Get.back(),
+                            onPressed: () {
+                              viewModel.resetForm();
+                              Get.back();
+                            },
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               side: const BorderSide(color: cardBorderColor),
@@ -352,7 +381,10 @@ class CreateMeetingActivityScreen extends StatelessWidget {
       child: Row(
         children: [
           InkWell(
-            onTap: () => Get.back(),
+            onTap: () {
+              viewModel.resetForm();
+              Get.back();
+            },
             child: const Icon(
               Icons.chevron_left_rounded,
               color: Colors.white,
@@ -411,18 +443,24 @@ class CreateMeetingActivityScreen extends StatelessWidget {
 
   Widget _buildTimePickerBox({
     required BuildContext context,
-    required TimeOfDay time,
+    required TimeOfDay? time,
+    required String placeholder,
     required ValueChanged<TimeOfDay> onTimePicked,
   }) {
-    final hour = time.hour.toString().padLeft(2, '0');
-    final minute = time.minute.toString().padLeft(2, '0');
-    final timeStr = '$hour:$minute';
+    final String timeStr;
+    if (time != null) {
+      final hour = time.hour.toString().padLeft(2, '0');
+      final minute = time.minute.toString().padLeft(2, '0');
+      timeStr = '$hour:$minute';
+    } else {
+      timeStr = placeholder;
+    }
 
     return GestureDetector(
       onTap: () async {
         final picked = await showTimePicker(
           context: context,
-          initialTime: time,
+          initialTime: time ?? TimeOfDay.now(),
           builder: (context, child) {
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
@@ -446,10 +484,10 @@ class CreateMeetingActivityScreen extends StatelessWidget {
           children: [
             Text(
               timeStr,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: primaryDarkBlue,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: time != null ? FontWeight.bold : FontWeight.w500,
+                color: time != null ? primaryDarkBlue : secondaryTextColor,
               ),
             ),
             const Icon(Icons.access_time_rounded, size: 18, color: primaryBlue),

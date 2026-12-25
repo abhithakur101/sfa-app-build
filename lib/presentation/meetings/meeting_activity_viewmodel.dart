@@ -1,11 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import '../../core/network/api_exception.dart';
-import '../../core/utils/shared_prefs_manager.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../data/datasource/remote/attendance_api_service.dart';
-
 import '../../data/models/meeting_activity_models.dart';
 import '../../data/repositories/meeting_activity_repository_impl.dart';
 import '../../domain/repositories/meeting_activity_repository.dart';
@@ -32,18 +30,18 @@ class MeetingActivityViewModel extends GetxController {
   final pageSize = 20;
   final listError = ''.obs;
 
-  // --- 2. Attendance Verification State ---
+  // --- 2. Attendance State ---
   final isCheckingAttendance = false.obs;
   final attendanceStatusStr = 'UNKNOWN'.obs;
   final checkInTimeStr = ''.obs;
   final checkInDateTime = Rxn<DateTime>();
-  final canCreateMeeting = false.obs;
+  final canCreateMeeting = true.obs; // Do not block locally unless checked out
   final attendanceWarningMessage = ''.obs;
 
   // --- 3. Create Meeting Form State ---
-  final todayDateStr = DateFormat('yyyy-MM-dd').format(DateTime.now()).obs;
-  late final Rx<TimeOfDay> startTime;
-  late final Rx<TimeOfDay> endTime;
+  final todayDateStr = DateTimeUtils.formatDisplayDate(DateTimeUtils.currentIstDateTime).obs;
+  final startTime = Rxn<TimeOfDay>(); // Empty by default
+  final endTime = Rx<TimeOfDay>(TimeOfDay.fromDateTime(DateTimeUtils.currentIstDateTime));
   final subject = ''.obs;
   final description = ''.obs;
   final selectedMode = 'OFFICE'.obs; // OFFICE, ONLINE, OTHER
@@ -58,30 +56,31 @@ class MeetingActivityViewModel extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    final now = DateTime.now();
-    final end = TimeOfDay(hour: now.hour, minute: now.minute);
-    final startDateTime = now.subtract(const Duration(minutes: 30));
-    final start = TimeOfDay(hour: startDateTime.hour, minute: startDateTime.minute);
-
-    startTime = start.obs;
-    endTime = end.obs;
-
+    resetForm();
     checkTodayAttendance();
     fetchMeetings(isRefresh: true);
   }
 
-  void resetFormTimes() {
-    final now = DateTime.now();
-    final end = TimeOfDay(hour: now.hour, minute: now.minute);
-    final startDateTime = now.subtract(const Duration(minutes: 30));
-    final start = TimeOfDay(hour: startDateTime.hour, minute: startDateTime.minute);
+  /// Resets all form fields to default states
+  void resetForm() {
+    subject.value = '';
+    description.value = '';
+    selectedMode.value = 'OFFICE';
+    formValidationError.value = '';
 
-    startTime.value = start;
-    endTime.value = end;
+    // Start Time is empty by default
+    startTime.value = null;
+
+    // End Time defaults to IST current time
+    final istNow = DateTimeUtils.currentIstDateTime;
+    endTime.value = TimeOfDay(hour: istNow.hour, minute: istNow.minute);
+    todayDateStr.value = DateTimeUtils.formatDisplayDate(istNow);
+
+    checkTodayAttendance();
   }
 
   // ==========================================
-  // ATTENDANCE VALIDATION LOGIC
+  // ATTENDANCE REFRESH (NON-BLOCKING)
   // ==========================================
   Future<void> checkTodayAttendance() async {
     isCheckingAttendance.value = true;
@@ -100,7 +99,7 @@ class MeetingActivityViewModel extends GetxController {
           final attMap = res.data!.attendance;
           if (attMap is Map && attMap['checkInAt'] != null) {
             final rawCheckIn = attMap['checkInAt'].toString();
-            checkInTimeStr.value = rawCheckIn;
+            checkInTimeStr.value = DateTimeUtils.formatDisplayTime(rawCheckIn);
             try {
               checkInDateTime.value = DateTime.parse(rawCheckIn);
             } catch (_) {}
@@ -110,28 +109,23 @@ class MeetingActivityViewModel extends GetxController {
           attendanceWarningMessage.value =
               'You have already checked out for today. Meeting activities cannot be recorded after End Day.';
         } else {
-          canCreateMeeting.value = false;
+          canCreateMeeting.value = true; // Allow submit to let backend validate
           attendanceWarningMessage.value =
-              'Attendance check-in is required before recording meeting activities.';
+              'Note: Attendance check-in is recommended before saving meeting activities.';
         }
       } else {
-        canCreateMeeting.value = false;
-        attendanceWarningMessage.value =
-            'Attendance check-in is required before recording meeting activities.';
+        canCreateMeeting.value = true;
       }
     } catch (e) {
-      if (kDebugMode) print("Check Today Attendance Error: $e");
-      // Allow fallback if API is temporarily unavailable but log warning
-      canCreateMeeting.value = false;
-      attendanceWarningMessage.value =
-          'Unable to verify attendance status. Please check your internet connection.';
+      if (kDebugMode) print("Attendance Refresh Error: $e");
+      canCreateMeeting.value = true; // Do not block user on network error
     } finally {
       isCheckingAttendance.value = false;
     }
   }
 
   // ==========================================
-  // API 2: LISTING & FILTERING LOGIC
+  // API 2: LISTING & PAGINATION LOGIC
   // ==========================================
   Future<void> fetchMeetings({bool isRefresh = false}) async {
     if (isRefresh) {
@@ -163,7 +157,12 @@ class MeetingActivityViewModel extends GetxController {
           meetingList.addAll(filteredNew);
         }
 
-        totalPages.value = res.data!.totalPages;
+        int totalP = res.data!.totalPages;
+        if (totalP <= 0 && res.data!.totalElements > 0) {
+          totalP = (res.data!.totalElements / pageSize).ceil();
+        }
+        totalPages.value = totalP > 0 ? totalP : 1;
+
         hasMore.value = !res.data!.last && (currentPage.value < totalPages.value - 1);
         if (hasMore.value) {
           currentPage.value++;
@@ -175,9 +174,8 @@ class MeetingActivityViewModel extends GetxController {
       }
     } catch (e) {
       if (isRefresh) {
-        if (e is ApiException && e.statusCode == 403) {
-          final role = SharedPrefsManager.getRoles();
-          listError.value = 'Access Denied: Missing MEETING_ACTIVITY_VIEW permission for role: $role.';
+        if (e is ApiException) {
+          listError.value = e.displayServerMessage;
         } else {
           listError.value = e.toString().replaceAll('ApiException: ', '').replaceAll('Exception: ', '');
         }
@@ -191,7 +189,7 @@ class MeetingActivityViewModel extends GetxController {
 
   void setDateFilter(DateTime date) {
     selectedDateFilter.value = date;
-    selectedDateStr.value = DateFormat('yyyy-MM-dd').format(date);
+    selectedDateStr.value = DateTimeUtils.formatApiDate(date);
     fetchMeetings(isRefresh: true);
   }
 
@@ -216,24 +214,10 @@ class MeetingActivityViewModel extends GetxController {
     selectedMode.value = mode.toUpperCase();
   }
 
-  String _formatTimeOfDay(TimeOfDay time) {
-    final hour = time.hour.toString().padLeft(2, '0');
-    final minute = time.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
-  }
-
   Future<bool> submitCreateMeetingForm() async {
     formValidationError.value = '';
 
-    // 1. Check Attendance State
-    if (!canCreateMeeting.value) {
-      formValidationError.value = attendanceWarningMessage.value.isNotEmpty
-          ? attendanceWarningMessage.value
-          : 'Attendance check-in is required before recording meeting activities.';
-      return false;
-    }
-
-    // 2. Validate Subject
+    // 1. Validate Subject
     final trimmedSubject = subject.value.trim();
     if (trimmedSubject.isEmpty) {
       formValidationError.value = 'Meeting subject is required.';
@@ -244,46 +228,32 @@ class MeetingActivityViewModel extends GetxController {
       return false;
     }
 
-    // 3. Validate Description
+    // 2. Validate Description
     if (description.value.length > 1000) {
       formValidationError.value = 'Remarks / Description cannot exceed 1000 characters.';
       return false;
     }
 
-    // 4. Validate Start vs End Time
-    final startMinutes = startTime.value.hour * 60 + startTime.value.minute;
-    final endMinutes = endTime.value.hour * 60 + endTime.value.minute;
+    // 3. Validate Start Time Selection
+    if (startTime.value == null) {
+      formValidationError.value = 'Please select a Start Time.';
+      return false;
+    }
 
+    // 4. Validate Start vs End Time Sanity
+    final startMinutes = startTime.value!.hour * 60 + startTime.value!.minute;
+    final endMinutes = endTime.value.hour * 60 + endTime.value.minute;
     if (endMinutes <= startMinutes) {
       formValidationError.value = 'End time must be later than start time.';
       return false;
     }
 
-    // 5. Validate Future Meetings / Current Time Constraint
-    final nowTime = TimeOfDay.now();
-    final nowMinutes = nowTime.hour * 60 + nowTime.minute;
-    if (endMinutes > nowMinutes) {
-      formValidationError.value =
-          'End time (${_formatTimeOfDay(endTime.value)}) cannot be later than current time (${_formatTimeOfDay(nowTime)}).';
-      return false;
-    }
-
-    // 6. Validate Start Time against Attendance Check-in Time if available
-    if (checkInDateTime.value != null) {
-      final checkInTimeOfDay = TimeOfDay.fromDateTime(checkInDateTime.value!);
-      final checkInMinutes = checkInTimeOfDay.hour * 60 + checkInTimeOfDay.minute;
-      if (startMinutes < checkInMinutes) {
-        formValidationError.value =
-            'Meeting start time (${_formatTimeOfDay(startTime.value)}) cannot be earlier than attendance check-in time (${_formatTimeOfDay(checkInTimeOfDay)}).';
-        return false;
-      }
-    }
-
+    // NO CLIENT-SIDE TIME REJECTIONS: Send directly to backend API for validation!
     isSaving.value = true;
 
     final request = CreateMeetingRequest(
-      startTime: _formatTimeOfDay(startTime.value),
-      endTime: _formatTimeOfDay(endTime.value),
+      startTime: DateTimeUtils.formatTimeOfDay(startTime.value),
+      endTime: DateTimeUtils.formatTimeOfDay(endTime.value),
       subject: trimmedSubject,
       description: description.value.trim().isNotEmpty ? description.value.trim() : null,
       mode: selectedMode.value,
@@ -293,13 +263,7 @@ class MeetingActivityViewModel extends GetxController {
       final res = await _repository.createMeetingActivity(request);
 
       if (res.success || res.data != null) {
-        // Clear Form fields
-        subject.value = '';
-        description.value = '';
-        selectedMode.value = 'OFFICE';
-        resetFormTimes();
-
-        // Refresh meeting list
+        resetForm();
         fetchMeetings(isRefresh: true);
         return true;
       } else {
@@ -310,18 +274,9 @@ class MeetingActivityViewModel extends GetxController {
       }
     } catch (e) {
       if (e is ApiException) {
-        if (e.statusCode == 403) {
-          final role = SharedPrefsManager.getRoles();
-          formValidationError.value =
-              'Access Denied (403): User role [$role] missing MEETING_ACTIVITY_CREATE permission.';
-          if (kDebugMode) {
-            print("MEETING_CREATE_403: Role=$role, Message=${e.message}");
-          }
-        } else {
-          formValidationError.value = e.message;
-        }
+        formValidationError.value = e.displayServerMessage;
       } else {
-        formValidationError.value = e.toString().replaceAll('Exception: ', '');
+        formValidationError.value = e.toString().replaceAll('ApiException: ', '').replaceAll('Exception: ', '');
       }
       return false;
     } finally {
@@ -346,16 +301,9 @@ class MeetingActivityViewModel extends GetxController {
       }
     } catch (e) {
       if (e is ApiException) {
-        if (e.statusCode == 404) {
-          detailError.value = 'Meeting activity record not found (404).';
-        } else if (e.statusCode == 403) {
-          final role = SharedPrefsManager.getRoles();
-          detailError.value = 'Access Denied: Missing MEETING_ACTIVITY_VIEW permission for role [$role].';
-        } else {
-          detailError.value = e.message;
-        }
+        detailError.value = e.displayServerMessage;
       } else {
-        detailError.value = e.toString().replaceAll('Exception: ', '');
+        detailError.value = e.toString().replaceAll('ApiException: ', '').replaceAll('Exception: ', '');
       }
     } finally {
       isLoadingDetail.value = false;

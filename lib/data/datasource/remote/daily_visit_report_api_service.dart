@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
@@ -40,11 +41,13 @@ class DailyVisitReportApiService {
         .replace(queryParameters: queryParams);
 
     final headers = await _getHeaders();
-    _log("DAILY_VISIT_SUMMARY_REQ", "GET $uri");
+    _log("DAILY_VISIT_API", "GET /api/v1/sfa/daily-visit-plan/summary ($from to $to)");
 
     try {
-      final response = await http.get(uri, headers: headers);
-      _log("DAILY_VISIT_SUMMARY_RESP", "Status: ${response.statusCode}, Body: ${response.body}");
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+      _log("DAILY_VISIT_API", "GET /summary Status: ${response.statusCode}");
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
@@ -56,6 +59,14 @@ class DailyVisitReportApiService {
           defaultTitle: 'Failed to load Daily Visit Summary',
         );
       }
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        title: 'Request Timeout',
+        message: 'The server took too long to respond. Please check your connection and try again.',
+        errors: const [],
+        rawBody: '',
+      );
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
@@ -96,11 +107,13 @@ class DailyVisitReportApiService {
         .replace(queryParameters: queryParams);
 
     final headers = await _getHeaders();
-    _log("DAILY_VISIT_CUSTOMERS_REQ", "GET $uri");
+    _log("DAILY_VISIT_API", "GET /api/v1/sfa/daily-visit-plan/customers (page=$page)");
 
     try {
-      final response = await http.get(uri, headers: headers);
-      _log("DAILY_VISIT_CUSTOMERS_RESP", "Status: ${response.statusCode}, Body: ${response.body}");
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+      _log("DAILY_VISIT_API", "GET /customers Status: ${response.statusCode}");
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
@@ -112,6 +125,14 @@ class DailyVisitReportApiService {
           defaultTitle: 'Failed to load Customer Details',
         );
       }
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        title: 'Request Timeout',
+        message: 'The server took too long to respond. Please check your connection and try again.',
+        errors: const [],
+        rawBody: '',
+      );
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(
@@ -139,11 +160,13 @@ class DailyVisitReportApiService {
         .replace(queryParameters: queryParams);
 
     final headers = await _getHeaders();
-    _log("DAILY_VISIT_COMPARISON_REQ", "GET $uri");
+    _log("DAILY_VISIT_API", "GET /api/v1/sfa/daily-visit-plan/comparison ($compare date=$date)");
 
     try {
-      final response = await http.get(uri, headers: headers);
-      _log("DAILY_VISIT_COMPARISON_RESP", "Status: ${response.statusCode}, Body: ${response.body}");
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+      _log("DAILY_VISIT_API", "GET /comparison Status: ${response.statusCode}");
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
@@ -155,6 +178,14 @@ class DailyVisitReportApiService {
           defaultTitle: 'Failed to load Performance Comparison',
         );
       }
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        title: 'Request Timeout',
+        message: 'The server took too long to respond. Please check your connection and try again.',
+        errors: const [],
+        rawBody: '',
+      );
     } catch (e) {
       if (e is ApiException) rethrow;
       throw ApiException(

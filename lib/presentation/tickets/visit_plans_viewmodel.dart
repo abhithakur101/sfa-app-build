@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
+import '../../core/network/api_exception.dart';
+import '../../core/utils/date_time_utils.dart';
+import '../../core/utils/shared_prefs_manager.dart';
 import '../../data/models/daily_visit_report_models.dart';
 import '../../data/repositories/daily_visit_report_repository_impl.dart';
 import '../../domain/repositories/daily_visit_report_repository.dart';
+import '../../routes/route_names.dart';
 
 enum DateFilterType { week, month, custom }
 
@@ -86,7 +89,7 @@ class VisitPlansViewModel extends GetxController {
   final comparisonData = Rxn<DailyVisitComparisonData>();
   final comparisonError = ''.obs;
   final compareMode = 'WEEK'.obs; // WEEK, MONTH
-  final comparisonAnchorDate = Rx<DateTime>(DateTime.now());
+  final comparisonAnchorDate = Rx<DateTime>(DateTimeUtils.currentIstDateTime);
 
   // --- Legacy Compatibility Properties ---
   final selectedView = 'Self'.obs;
@@ -101,26 +104,26 @@ class VisitPlansViewModel extends GetxController {
     fetchAllData();
   }
 
-  /// Calculates `from` and `to` date strings based on selected filter type
+  /// Calculates `from` and `to` date strings using centralized IST helper
   void _calculateDateRange() {
-    final now = DateTime.now();
+    final nowIst = DateTimeUtils.currentIstDateTime;
     dateValidationError.value = '';
 
     if (selectedFilterType.value == DateFilterType.week) {
       // Week starts on Monday
-      final monday = now.subtract(Duration(days: now.weekday - 1));
+      final monday = nowIst.subtract(Duration(days: nowIst.weekday - 1));
       final sunday = monday.add(const Duration(days: 6));
-      activeFromDateStr.value = DateFormat('yyyy-MM-dd').format(monday);
-      activeToDateStr.value = DateFormat('yyyy-MM-dd').format(sunday);
+      activeFromDateStr.value = DateTimeUtils.formatApiDate(monday);
+      activeToDateStr.value = DateTimeUtils.formatApiDate(sunday);
     } else if (selectedFilterType.value == DateFilterType.month) {
       // Month starts on 1st day of month
-      final firstDay = DateTime(now.year, now.month, 1);
-      final lastDay = DateTime(now.year, now.month + 1, 0);
-      activeFromDateStr.value = DateFormat('yyyy-MM-dd').format(firstDay);
-      activeToDateStr.value = DateFormat('yyyy-MM-dd').format(lastDay);
+      final firstDay = DateTime(nowIst.year, nowIst.month, 1);
+      final lastDay = DateTime(nowIst.year, nowIst.month + 1, 0);
+      activeFromDateStr.value = DateTimeUtils.formatApiDate(firstDay);
+      activeToDateStr.value = DateTimeUtils.formatApiDate(lastDay);
     } else if (selectedFilterType.value == DateFilterType.custom) {
-      final from = customFromDate.value ?? now.subtract(const Duration(days: 7));
-      final to = customToDate.value ?? now;
+      final from = customFromDate.value ?? nowIst.subtract(const Duration(days: 7));
+      final to = customToDate.value ?? nowIst;
 
       final diffDays = to.difference(from).inDays;
       if (diffDays < 0) {
@@ -132,8 +135,8 @@ class VisitPlansViewModel extends GetxController {
         return;
       }
 
-      activeFromDateStr.value = DateFormat('yyyy-MM-dd').format(from);
-      activeToDateStr.value = DateFormat('yyyy-MM-dd').format(to);
+      activeFromDateStr.value = DateTimeUtils.formatApiDate(from);
+      activeToDateStr.value = DateTimeUtils.formatApiDate(to);
     }
   }
 
@@ -180,7 +183,17 @@ class VisitPlansViewModel extends GetxController {
         summaryError.value = res.message ?? 'No summary data received.';
       }
     } catch (e) {
-      summaryError.value = e.toString().replaceAll('Exception: ', '');
+      if (e is ApiException) {
+        if (e.statusCode == 401) {
+          SharedPrefsManager.clearSession();
+          Get.offAllNamed(RoutesName.login_view);
+          summaryError.value = 'Session expired. Please log in again.';
+        } else {
+          summaryError.value = e.displayServerMessage;
+        }
+      } else {
+        summaryError.value = e.toString().replaceAll('ApiException: ', '').replaceAll('Exception: ', '');
+      }
       if (kDebugMode) print("Summary API Error: $e");
     } finally {
       isLoadingSummary.value = false;
@@ -221,13 +234,21 @@ class VisitPlansViewModel extends GetxController {
         if (isRefresh) {
           customerList.assignAll(newItems);
         } else {
-          // Prevent duplicates
-          final existingUuids = customerList.map((e) => e.uuid).toSet();
-          final filteredNew = newItems.where((e) => !existingUuids.contains(e.uuid)).toList();
+          // Prevent duplicates using composite key (date + uuid + customerCode)
+          final existingKeys = customerList.map((e) => "${e.date}_${e.uuid}_${e.customerCode}").toSet();
+          final filteredNew = newItems.where((e) {
+            final key = "${e.date}_${e.uuid}_${e.customerCode}";
+            return !existingKeys.contains(key);
+          }).toList();
           customerList.addAll(filteredNew);
         }
 
-        totalPages.value = res.data!.totalPages;
+        int totalP = res.data!.totalPages;
+        if (totalP <= 0 && res.data!.totalElements > 0) {
+          totalP = (res.data!.totalElements / pageSize).ceil();
+        }
+        totalPages.value = totalP > 0 ? totalP : 1;
+
         hasMore.value = !res.data!.last && (currentPage.value < totalPages.value - 1);
         if (hasMore.value) {
           currentPage.value++;
@@ -239,7 +260,17 @@ class VisitPlansViewModel extends GetxController {
       }
     } catch (e) {
       if (isRefresh) {
-        customersError.value = e.toString().replaceAll('Exception: ', '');
+        if (e is ApiException) {
+          if (e.statusCode == 401) {
+            SharedPrefsManager.clearSession();
+            Get.offAllNamed(RoutesName.login_view);
+            customersError.value = 'Session expired. Please log in again.';
+          } else {
+            customersError.value = e.displayServerMessage;
+          }
+        } else {
+          customersError.value = e.toString().replaceAll('ApiException: ', '').replaceAll('Exception: ', '');
+        }
       }
       if (kDebugMode) print("Customers API Error: $e");
     } finally {
@@ -254,9 +285,10 @@ class VisitPlansViewModel extends GetxController {
     String? status,
     String? customerType,
   }) {
-    if (classification != null) selectedClassification.value = classification;
-    if (status != null) selectedStatus.value = status;
-    if (customerType != null) selectedCustomerType.value = customerType;
+    // Clear old filters and apply selected KPI's criteria cleanly
+    selectedClassification.value = classification ?? 'ALL';
+    selectedStatus.value = status ?? 'ALL';
+    selectedCustomerType.value = customerType ?? 'ALL';
 
     activeTabIndex.value = 1; // Switch to Customer List tab
     fetchCustomersData(isRefresh: true);
@@ -291,16 +323,7 @@ class VisitPlansViewModel extends GetxController {
     isLoadingComparison.value = true;
     comparisonError.value = '';
 
-    final anchorDateStr = DateFormat('yyyy-MM-dd').format(comparisonAnchorDate.value);
-
-    if (kDebugMode) {
-      print("==========================================");
-      print("DAILY VISIT COMPARISON API REQUEST");
-      print("Compare Mode: ${compareMode.value}");
-      print("Selected Anchor Date: ${comparisonAnchorDate.value}");
-      print("Formatted API Date String (yyyy-MM-dd): $anchorDateStr");
-      print("==========================================");
-    }
+    final anchorDateStr = DateTimeUtils.formatApiDate(comparisonAnchorDate.value);
 
     try {
       final res = await _repository.getComparison(
@@ -314,17 +337,16 @@ class VisitPlansViewModel extends GetxController {
         comparisonError.value = res.message ?? 'No comparison data available for the selected date.';
       }
     } catch (e) {
-      final errStr = e.toString();
-      if (errStr.contains('401')) {
-        comparisonError.value = 'Session expired. Please log in again.';
-      } else if (errStr.contains('403')) {
-        comparisonError.value = 'Access denied. You do not have permission to view visit comparison reports.';
-      } else if (errStr.contains('503')) {
-        comparisonError.value = 'Comparison service is temporarily unavailable. Please try again.';
-      } else if (errStr.contains('Network error') || errStr.contains('SocketException')) {
-        comparisonError.value = 'Network failure. Please check your connection and retry.';
+      if (e is ApiException) {
+        if (e.statusCode == 401) {
+          SharedPrefsManager.clearSession();
+          Get.offAllNamed(RoutesName.login_view);
+          comparisonError.value = 'Session expired. Please log in again.';
+        } else {
+          comparisonError.value = e.displayServerMessage;
+        }
       } else {
-        comparisonError.value = errStr.replaceAll('Exception: ', '').replaceAll('ApiException: ', '');
+        comparisonError.value = e.toString().replaceAll('ApiException: ', '').replaceAll('Exception: ', '');
       }
       if (kDebugMode) {
         print("DAILY VISIT COMPARISON API FAILURE: $e");
@@ -348,24 +370,9 @@ class VisitPlansViewModel extends GetxController {
   // TIMESTAMP HELPERS (UTC -> IST)
   // ==========================================
   String formatUtcToIst(String? utcIsoString) {
-    if (utcIsoString == null || utcIsoString.trim().isEmpty || utcIsoString == 'N/A') {
-      return '--:--';
-    }
-
-    try {
-      DateTime dt = DateTime.parse(utcIsoString);
-      if (!dt.isUtc && !utcIsoString.endsWith('Z')) {
-        dt = DateTime.parse('${utcIsoString}Z');
-      }
-      // Convert to IST (UTC + 5:30)
-      final istDateTime = dt.toUtc().add(const Duration(hours: 5, minutes: 30));
-      return DateFormat('hh:mm a').format(istDateTime);
-    } catch (_) {
-      return utcIsoString;
-    }
+    return DateTimeUtils.formatDisplayTime(utcIsoString);
   }
 
-  // Legacy helper method
   void changeView(String view) {
     selectedView.value = view;
   }

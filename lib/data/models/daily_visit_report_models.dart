@@ -355,22 +355,69 @@ class DailyVisitCustomersResponse {
 // 3. COMPARISON MODELS
 // ==========================================
 
+class ComparisonPeriodDates {
+  final String from;
+  final String to;
+
+  ComparisonPeriodDates({required this.from, required this.to});
+
+  factory ComparisonPeriodDates.fromJson(Map<String, dynamic> json) {
+    return ComparisonPeriodDates(
+      from: (json['from'] ?? json['startDate'] ?? '').toString(),
+      to: (json['to'] ?? json['endDate'] ?? '').toString(),
+    );
+  }
+}
+
+class ComparisonMetricChange {
+  final num? absolute;
+  final double? percent;
+
+  ComparisonMetricChange({this.absolute, this.percent});
+
+  factory ComparisonMetricChange.fromJson(Map<String, dynamic> json) {
+    return ComparisonMetricChange(
+      absolute: json['absolute'] is num ? json['absolute'] as num : _toDouble(json['absolute'] ?? json['absoluteChange']),
+      percent: _toDouble(json['percent'] ?? json['percentage'] ?? json['percentageChange']),
+    );
+  }
+}
+
 class DailyVisitComparisonChanges {
-  final num? absoluteChange;
-  final double? percentageChange;
-  final double? performanceDifference;
+  final ComparisonMetricChange planned;
+  final ComparisonMetricChange completed;
+  final ComparisonMetricChange missed;
+  final ComparisonMetricChange unplanned;
+  final ComparisonMetricChange totalActualVisited;
+  final double? performancePoints;
 
   DailyVisitComparisonChanges({
-    this.absoluteChange,
-    this.percentageChange,
-    this.performanceDifference,
+    required this.planned,
+    required this.completed,
+    required this.missed,
+    required this.unplanned,
+    required this.totalActualVisited,
+    this.performancePoints,
   });
 
   factory DailyVisitComparisonChanges.fromJson(Map<String, dynamic> json) {
+    final perfJson = json['performance'];
+    double? points;
+    if (perfJson is Map) {
+      points = _toDouble(perfJson['points']);
+    } else if (json['performancePoints'] != null) {
+      points = _toDouble(json['performancePoints']);
+    } else if (json['performanceDifference'] != null) {
+      points = _toDouble(json['performanceDifference']);
+    }
+
     return DailyVisitComparisonChanges(
-      absoluteChange: json['absoluteChange'] is num ? json['absoluteChange'] as num : _toDouble(json['absoluteChange']),
-      percentageChange: _toDouble(json['percentageChange']),
-      performanceDifference: _toDouble(json['performanceDifference']),
+      planned: ComparisonMetricChange.fromJson(json['planned'] is Map ? json['planned'] as Map<String, dynamic> : {}),
+      completed: ComparisonMetricChange.fromJson(json['completed'] is Map ? json['completed'] as Map<String, dynamic> : {}),
+      missed: ComparisonMetricChange.fromJson(json['missed'] is Map ? json['missed'] as Map<String, dynamic> : {}),
+      unplanned: ComparisonMetricChange.fromJson(json['unplanned'] is Map ? json['unplanned'] as Map<String, dynamic> : {}),
+      totalActualVisited: ComparisonMetricChange.fromJson(json['totalActualVisited'] is Map ? json['totalActualVisited'] as Map<String, dynamic> : {}),
+      performancePoints: points,
     );
   }
 }
@@ -378,8 +425,10 @@ class DailyVisitComparisonChanges {
 class DailyVisitComparisonData {
   final String comparePeriod; // WEEK, MONTH
   final String date;
-  final DailyVisitTotals currentPeriod;
-  final DailyVisitTotals previousPeriod;
+  final ComparisonPeriodDates currentPeriod;
+  final ComparisonPeriodDates previousPeriod;
+  final DailyVisitTotals current;
+  final DailyVisitTotals previous;
   final DailyVisitComparisonChanges changes;
 
   DailyVisitComparisonData({
@@ -387,21 +436,41 @@ class DailyVisitComparisonData {
     required this.date,
     required this.currentPeriod,
     required this.previousPeriod,
+    required this.current,
+    required this.previous,
     required this.changes,
   });
 
   factory DailyVisitComparisonData.fromJson(Map<String, dynamic> json) {
+    final curMap = (json['current'] is Map)
+        ? json['current'] as Map<String, dynamic>
+        : (json['currentTotals'] is Map
+            ? json['currentTotals'] as Map<String, dynamic>
+            : (json['currentPeriod'] is Map ? json['currentPeriod'] as Map<String, dynamic> : <String, dynamic>{}));
+    final prevMap = (json['previous'] is Map)
+        ? json['previous'] as Map<String, dynamic>
+        : (json['previousTotals'] is Map
+            ? json['previousTotals'] as Map<String, dynamic>
+            : (json['previousPeriod'] is Map ? json['previousPeriod'] as Map<String, dynamic> : <String, dynamic>{}));
+
+    final curPeriodMap = (json['currentPeriod'] is Map &&
+            (json['currentPeriod']['from'] != null || json['currentPeriod']['to'] != null))
+        ? json['currentPeriod'] as Map<String, dynamic>
+        : (json['currentDateRange'] is Map ? json['currentDateRange'] as Map<String, dynamic> : <String, dynamic>{});
+    final prevPeriodMap = (json['previousPeriod'] is Map &&
+            (json['previousPeriod']['from'] != null || json['previousPeriod']['to'] != null))
+        ? json['previousPeriod'] as Map<String, dynamic>
+        : (json['previousDateRange'] is Map ? json['previousDateRange'] as Map<String, dynamic> : <String, dynamic>{});
+
     return DailyVisitComparisonData(
       comparePeriod: (json['comparePeriod'] ?? json['compare'] ?? 'WEEK').toString(),
       date: (json['date'] ?? '').toString(),
-      currentPeriod: DailyVisitTotals.fromJson(
-        (json['currentPeriod'] is Map) ? json['currentPeriod'] as Map<String, dynamic> : {},
-      ),
-      previousPeriod: DailyVisitTotals.fromJson(
-        (json['previousPeriod'] is Map) ? json['previousPeriod'] as Map<String, dynamic> : {},
-      ),
+      currentPeriod: ComparisonPeriodDates.fromJson(curPeriodMap),
+      previousPeriod: ComparisonPeriodDates.fromJson(prevPeriodMap),
+      current: DailyVisitTotals.fromJson(curMap),
+      previous: DailyVisitTotals.fromJson(prevMap),
       changes: DailyVisitComparisonChanges.fromJson(
-        (json['changes'] is Map) ? json['changes'] as Map<String, dynamic> : {},
+        (json['changes'] is Map) ? json['changes'] as Map<String, dynamic> : <String, dynamic>{},
       ),
     );
   }

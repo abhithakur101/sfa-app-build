@@ -258,25 +258,9 @@ class AttendanceApiService {
       throw Exception("Authentication token not found. Please login again.");
     }
 
-    final completeUrl = "$baseUrl$endpoint?date=$date";
-    final maskedToken = token.length > 12
-        ? "Bearer ${token.substring(0, 6)}...***[MASKED]"
-        : "Bearer ***[MASKED]";
-    final headers = {
-      "Accept": "application/json",
-      "Authorization": maskedToken,
-    };
-
-    debugPrint("================================================================================");
-    debugPrint("=== CALENDAR DATE SELECTION API TRIGGERED FOR DATE: $date ===");
-    debugPrint("================================================================================");
-    debugPrint("[1] Selected Calendar Date : $date");
-    debugPrint("[2] API Endpoint           : $endpoint");
-    debugPrint("[3] HTTP Method            : GET");
-    debugPrint("[4] Complete Request URL   : $completeUrl");
-    debugPrint("[5] Request Headers        : $headers");
-    debugPrint("[6] Query Parameters       : {date: $date}");
-    debugPrint("[7] Request Body           : N/A (GET Request)");
+    if (kDebugMode) {
+      debugPrint("GET /api/v1/sfa/attendance/day-status?date=$date");
+    }
 
     try {
       final response = await _dio.get(
