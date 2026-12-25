@@ -53,7 +53,9 @@ class TakeOrderProduct {
   final int ptr;
   final int sellingPrice;
   final SchemeOffer? scheme;
-  final int stock;
+  /// Null when the API provides no stock figure.
+  final int? stock;
+  final bool priceAvailable;
   final List<UnitOfMeasure> uoms;
   final String? oemPartNumber;
   final String? size;
@@ -69,7 +71,8 @@ class TakeOrderProduct {
     required this.ptr,
     required this.sellingPrice,
     this.scheme,
-    required this.stock,
+    this.stock,
+    this.priceAvailable = true,
     required this.uoms,
     this.oemPartNumber,
     this.size,
@@ -92,7 +95,8 @@ class TakeOrderProduct {
       ptr: ptrVal,
       sellingPrice: sellingPriceVal,
       scheme: null,
-      stock: m.sfaCatalogReady ? 100 : 0,
+      stock: null,
+      priceAvailable: m.sfaCatalogReady,
       uoms: [
         UnitOfMeasure(name: baseUomStr, multiplier: 1),
         UnitOfMeasure(name: 'Box', multiplier: 10),
@@ -163,6 +167,13 @@ class _OrderScreenState extends State<OrderScreen> {
   String? _supplierErrorMessage;
   String? _activeCustomerUuid;
 
+  // Active-visit context (only set when this screen is opened from an
+  // IN_PROGRESS visit). visitUuid is sent only if the order is for that same
+  // customer; it lives in this screen's state only, so it cannot outlive the
+  // visit flow.
+  String? _visitUuid;
+  String? _visitCustomerUuid;
+
   // Product Catalog API state
   final ProductApiService _productApiService = ProductApiService();
   List<TakeOrderProduct> _apiProducts = [];
@@ -207,6 +218,15 @@ class _OrderScreenState extends State<OrderScreen> {
   void initState() {
     super.initState();
     _activeCustomerUuid = _extractCustomerUuid(Get.arguments);
+    final args = Get.arguments;
+    if (args is Map) {
+      final v = args['visitUuid']?.toString().trim() ?? '';
+      final c = args['visitCustomerUuid']?.toString().trim() ?? '';
+      if (v.isNotEmpty && c.isNotEmpty) {
+        _visitUuid = v;
+        _visitCustomerUuid = c;
+      }
+    }
     _loadCustomerListAndSuppliers();
     _fetchProducts();
   }
@@ -264,7 +284,12 @@ class _OrderScreenState extends State<OrderScreen> {
             _selectedCustomer = matched;
             _activeCustomerUuid = matched.uuid;
           } else {
-            final Outlet? out = Get.arguments is Outlet ? Get.arguments as Outlet? : null;
+            final dynamic rawArgs = Get.arguments;
+            final Outlet? out = rawArgs is Outlet
+                ? rawArgs
+                : (rawArgs is Map && rawArgs['outlet'] is Outlet
+                    ? rawArgs['outlet'] as Outlet
+                    : null);
             _selectedCustomer = VisitPlanCustomer(
               uuid: _activeCustomerUuid!,
               shopName: out?.firmName ?? 'Selected Customer',
@@ -469,6 +494,14 @@ class _OrderScreenState extends State<OrderScreen> {
   }
 
   void _adjustQuantity(TakeOrderProduct product, int stepDelta) {
+    if (stepDelta > 0 && !product.priceAvailable) {
+      Get.snackbar(
+        'Not available',
+        'Price not available for this product',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
     final multiplier = _getUomMultiplier(product);
     final currentBase = _quantities[product.id] ?? 0;
     final newBase = currentBase + (stepDelta * multiplier);
@@ -571,7 +604,9 @@ class _OrderScreenState extends State<OrderScreen> {
             ),
             const SizedBox(height: 2),
             Text(
-              '${product.name} · ${product.stock} ${product.baseUom} in stock',
+              product.stock == null
+                  ? product.name
+                  : '${product.name} · ${product.stock} ${product.baseUom} in stock',
               style: const TextStyle(fontSize: 12, color: secondaryTextColor),
             ),
             const SizedBox(height: 14),
@@ -735,6 +770,12 @@ class _OrderScreenState extends State<OrderScreen> {
       distributorUuid: activeDistributorUuid!,
       branchUuid: activeBranchUuid!,
       items: orderItems,
+      // Only inside an active visit AND for that visit's own customer.
+      visitUuid: (_visitUuid != null &&
+              _visitCustomerUuid != null &&
+              _visitCustomerUuid == _activeCustomerUuid)
+          ? _visitUuid
+          : null,
     );
 
     try {
@@ -1452,8 +1493,8 @@ class _OrderScreenState extends State<OrderScreen> {
       if (!matchesSearch) return false;
 
       if (_selectedCategoryFilter == 'All') return true;
-      if (_selectedCategoryFilter == 'Non zero') return p.stock > 0;
-      if (_selectedCategoryFilter == 'Zero') return p.stock == 0;
+      if (_selectedCategoryFilter == 'Non zero') return (p.stock ?? 0) > 0;
+      if (_selectedCategoryFilter == 'Zero') return p.stock != null && p.stock == 0;
       if (_selectedCategoryFilter == 'Scheme') return p.scheme != null;
       return p.brand == _selectedCategoryFilter || p.category == _selectedCategoryFilter;
     }).toList();
@@ -1627,7 +1668,8 @@ class _OrderScreenState extends State<OrderScreen> {
   }
 
   Widget _buildProductCard(TakeOrderProduct product) {
-    final isOutOfStock = product.stock == 0;
+    final hasStock = product.stock != null;
+    final isOutOfStock = hasStock && product.stock == 0;
     final selectedUom = _getSelectedUom(product);
     final multiplier = selectedUom.multiplier;
     final baseQty = _quantities[product.id] ?? 0;
@@ -1678,6 +1720,19 @@ class _OrderScreenState extends State<OrderScreen> {
                   ],
                 ),
               ),
+              if (!product.priceAvailable)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFBE3E3),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: const Text(
+                    'Price not available for this product',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB42F2F)),
+                  ),
+                )
+              else if (hasStock)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(

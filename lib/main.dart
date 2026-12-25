@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'routes/routes.dart';
@@ -7,7 +9,7 @@ import 'bindings/initial_binding.dart';
 import 'core/colors/app_colors.dart';
 import 'core/utils/shared_prefs_manager.dart';
 import 'core/services/notification_service.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'core/utils/firebase_safe.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 // top-level handler
@@ -16,7 +18,23 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // Background message handler
 }
 
-void main() async {
+void main() {
+  if (kReleaseMode) {
+    // Release builds: silence debugPrint()/print() so request/response bodies,
+    // tokens and OTPs never reach the device log.
+    debugPrint = (String? message, {int? wrapWidth}) {};
+    runZoned(
+      _bootstrap,
+      zoneSpecification: ZoneSpecification(
+        print: (self, parent, zone, line) {},
+      ),
+    );
+  } else {
+    _bootstrap();
+  }
+}
+
+Future<void> _bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   FlutterError.onError = (details) {
@@ -31,11 +49,18 @@ void main() async {
   try {
     // Parallelize core storage and Firebase initialization for instant launch
     await Future.wait([
-      Firebase.initializeApp(),
+      ensureFirebase(),
       SharedPrefsManager.init(),
     ]);
 
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    // Cached result: false when Firebase is not configured.
+    if (await ensureFirebase()) {
+      try {
+        FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      } catch (e) {
+        debugPrint("FCM: onBackgroundMessage registration failed: $e");
+      }
+    }
 
     // Non-blocking notification service initialization
     NotificationService.instance.initialize().catchError((e) {

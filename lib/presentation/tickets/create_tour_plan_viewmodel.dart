@@ -525,7 +525,8 @@ class CreateTourPlanViewModel extends GetxController {
         if (currentUuid != null && list.any((p) => p.planUuid == currentUuid)) {
           selectedPlan.value = list.firstWhere((p) => p.planUuid == currentUuid);
         } else {
-          selectPlan(list.first);
+          // Never auto-pick a plan: the user must choose explicitly.
+          selectedPlan.value = null;
         }
       }
     } catch (e) {
@@ -670,6 +671,8 @@ class CreateTourPlanViewModel extends GetxController {
   }
 
   void setTab(int index) {
+    // In create mode the claim type follows the selected plan.
+    if (!isResubmitMode.value && selectedPlan.value != null) return;
     selectedTabIndex.value = index;
   }
 
@@ -714,6 +717,7 @@ class CreateTourPlanViewModel extends GetxController {
     purposeError.value = false;
     documentError.value = false;
     planDropdownError.value = false;
+    selectedPlan.value = null;
 
     currentIdempotencyKey = '';
     fetchEligiblePlans();
@@ -1264,9 +1268,7 @@ class CreateTourPlanViewModel extends GetxController {
 
       ExpenseClaimCreateRequest request;
       if (isResubmitMode.value) {
-        final claimTypeStr = selectedTabIndex.value == 0 ? 'LOCAL' : 'OUTSTATION';
         request = ExpenseClaimCreateRequest(
-          claimType: claimTypeStr,
           fromDate: formatApiDate(startDate.value!),
           toDate: formatApiDate(endDate.value!),
           travelPurpose: travelPurpose.value.trim(),
@@ -1321,6 +1323,10 @@ class CreateTourPlanViewModel extends GetxController {
 
       isSubmitting.value = false;
       currentIdempotencyKey = ''; // Clear on success
+      // The plan is now claimed: clear it and refresh the list so it cannot
+      // be claimed twice.
+      selectedPlan.value = null;
+      fetchEligiblePlans();
 
       if (Get.isRegistered<ExpenseClaimViewModel>()) {
         Get.find<ExpenseClaimViewModel>().fetchClaims(refresh: true);
@@ -1356,9 +1362,14 @@ class CreateTourPlanViewModel extends GetxController {
       }
 
       if (e is ExpenseApiException) {
-        if (e.code == 'EXPENSE_PLAN_ALREADY_CLAIMED' || e.statusCode == 409) {
-          fetchEligiblePlans();
-        } else if (e.code == 'EXPENSE_PLAN_NOT_ELIGIBLE' || e.statusCode == 422) {
+        final planProblem = e.code == 'EXPENSE_PLAN_ALREADY_CLAIMED' ||
+            e.code == 'EXPENSE_PLAN_NOT_ELIGIBLE' ||
+            e.statusCode == 409 ||
+            e.statusCode == 422;
+        if (planProblem && !isResubmitMode.value) {
+          // Force a fresh choice and a new idempotency key for the next try.
+          selectedPlan.value = null;
+          currentIdempotencyKey = '';
           fetchEligiblePlans();
         }
       }

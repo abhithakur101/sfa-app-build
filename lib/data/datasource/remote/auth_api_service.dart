@@ -23,6 +23,7 @@ class AuthApiService {
     required http.Response? response,
     required Object? error,
   }) {
+    if (!kDebugMode) return;
     final endTime = DateTime.now();
     final executionTimeMs = endTime.difference(startTime).inMilliseconds;
 

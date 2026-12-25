@@ -129,18 +129,35 @@ class VisitPlanCustomer {
     this.dataAvailability,
   });
 
+  static double? _parseDouble(dynamic v) {
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v.trim());
+    return null;
+  }
+
+  static int? _parseInt(dynamic v) {
+    if (v is num) return v.toInt();
+    if (v is String) {
+      final s = v.trim();
+      return int.tryParse(s) ?? double.tryParse(s)?.toInt();
+    }
+    return null;
+  }
+
   factory VisitPlanCustomer.fromJson(Map<String, dynamic> json) {
     return VisitPlanCustomer(
       uuid: (json['uuid'] ?? json['id'] ?? '').toString(),
       customerCode: json['customerCode']?.toString(),
       shopName: json['shopName']?.toString() ?? json['name']?.toString(),
-      area: json['area']?.toString(),
+      area: (json['area']?.toString().trim().isNotEmpty ?? false)
+          ? json['area'].toString()
+          : json['addressLine1']?.toString(),
       city: json['city']?.toString(),
       latitude: json['latitude'] != null ? (json['latitude'] as num).toDouble() : null,
       longitude: json['longitude'] != null ? (json['longitude'] as num).toDouble() : null,
       distanceKm: json['distanceKm'] != null ? (json['distanceKm'] as num).toDouble() : null,
-      outstandingAmount: json['outstandingAmount'] != null ? (json['outstandingAmount'] as num).toDouble() : null,
-      lastOrderDays: json['lastOrderDays'] != null ? (json['lastOrderDays'] as num).toInt() : null,
+      outstandingAmount: _parseDouble(json['outstandingAmount'] ?? json['outstanding']),
+      lastOrderDays: _parseInt(json['lastOrderDays'] ?? json['lastOrderDaysAgo']),
       metrics: json['metrics'] is Map<String, dynamic> ? json['metrics'] as Map<String, dynamic> : null,
       planned: json['planned'] is bool ? json['planned'] as bool : null,
       plannedDates: (json['plannedDates'] as List?)?.map((e) => e.toString()).toList(),

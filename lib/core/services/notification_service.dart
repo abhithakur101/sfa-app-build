@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -8,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../data/models/notification_payload_model.dart';
+import '../utils/firebase_safe.dart';
 import '../utils/shared_prefs_manager.dart';
 import 'notification_navigation_handler.dart';
 
@@ -17,7 +17,7 @@ import 'notification_navigation_handler.dart';
 ///   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
+  if (!await ensureFirebase()) return;
   debugPrint("Handling a background message: ${message.messageId}");
   debugPrint("Message data: ${message.data}");
 }
@@ -28,7 +28,8 @@ class NotificationService {
   NotificationService._internal();
   static final NotificationService instance = NotificationService._internal();
 
-  final FirebaseMessaging _fcm = FirebaseMessaging.instance;
+  // Lazy: touching FirebaseMessaging.instance throws when Firebase isn't configured.
+  FirebaseMessaging get _fcm => FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotificationsPlugin =
   FlutterLocalNotificationsPlugin();
 
@@ -61,21 +62,27 @@ class NotificationService {
     }
 
     try {
-      // 1. Firebase Initialization Check & Execution
+      // 1. Firebase Initialization (never throws; false = not configured)
       debugPrint("FCM: Starting Firebase initialization...");
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp();
-        debugPrint("FCM: Firebase initialized successfully.");
-      } else {
-        debugPrint("FCM: Firebase already initialized (App name: ${Firebase.app().name}).");
+      if (!await ensureFirebase()) {
+        debugPrint("FCM: Firebase not available. Skipping push notification setup.");
+        return;
       }
 
       // 2. Enable Auto Init for FCM
-      await _fcm.setAutoInitEnabled(true);
+      try {
+        await _fcm.setAutoInitEnabled(true);
+      } catch (e) {
+        debugPrint("FCM WARNING: setAutoInitEnabled failed: $e");
+      }
 
       // 3. Set Top-Level Background Message Handler
       // (Also recommended to call this in main() before runApp().)
-      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+      try {
+        FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+      } catch (e) {
+        debugPrint("FCM WARNING: onBackgroundMessage registration failed: $e");
+      }
 
       // 4. Setup Android Notification Channel & Local Notifications FIRST.
       // This must be ready before foreground messages arrive.
@@ -86,11 +93,15 @@ class NotificationService {
 
       // 6. Configure Foreground Presentation Options (primarily for iOS).
       // On Android, foreground messages are shown via local notifications in onMessage.
-      await _fcm.setForegroundNotificationPresentationOptions(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      try {
+        await _fcm.setForegroundNotificationPresentationOptions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+      } catch (e) {
+        debugPrint("FCM WARNING: setForegroundNotificationPresentationOptions failed: $e");
+      }
 
       // 7. Register FCM Stream Listeners after local notifications are ready.
       _setupMessageListeners();
@@ -117,6 +128,7 @@ class NotificationService {
   /// Requests notification permission from user (required for iOS & Android 13+).
   Future<void> requestPermission() async {
     try {
+      if (!await ensureFirebase()) return;
       debugPrint("FCM: Requesting notification permission via Firebase Messaging...");
       final NotificationSettings settings = await _fcm.requestPermission(
         alert: true,
@@ -225,6 +237,7 @@ class NotificationService {
   /// Retrieves and logs FCM device token.
   Future<void> _initFcmToken() async {
     debugPrint("FCM: Token retrieval process started...");
+    if (!await ensureFirebase()) return;
     try {
       String? token = await _fcm.getToken();
 
@@ -249,19 +262,23 @@ class NotificationService {
     }
 
     // Token Refresh Listener
-    _fcm.onTokenRefresh.listen((newToken) async {
-      debugPrint("FCM: Token refreshed event received.");
-      await SharedPrefsManager.saveFcmToken(newToken);
-      _logToken(newToken);
-    }, onError: (error, stack) {
-      debugPrint("FCM ERROR: Error in onTokenRefresh listener: $error\n$stack");
-      developer.log(
-        "FCM_TOKEN ERROR in onTokenRefresh: $error",
-        name: "FCM_TOKEN",
-        error: error,
-        stackTrace: stack,
-      );
-    });
+    try {
+      _fcm.onTokenRefresh.listen((newToken) async {
+        debugPrint("FCM: Token refreshed event received.");
+        await SharedPrefsManager.saveFcmToken(newToken);
+        _logToken(newToken);
+      }, onError: (error, stack) {
+        debugPrint("FCM ERROR: Error in onTokenRefresh listener: $error\n$stack");
+        developer.log(
+          "FCM_TOKEN ERROR in onTokenRefresh: $error",
+          name: "FCM_TOKEN",
+          error: error,
+          stackTrace: stack,
+        );
+      });
+    } catch (e) {
+      debugPrint("FCM WARNING: onTokenRefresh subscription failed: $e");
+    }
   }
 
   /// Helper to print the full token in Android Logcat and Flutter Debug Console.
@@ -282,6 +299,14 @@ class NotificationService {
     _listenersRegistered = true;
 
     debugPrint("FCM: Registering Foreground, Background, and Terminated message listeners...");
+    try {
+      _registerMessageListeners();
+    } catch (e) {
+      debugPrint("FCM WARNING: Registering message listeners failed: $e");
+    }
+  }
+
+  void _registerMessageListeners() {
 
     // 1. FOREGROUND STATE: App is open and active
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
@@ -331,6 +356,8 @@ class NotificationService {
           NotificationNavigationHandler.navigateFromPayload(payload);
         });
       }
+    }).catchError((Object e) {
+      debugPrint("FCM WARNING: getInitialMessage failed: $e");
     });
   }
 
@@ -472,9 +499,7 @@ class NotificationService {
 
     if (token == null || token.isEmpty) {
       try {
-        if (Firebase.apps.isEmpty) {
-          await Firebase.initializeApp();
-        }
+        if (!await ensureFirebase()) return null;
         debugPrint("NotificationService: Calling FirebaseMessaging.instance.getToken()...");
         token = await _fcm.getToken();
         if (token != null && token.isNotEmpty) {

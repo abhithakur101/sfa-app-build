@@ -80,41 +80,35 @@ class EligiblePlanModel {
         'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
         'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
       ];
-      return "${dt.day} ${months[dt.month - 1]} ${dt.year}";
+      return "${dt.day.toString().padLeft(2, '0')} ${months[dt.month - 1]} ${dt.year}";
     } catch (_) {
       return dateStr;
     }
   }
 
+  /// "<dd MMM yyyy> · <Local/Outstation> · <N> customers" (range: "from - to").
+  /// Never shows planReference (it currently equals the UUID).
   String get displayText {
-    final type = planType.toUpperCase();
-    final custText = "$customerCount ${customerCount == 1 ? 'customer' : 'customers'}";
-
-    if (fromDate.isNotEmpty && toDate.isNotEmpty && fromDate != toDate) {
-      try {
-        final fDt = DateTime.parse(fromDate);
-        final tDt = DateTime.parse(toDate);
-        final months = [
-          'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-        ];
-        String rangeStr;
-        if (fDt.year == tDt.year) {
-          if (fDt.month == tDt.month) {
-            rangeStr = "${fDt.day} ${months[fDt.month - 1]} to ${tDt.day} ${months[tDt.month - 1]} ${tDt.year}";
-          } else {
-            rangeStr = "${fDt.day} ${months[fDt.month - 1]} to ${tDt.day} ${months[tDt.month - 1]} ${tDt.year}";
-          }
-        } else {
-          rangeStr = "${fDt.day} ${months[fDt.month - 1]} ${fDt.year} to ${tDt.day} ${months[tDt.month - 1]} ${tDt.year}";
-        }
-        return "$type - $rangeStr - $custText";
-      } catch (_) {}
-    }
-
-    final formattedFrom = _formatDateString(fromDate);
-    return "$type - $formattedFrom - $custText";
+    final type = planType.toUpperCase() == 'OUTSTATION' ? 'Outstation' : 'Local';
+    final custText =
+        "$customerCount ${customerCount == 1 ? 'customer' : 'customers'}";
+    final from = _formatDateString(fromDate);
+    final to = _formatDateString(toDate);
+    final dateText = (toDate.isNotEmpty && fromDate != toDate) ? "$from - $to" : from;
+    final dest = destination?.trim() ?? '';
+    final typeText =
+        (type == 'Outstation' && dest.isNotEmpty) ? "$type $dest" : type;
+    return "$dateText · $typeText · $custText";
   }
+
+  // Equality by plan UUID so a refreshed list still matches the selected plan.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EligiblePlanModel && other.planUuid == planUuid);
+
+  @override
+  int get hashCode => planUuid.hashCode;
 }
 
 class ExpensePlanInfoModel {
