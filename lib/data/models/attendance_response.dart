@@ -36,6 +36,9 @@ class AttendanceData {
   final String businessDate;
   final String? checkInAt;
   final String? checkOutAt;
+  final String? checkInLocal;
+  final String? checkOutLocal;
+  final String? companyTimeZone;
   final double? checkInLatitude;
   final double? checkInLongitude;
   final double? checkInAccuracyMeters;
@@ -54,6 +57,9 @@ class AttendanceData {
     required this.businessDate,
     this.checkInAt,
     this.checkOutAt,
+    this.checkInLocal,
+    this.checkOutLocal,
+    this.companyTimeZone,
     this.checkInLatitude,
     this.checkInLongitude,
     this.checkInAccuracyMeters,
@@ -74,6 +80,9 @@ class AttendanceData {
       businessDate: (json['businessDate'] ?? '').toString(),
       checkInAt: json['checkInAt']?.toString(),
       checkOutAt: json['checkOutAt']?.toString(),
+      checkInLocal: json['checkInLocal']?.toString(),
+      checkOutLocal: json['checkOutLocal']?.toString(),
+      companyTimeZone: json['companyTimeZone']?.toString(),
       checkInLatitude: (json['checkInLatitude'] as num?)?.toDouble(),
       checkInLongitude: (json['checkInLongitude'] as num?)?.toDouble(),
       checkInAccuracyMeters: (json['checkInAccuracyMeters'] as num?)?.toDouble(),

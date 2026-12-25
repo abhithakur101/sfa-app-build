@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter_practice_sr_level/core/utils/date_time_utils.dart';
 import 'package:flutter_practice_sr_level/data/datasource/remote/visit_plans_api_service.dart';
 import 'package:flutter_practice_sr_level/data/datasource/remote/visit_api_service.dart';
 import 'package:flutter_practice_sr_level/data/models/my_visits_response.dart';
@@ -265,26 +266,35 @@ class VisitHistoryViewModel extends GetxController {
   }
 
   VisitItemModel _mapVisitHistoryItemToModel(VisitHistoryItem item) {
-    String formatTime(String? timeStr, String fallback) {
-      if (timeStr == null || timeStr.trim().isEmpty) return fallback;
-      try {
-        if (timeStr.contains('T')) {
-          final dt = DateTime.parse(timeStr);
-          return DateFormat('HH:mm').format(dt);
+    String resolveInTime(VisitHistoryItem item) {
+      if (item.checkInLocal != null && item.checkInLocal!.trim().isNotEmpty) {
+        return item.checkInLocal!.trim();
+      }
+      if (item.checkInTime != null && item.checkInTime!.trim().isNotEmpty) {
+        final formatted = DateTimeUtils.formatDisplayTime(item.checkInTime, is24Hour: true);
+        if (formatted.isNotEmpty && formatted != '--:--') {
+          return formatted;
         }
-        final parts = timeStr.trim().split(':');
-        if (parts.length >= 2) {
-          final h = parts[0].padLeft(2, '0');
-          final m = parts[1].padLeft(2, '0');
-          return '$h:$m';
+      }
+      return '-';
+    }
+
+    String resolveOutTime(VisitHistoryItem item) {
+      if (item.checkOutLocal != null && item.checkOutLocal!.trim().isNotEmpty) {
+        return item.checkOutLocal!.trim();
+      }
+      if (item.checkOutTime != null && item.checkOutTime!.trim().isNotEmpty) {
+        final formatted = DateTimeUtils.formatDisplayTime(item.checkOutTime, is24Hour: true);
+        if (formatted.isNotEmpty && formatted != '--:--') {
+          return formatted;
         }
-      } catch (_) {}
-      return timeStr;
+      }
+      return '-';
     }
 
     final dateStr = item.visitDate ?? DateFormat('yyyy-MM-dd').format(DateTime.now());
-    final inT = formatTime(item.checkInTime, '10:00');
-    final outT = formatTime(item.checkOutTime, '10:35');
+    final inT = resolveInTime(item);
+    final outT = resolveOutTime(item);
 
     VisitOrderItemModel? orderModel;
     if (item.visitResult == 'WITH_ORDER' || item.orders.isNotEmpty || (item.orderAmount != null && item.orderAmount! > 0)) {

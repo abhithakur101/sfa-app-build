@@ -113,7 +113,9 @@ class _MeetingActivityDetailDialogState extends State<MeetingActivityDetailDialo
 
                 final item = viewModel.selectedDetail.value ?? widget.initialItem;
                 final formattedDate = DateTimeUtils.formatDisplayDate(item.meetingDate);
-                final formattedCreated = DateTimeUtils.formatDisplayDateTime(item.createdAt);
+                final formattedCreated = (item.createdAtLocal != null && item.createdAtLocal!.trim().isNotEmpty)
+                    ? item.createdAtLocal!.trim()
+                    : DateTimeUtils.formatDisplayDateTime(item.createdAt);
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(20),

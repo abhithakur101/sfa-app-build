@@ -97,12 +97,19 @@ class MeetingActivityViewModel extends GetxController {
           attendanceWarningMessage.value = '';
 
           final attMap = res.data!.attendance;
-          if (attMap is Map && attMap['checkInAt'] != null) {
-            final rawCheckIn = attMap['checkInAt'].toString();
-            checkInTimeStr.value = DateTimeUtils.formatDisplayTime(rawCheckIn);
-            try {
-              checkInDateTime.value = DateTime.parse(rawCheckIn);
-            } catch (_) {}
+          if (attMap is Map) {
+            final checkInLocal = attMap['checkInLocal']?.toString();
+            final rawCheckIn = attMap['checkInAt']?.toString();
+            if (checkInLocal != null && checkInLocal.trim().isNotEmpty) {
+              checkInTimeStr.value = checkInLocal.trim();
+            } else if (rawCheckIn != null && rawCheckIn.trim().isNotEmpty) {
+              checkInTimeStr.value = DateTimeUtils.formatDisplayTime(rawCheckIn);
+            }
+            if (rawCheckIn != null && rawCheckIn.trim().isNotEmpty) {
+              try {
+                checkInDateTime.value = DateTime.parse(rawCheckIn);
+              } catch (_) {}
+            }
           }
         } else if (status == 'CHECKED_OUT') {
           canCreateMeeting.value = false;

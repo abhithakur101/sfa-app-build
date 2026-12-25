@@ -411,22 +411,33 @@ class AuthApiService {
 
       if (response.statusCode == 200 ||
           response.statusCode == 401 ||
-          response.statusCode == 400) {
-        final resetResponse = ResetPasswordResponse.fromJson(
-          jsonDecode(response.body),
-        );
-        if (resetResponse.success && resetResponse.code == "SUCCESS") {
-          return resetResponse;
-        } else {
-          throw Exception(
-            resetResponse.message.isNotEmpty
-                ? resetResponse.message
-                : "Failed to reset password",
+          response.statusCode == 400 ||
+          response.statusCode == 422) {
+        try {
+          final resetResponse = ResetPasswordResponse.fromJson(
+            jsonDecode(response.body),
           );
+          if (resetResponse.success && resetResponse.code == "SUCCESS") {
+            return resetResponse;
+          } else if (resetResponse.message.isNotEmpty) {
+            throw Exception(resetResponse.message);
+          }
+        } catch (e) {
+          if (e is Exception && !e.toString().startsWith("Exception: FormatException")) {
+            rethrow;
+          }
         }
-      } else {
-        throw Exception("Network error: ${response.statusCode}");
       }
+
+      String serverMessage = "Failed to reset password (${response.statusCode})";
+      try {
+        final json = jsonDecode(response.body);
+        if (json is Map && json['message'] != null && json['message'].toString().isNotEmpty) {
+          serverMessage = json['message'].toString();
+        }
+      } catch (_) {}
+
+      throw Exception(serverMessage);
     } catch (e) {
       if (response == null) {
         _logApiCall(

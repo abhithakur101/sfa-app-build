@@ -118,6 +118,7 @@ import 'package:flutter_practice_sr_level/data/datasource/remote/auth_api_servic
 import 'package:flutter_practice_sr_level/data/datasource/remote/visit_plans_api_service.dart';
 import 'package:flutter_practice_sr_level/data/datasource/remote/visit_api_service.dart';
 import 'package:flutter_practice_sr_level/domain/repositories/ticket_repository.dart';
+import 'package:flutter_practice_sr_level/domain/repositories/auth_repository.dart';
 import 'package:flutter_practice_sr_level/routes/route_names.dart';
 
 class AppRoutes {
@@ -140,9 +141,12 @@ class AppRoutes {
       name: RoutesName.login_view,
       page: () => const LoginScreen(),
       binding: BindingsBuilder(() {
-        Get.lazyPut(() => AuthApiService());
-        Get.lazyPut(() => AuthRepositoryImpl(Get.find<AuthApiService>()));
-        Get.lazyPut(() => LoginUseCase(Get.find<AuthRepositoryImpl>()));
+        Get.lazyPut(() => AuthApiService(), fenix: true);
+        Get.lazyPut<AuthRepository>(
+          () => AuthRepositoryImpl(Get.find<AuthApiService>()),
+          fenix: true,
+        );
+        Get.lazyPut(() => LoginUseCase(Get.find<AuthRepository>()));
         Get.lazyPut(() => LoginViewModel(Get.find<LoginUseCase>()));
       }),
     ),
@@ -150,19 +154,22 @@ class AppRoutes {
       name: RoutesName.otp_view,
       page: () => const OtpVerificationScreen(),
       binding: BindingsBuilder(() {
-        Get.lazyPut(() => AuthApiService());
-        Get.lazyPut(() => AuthRepositoryImpl(Get.find<AuthApiService>()));
-        Get.lazyPut(() => VerifyOtpUseCase(Get.find<AuthRepositoryImpl>()));
+        Get.lazyPut(() => AuthApiService(), fenix: true);
+        Get.lazyPut<AuthRepository>(
+          () => AuthRepositoryImpl(Get.find<AuthApiService>()),
+          fenix: true,
+        );
+        Get.lazyPut(() => VerifyOtpUseCase(Get.find<AuthRepository>()));
         Get.lazyPut(
-          () => VerifyLoginOtpUseCase(Get.find<AuthRepositoryImpl>()),
+          () => VerifyLoginOtpUseCase(Get.find<AuthRepository>()),
         );
         Get.lazyPut(
-          () => SendLoginOtpUseCase(Get.find<AuthRepositoryImpl>()),
+          () => SendLoginOtpUseCase(Get.find<AuthRepository>()),
         );
         Get.lazyPut(
-          () => ForgotPasswordUseCase(Get.find<AuthRepositoryImpl>()),
+          () => ForgotPasswordUseCase(Get.find<AuthRepository>()),
         );
-        Get.lazyPut(() => LoginUseCase(Get.find<AuthRepositoryImpl>()));
+        Get.lazyPut(() => LoginUseCase(Get.find<AuthRepository>()));
         Get.lazyPut(
           () => OtpVerificationViewModel(
             verifyOtpUseCase: Get.find<VerifyOtpUseCase>(),
@@ -215,17 +222,20 @@ class AppRoutes {
       name: RoutesName.forgot_password_view,
       page: () => const ForgotPasswordScreen(),
       binding: BindingsBuilder(() {
-        Get.lazyPut(() => AuthApiService());
-        Get.lazyPut(() => AuthRepositoryImpl(Get.find<AuthApiService>()));
-        Get.lazyPut(
-          () => SendLoginOtpUseCase(Get.find<AuthRepositoryImpl>()),
+        Get.lazyPut(() => AuthApiService(), fenix: true);
+        Get.lazyPut<AuthRepository>(
+          () => AuthRepositoryImpl(Get.find<AuthApiService>()),
+          fenix: true,
         );
         Get.lazyPut(
-          () => ForgotPasswordUseCase(Get.find<AuthRepositoryImpl>()),
+          () => SendLoginOtpUseCase(Get.find<AuthRepository>()),
         );
-        Get.lazyPut(() => VerifyOtpUseCase(Get.find<AuthRepositoryImpl>()));
         Get.lazyPut(
-          () => UpdatePasswordUseCase(Get.find<AuthRepositoryImpl>()),
+          () => ForgotPasswordUseCase(Get.find<AuthRepository>()),
+        );
+        Get.lazyPut(() => VerifyOtpUseCase(Get.find<AuthRepository>()));
+        Get.lazyPut(
+          () => UpdatePasswordUseCase(Get.find<AuthRepository>()),
         );
         Get.lazyPut(
           () => ForgotPasswordViewModel(
@@ -560,10 +570,13 @@ class AppRoutes {
       name: RoutesName.reset_password_view,
       page: () => const ResetPasswordScreen(),
       binding: BindingsBuilder(() {
-        Get.lazyPut(() => AuthApiService());
-        Get.lazyPut(() => AuthRepositoryImpl(Get.find<AuthApiService>()));
+        Get.lazyPut(() => AuthApiService(), fenix: true);
+        Get.lazyPut<AuthRepository>(
+          () => AuthRepositoryImpl(Get.find<AuthApiService>()),
+          fenix: true,
+        );
         Get.lazyPut(
-          () => UpdatePasswordUseCase(Get.find<AuthRepositoryImpl>()),
+          () => UpdatePasswordUseCase(Get.find<AuthRepository>()),
         );
         Get.lazyPut(
           () => ResetPasswordViewModel(

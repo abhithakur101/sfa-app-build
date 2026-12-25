@@ -952,8 +952,8 @@ class DailyVisitPlansScreen extends StatelessWidget {
   }
 
   Widget _buildCustomerItemCard(DailyVisitCustomerItem customer, VisitPlansViewModel viewModel) {
-    final checkInStr = viewModel.formatUtcToIst(customer.checkInTime);
-    final checkOutStr = viewModel.formatUtcToIst(customer.checkOutTime);
+    final checkInStr = viewModel.formatCustomerCheckIn(customer);
+    final checkOutStr = viewModel.formatCustomerCheckOut(customer);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),

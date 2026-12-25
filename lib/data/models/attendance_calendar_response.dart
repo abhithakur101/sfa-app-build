@@ -100,6 +100,9 @@ class AttendanceCalendarDay {
   final bool isLate;
   final String? checkInAt;
   final String? checkOutAt;
+  final String? checkInLocal;
+  final String? checkOutLocal;
+  final String? companyTimeZone;
   final int? workedMinutes;
 
   AttendanceCalendarDay({
@@ -110,6 +113,9 @@ class AttendanceCalendarDay {
     this.isLate = false,
     this.checkInAt,
     this.checkOutAt,
+    this.checkInLocal,
+    this.checkOutLocal,
+    this.companyTimeZone,
     this.workedMinutes,
   });
 
@@ -122,6 +128,9 @@ class AttendanceCalendarDay {
       isLate: _parseBool(json['isLate'] ?? json['late']),
       checkInAt: json['checkInAt']?.toString() ?? json['checkIn']?.toString(),
       checkOutAt: json['checkOutAt']?.toString() ?? json['checkOut']?.toString(),
+      checkInLocal: json['checkInLocal']?.toString(),
+      checkOutLocal: json['checkOutLocal']?.toString(),
+      companyTimeZone: json['companyTimeZone']?.toString(),
       workedMinutes: json['workedMinutes'] != null ? _parseInt(json['workedMinutes']) : null,
     );
   }

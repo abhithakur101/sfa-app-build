@@ -293,7 +293,9 @@ class AttendanceCalendarScreen extends StatelessWidget {
         final statusLabel = _getStatusLabel(statusStr);
 
         String checkInStr = 'Not recorded';
-        if (dayData?.checkInAt != null && dayData!.checkInAt!.isNotEmpty) {
+        if (dayData?.checkInLocal != null && dayData!.checkInLocal!.trim().isNotEmpty) {
+          checkInStr = dayData!.checkInLocal!.trim();
+        } else if (dayData?.checkInAt != null && dayData!.checkInAt!.isNotEmpty) {
           try {
             final dt = DateTime.parse(dayData.checkInAt!).toLocal();
             checkInStr = DateFormat('hh:mm a').format(dt);
@@ -302,7 +304,9 @@ class AttendanceCalendarScreen extends StatelessWidget {
         }
 
         String checkOutStr = 'Not recorded';
-        if (dayData?.checkOutAt != null && dayData!.checkOutAt!.isNotEmpty) {
+        if (dayData?.checkOutLocal != null && dayData!.checkOutLocal!.trim().isNotEmpty) {
+          checkOutStr = dayData!.checkOutLocal!.trim();
+        } else if (dayData?.checkOutAt != null && dayData!.checkOutAt!.isNotEmpty) {
           try {
             final dt = DateTime.parse(dayData.checkOutAt!).toLocal();
             checkOutStr = DateFormat('hh:mm a').format(dt);

@@ -233,6 +233,8 @@ class DailyVisitCustomerItem {
   final String visitStatus; // COMPLETED, MISSED, IN_PROGRESS, PLANNED
   final String? checkInTime; // UTC ISO String
   final String? checkOutTime; // UTC ISO String
+  final String? checkInLocal;
+  final String? checkOutLocal;
   final String? phone;
   final String? address;
 
@@ -247,6 +249,8 @@ class DailyVisitCustomerItem {
     required this.visitStatus,
     this.checkInTime,
     this.checkOutTime,
+    this.checkInLocal,
+    this.checkOutLocal,
     this.phone,
     this.address,
   });
@@ -281,6 +285,8 @@ class DailyVisitCustomerItem {
       visitStatus: (json['visitStatus'] ?? json['status'] ?? 'PLANNED').toString().toUpperCase(),
       checkInTime: json['checkInTime']?.toString(),
       checkOutTime: json['checkOutTime']?.toString(),
+      checkInLocal: json['checkInLocal']?.toString(),
+      checkOutLocal: json['checkOutLocal']?.toString(),
       phone: json['phone']?.toString() ?? json['mobile']?.toString(),
       address: json['address']?.toString() ?? json['area']?.toString(),
     );

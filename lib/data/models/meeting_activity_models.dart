@@ -54,6 +54,7 @@ class MeetingActivityItem {
   final String modeLabel;
   final int? durationMinutes;
   final String? createdAt;
+  final String? createdAtLocal;
 
   MeetingActivityItem({
     required this.id,
@@ -66,6 +67,7 @@ class MeetingActivityItem {
     required this.modeLabel,
     this.durationMinutes,
     this.createdAt,
+    this.createdAtLocal,
   });
 
   factory MeetingActivityItem.fromJson(Map<String, dynamic> json) {
@@ -102,6 +104,7 @@ class MeetingActivityItem {
       modeLabel: label,
       durationMinutes: duration,
       createdAt: json['createdAt']?.toString() ?? json['createdOn']?.toString(),
+      createdAtLocal: json['createdAtLocal']?.toString(),
     );
   }
 
@@ -115,6 +118,7 @@ class MeetingActivityItem {
         'mode': mode,
         'durationMinutes': durationMinutes,
         'createdAt': createdAt,
+        'createdAtLocal': createdAtLocal,
       };
 }
 

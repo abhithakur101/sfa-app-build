@@ -77,6 +77,9 @@ class DayStatusData {
   final String? attendanceUuid;
   final String? checkInAt;
   final String? checkOutAt;
+  final String? checkInLocal;
+  final String? checkOutLocal;
+  final String? companyTimeZone;
   final String? regularizationStatus;
   final DayRegularizationInfo? regularization;
 
@@ -92,6 +95,9 @@ class DayStatusData {
     this.attendanceUuid,
     this.checkInAt,
     this.checkOutAt,
+    this.checkInLocal,
+    this.checkOutLocal,
+    this.companyTimeZone,
     this.regularizationStatus,
     this.regularization,
   });
@@ -119,6 +125,9 @@ class DayStatusData {
       attendanceUuid: json['attendanceUuid']?.toString() ?? json['uuid']?.toString(),
       checkInAt: json['checkInAt']?.toString() ?? json['checkIn']?.toString(),
       checkOutAt: json['checkOutAt']?.toString() ?? json['checkOut']?.toString(),
+      checkInLocal: json['checkInLocal']?.toString(),
+      checkOutLocal: json['checkOutLocal']?.toString(),
+      companyTimeZone: json['companyTimeZone']?.toString(),
       regularizationStatus: regStatus,
       regularization: regInfo,
     );

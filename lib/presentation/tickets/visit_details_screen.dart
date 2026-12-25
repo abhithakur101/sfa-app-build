@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
@@ -9,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../domain/entities/outlet.dart';
 import '../../data/models/active_visit_response.dart';
+import '../../data/models/visit_details_models.dart';
 import '../../routes/route_names.dart';
 import '../../core/widgets/authenticated_network_image.dart';
 import '../../core/widgets/app_shimmer.dart';
@@ -47,7 +49,10 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
 
   // Timer for visit duration
   late Timer _timer;
-  int _secondsElapsed = 765; // Starts at 12 min 45 sec (from design)
+  int _secondsElapsed = 0; // Starts from 0 or calculated elapsed time from checkInTime
+
+  String? _lastSyncedCheckInTime;
+  int? _lastSyncedDuration;
 
   final List<SuggestedOrderItem> _suggestedItems = [
     SuggestedOrderItem(id: 0, name: 'Engine oil 1L', units: 12, unitPrice: 320),
@@ -69,35 +74,101 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
     _startTimer();
   }
 
+  int _calculateElapsedFromCheckInTime(String checkInTimeStr) {
+    if (checkInTimeStr.isEmpty) return 0;
+    try {
+      final trimmed = checkInTimeStr.trim();
+      DateTime? checkInDate;
+
+      if (trimmed.endsWith('Z') || trimmed.contains('+') || RegExp(r'-\d{2}:\d{2}$').hasMatch(trimmed)) {
+        checkInDate = DateTime.tryParse(trimmed)?.toUtc();
+      } else if (trimmed.contains('T')) {
+        checkInDate = DateTime.tryParse('${trimmed}Z')?.toUtc();
+      } else if (RegExp(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}').hasMatch(trimmed)) {
+        checkInDate = DateTime.tryParse('${trimmed.replaceAll(' ', 'T')}Z')?.toUtc();
+      } else {
+        checkInDate = DateTime.tryParse(trimmed)?.toUtc();
+      }
+
+      if (checkInDate != null) {
+        final nowUtc = DateTime.now().toUtc();
+        final diff = nowUtc.difference(checkInDate).inSeconds;
+        return diff > 0 ? diff : 0;
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error parsing checkInTime '$checkInTimeStr': $e");
+      }
+    }
+    return 0;
+  }
+
   void _initializeTimerFromCheckInTime() {
     final args = Get.arguments;
     String? checkInTimeStr;
+    int? durationSec;
+
     if (args is Map) {
       if (args['activeVisit'] != null) {
         final active = args['activeVisit'];
         if (active is ActiveVisitInfo) {
           checkInTimeStr = active.checkInTime;
-        } else if (active is Map && active['checkInTime'] != null) {
-          checkInTimeStr = active['checkInTime'].toString();
+          durationSec = active.durationSeconds;
+        } else if (active is Map) {
+          checkInTimeStr = active['checkInTime']?.toString();
+          durationSec = (active['durationSeconds'] as num?)?.toInt();
         }
-      } else if (args['checkInTime'] != null) {
-        checkInTimeStr = args['checkInTime'].toString();
+      } else {
+        if (args['checkInTime'] != null) {
+          checkInTimeStr = args['checkInTime'].toString();
+        }
+        if (args['durationSeconds'] != null) {
+          durationSec = (args['durationSeconds'] as num?)?.toInt();
+        }
       }
     }
-    if (checkInTimeStr != null && checkInTimeStr.isNotEmpty) {
-      try {
-        final checkInDate = DateTime.parse(checkInTimeStr);
-        final diff = DateTime.now().difference(checkInDate).inSeconds;
-        if (diff > 0) {
-          _secondsElapsed = diff;
-        }
-      } catch (_) {}
+
+    if (durationSec != null && durationSec > 0) {
+      _secondsElapsed = durationSec;
+      _lastSyncedDuration = durationSec;
+    } else if (checkInTimeStr != null && checkInTimeStr.isNotEmpty) {
+      _lastSyncedCheckInTime = checkInTimeStr;
+      final elapsed = _calculateElapsedFromCheckInTime(checkInTimeStr);
+      if (elapsed > 0) {
+        _secondsElapsed = elapsed;
+      }
+    }
+  }
+
+  void _syncTimerFromApiData(VisitDetailsData? apiData) {
+    if (apiData == null || apiData.visitDetails == null) return;
+    final vd = apiData.visitDetails!;
+
+    final apiCheckInTime = vd.checkInTime;
+    final apiDurationSec = vd.durationSeconds;
+
+    if (apiDurationSec != null && apiDurationSec > 0 && apiDurationSec != _lastSyncedDuration) {
+      _lastSyncedDuration = apiDurationSec;
+      _secondsElapsed = apiDurationSec;
+    } else if (apiCheckInTime != null && apiCheckInTime.isNotEmpty && apiCheckInTime != _lastSyncedCheckInTime) {
+      _lastSyncedCheckInTime = apiCheckInTime;
+      final elapsed = _calculateElapsedFromCheckInTime(apiCheckInTime);
+      if (elapsed > 0) {
+        _secondsElapsed = elapsed;
+      }
     }
   }
 
   void _startTimer() {
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) {
+        final viewModel = Get.isRegistered<VisitDetailsViewModel>()
+            ? Get.find<VisitDetailsViewModel>()
+            : null;
+        if (viewModel != null && viewModel.isVisitCompleted.value) {
+          timer.cancel();
+          return;
+        }
         setState(() {
           _secondsElapsed++;
         });
@@ -112,9 +183,15 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   }
 
   String _formatTimer(int totalSeconds) {
-    final minutes = (totalSeconds ~/ 60).toString().padLeft(2, '0');
-    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
+    if (totalSeconds <= 0) return '00:00';
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    }
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   int get _calculatedOrderTotal {
@@ -161,6 +238,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
         final isLoading = viewModel.isLoading.value;
         final errorMessage = viewModel.errorMessage.value;
         final apiData = viewModel.visitDetailsData.value;
+        _syncTimerFromApiData(apiData);
         final cust = apiData?.customerDetails;
 
         final String firmName = cust?.customerName?.trim().isNotEmpty == true

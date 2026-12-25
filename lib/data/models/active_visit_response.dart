@@ -47,6 +47,7 @@ class ActiveVisitInfo {
   final String? customerName;
   final String? visitType;
   final String? checkInTime;
+  final int? durationSeconds;
 
   ActiveVisitInfo({
     this.visitId,
@@ -54,6 +55,7 @@ class ActiveVisitInfo {
     this.customerName,
     this.visitType,
     this.checkInTime,
+    this.durationSeconds,
   });
 
   factory ActiveVisitInfo.fromJson(Map<String, dynamic> json) {
@@ -69,7 +71,11 @@ class ActiveVisitInfo {
       visitType: json['visitType']?.toString(),
       checkInTime: json['checkInTime']?.toString() ??
           json['startedAt']?.toString() ??
+          json['createdAt']?.toString() ??
           json['checkInTime']?.toString(),
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ??
+          (json['duration'] as num?)?.toInt() ??
+          (json['elapsedSeconds'] as num?)?.toInt(),
     );
   }
 
@@ -80,6 +86,7 @@ class ActiveVisitInfo {
       'customerName': customerName,
       'visitType': visitType,
       'checkInTime': checkInTime,
+      'durationSeconds': durationSeconds,
     };
   }
 }

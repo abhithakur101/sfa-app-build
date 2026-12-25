@@ -373,6 +373,32 @@ class VisitPlansViewModel extends GetxController {
     return DateTimeUtils.formatDisplayTime(utcIsoString);
   }
 
+  String formatCustomerCheckIn(DailyVisitCustomerItem customer) {
+    if (customer.checkInLocal != null && customer.checkInLocal!.trim().isNotEmpty) {
+      return customer.checkInLocal!.trim();
+    }
+    if (customer.checkInTime != null && customer.checkInTime!.trim().isNotEmpty) {
+      final formatted = formatUtcToIst(customer.checkInTime);
+      if (formatted.isNotEmpty && formatted != '--:--') {
+        return formatted;
+      }
+    }
+    return '-';
+  }
+
+  String formatCustomerCheckOut(DailyVisitCustomerItem customer) {
+    if (customer.checkOutLocal != null && customer.checkOutLocal!.trim().isNotEmpty) {
+      return customer.checkOutLocal!.trim();
+    }
+    if (customer.checkOutTime != null && customer.checkOutTime!.trim().isNotEmpty) {
+      final formatted = formatUtcToIst(customer.checkOutTime);
+      if (formatted.isNotEmpty && formatted != '--:--') {
+        return formatted;
+      }
+    }
+    return '-';
+  }
+
   void changeView(String view) {
     selectedView.value = view;
   }

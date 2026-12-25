@@ -95,6 +95,9 @@ class VisitHistoryItem {
   final String status; // COMPLETED / IN_PROGRESS / MISSED
   final String? checkInTime;
   final String? checkOutTime;
+  final String? checkInLocal;
+  final String? checkOutLocal;
+  final String? companyTimeZone;
   final int? durationSeconds;
   final VisitHistoryOutlet? outlet;
   final String visitResult; // WITH_ORDER / WITHOUT_ORDER
@@ -109,6 +112,9 @@ class VisitHistoryItem {
     required this.status,
     this.checkInTime,
     this.checkOutTime,
+    this.checkInLocal,
+    this.checkOutLocal,
+    this.companyTimeZone,
     this.durationSeconds,
     this.outlet,
     required this.visitResult,
@@ -150,6 +156,9 @@ class VisitHistoryItem {
       checkOutTime: json['checkOutTime']?.toString() ??
           json['checkOut']?.toString() ??
           json['completedAt']?.toString(),
+      checkInLocal: json['checkInLocal']?.toString(),
+      checkOutLocal: json['checkOutLocal']?.toString(),
+      companyTimeZone: json['companyTimeZone']?.toString(),
       durationSeconds: (json['durationSeconds'] as num?)?.toInt() ??
           (json['duration'] as num?)?.toInt(),
       outlet: json['outlet'] != null && json['outlet'] is Map<String, dynamic>

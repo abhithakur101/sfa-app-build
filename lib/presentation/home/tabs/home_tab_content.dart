@@ -1267,10 +1267,6 @@ class _HomeTabContentState extends State<HomeTabContent>
                           color: Colors.grey.shade300,
                           margin: const EdgeInsets.symmetric(vertical: 4),
                         ),
-                        const Text(
-                          '/100',
-                          style: TextStyle(fontSize: 12, color: Colors.black45),
-                        ),
                       ],
                     ),
                   ],

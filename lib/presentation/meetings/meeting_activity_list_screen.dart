@@ -400,6 +400,20 @@ class MeetingActivityListScreen extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ],
+
+            if (item.createdAtLocal != null && item.createdAtLocal!.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Created: ${item.createdAtLocal!.trim()}',
+                style: const TextStyle(fontSize: 10.5, color: secondaryTextColor),
+              ),
+            ] else if (item.createdAt != null && item.createdAt!.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Created: ${DateTimeUtils.formatDisplayDateTime(item.createdAt!)}',
+                style: const TextStyle(fontSize: 10.5, color: secondaryTextColor),
+              ),
+            ],
           ],
         ),
       ),

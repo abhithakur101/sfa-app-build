@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'routes/routes.dart';
 import 'routes/route_names.dart';
+import 'bindings/initial_binding.dart';
 import 'core/colors/app_colors.dart';
 import 'core/utils/shared_prefs_manager.dart';
 import 'core/services/notification_service.dart';
@@ -75,6 +76,7 @@ class MyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
+      initialBinding: InitialBinding(),
       initialRoute: initialRoute,
       getPages: AppRoutes.appRoutes(),
     );

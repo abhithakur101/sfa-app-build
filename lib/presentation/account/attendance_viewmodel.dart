@@ -171,19 +171,33 @@ class AttendanceViewModel extends GetxController {
     // 2. Check-in and Check-out Times
     String? checkInTimeStr;
     DateTime? checkInDt;
-    if (data.checkInAt != null && data.checkInAt!.isNotEmpty) {
+    if (data.checkInLocal != null && data.checkInLocal!.trim().isNotEmpty) {
+      checkInTimeStr = data.checkInLocal!.trim();
+    } else if (data.checkInAt != null && data.checkInAt!.isNotEmpty) {
       try {
         checkInDt = DateTime.parse(data.checkInAt!).toLocal();
         checkInTimeStr = DateFormat('hh:mm a').format(checkInDt);
       } catch (_) {}
     }
+    if (checkInDt == null && data.checkInAt != null && data.checkInAt!.isNotEmpty) {
+      try {
+        checkInDt = DateTime.parse(data.checkInAt!).toLocal();
+      } catch (_) {}
+    }
 
     String? checkOutTimeStr;
     DateTime? checkOutDt;
-    if (data.checkOutAt != null && data.checkOutAt!.isNotEmpty) {
+    if (data.checkOutLocal != null && data.checkOutLocal!.trim().isNotEmpty) {
+      checkOutTimeStr = data.checkOutLocal!.trim();
+    } else if (data.checkOutAt != null && data.checkOutAt!.isNotEmpty) {
       try {
         checkOutDt = DateTime.parse(data.checkOutAt!).toLocal();
         checkOutTimeStr = DateFormat('hh:mm a').format(checkOutDt);
+      } catch (_) {}
+    }
+    if (checkOutDt == null && data.checkOutAt != null && data.checkOutAt!.isNotEmpty) {
+      try {
+        checkOutDt = DateTime.parse(data.checkOutAt!).toLocal();
       } catch (_) {}
     }
 
