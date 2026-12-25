@@ -49,7 +49,7 @@ class _HomeTabContentState extends State<HomeTabContent>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildQuickActions(),
+            _buildQuickActions(viewModel),
             _buildStartDayCard(viewModel),
             _buildTodaysBusiness(viewModel),
             _buildTodaysJourney(viewModel),
@@ -64,7 +64,7 @@ class _HomeTabContentState extends State<HomeTabContent>
     );
   }
 
-  Widget _buildQuickActions() {
+  Widget _buildQuickActions(HomeViewModel viewModel) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -85,18 +85,14 @@ class _HomeTabContentState extends State<HomeTabContent>
                 Icons.location_on_outlined,
                 primaryBlue,
                 null,
+                onTap: () => Get.toNamed(RoutesName.create_plan_view),
               ),
               _buildQuickActionCard(
                 'New Order',
                 Icons.inventory_2_outlined,
                 primaryDarkBlue,
-                2,
-              ),
-              _buildQuickActionCard(
-                'Collect',
-                Icons.attach_money_rounded,
-                primaryBlue,
-                5,
+                null,
+                onTap: () => viewModel.handleOrderQuickAction(),
               ),
               _buildQuickActionCard(
                 'Reports',

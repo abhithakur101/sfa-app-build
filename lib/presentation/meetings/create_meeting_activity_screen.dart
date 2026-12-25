@@ -151,8 +151,7 @@ class _CreateMeetingActivityScreenState extends State<CreateMeetingActivityScree
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
+                              Expanded(child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     _buildFieldLabel('End Time (HH:mm)', isRequired: true),

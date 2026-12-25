@@ -8,6 +8,9 @@ import '../../data/models/my_geographies_response.dart';
 import '../../data/models/visit_plan_customers_response.dart';
 import '../../data/models/visit_plan_models.dart';
 import '../widgets/api_error_dialog.dart';
+import '../dashboard/dashboard_viewmodel.dart';
+import 'tickets_viewmodel.dart';
+import '../../routes/route_names.dart';
 
 /// Zone Info Mapping matching the HTML Prototype
 const Map<String, List<String>> Z = {
@@ -491,20 +494,36 @@ class CreatePlanViewModel extends GetxController {
         print("POST /api/v1/sfa/visit-plans [${isOutstation ? 'OUTSTATION' : 'LOCAL'}] Payload: ${jsonEncode(body)}");
       }
 
-      await _apiService.createVisitPlan(body);
+      final response = await _apiService.createVisitPlan(body);
 
       currentFilter.value = 'All';
       selectedCustomerUuids.clear();
-      await fetchVisitPlansFromApi();
-      go('list');
+      fetchVisitPlansFromApi();
 
       AppHaptics.success();
+
+      // Update TicketsViewModel if registered (Select "Planned" tab = 0 and refresh tickets)
+      if (Get.isRegistered<TicketsViewModel>()) {
+        final ticketsVM = Get.find<TicketsViewModel>();
+        ticketsVM.selectedTabIndex.value = 0;
+        ticketsVM.fetchTickets();
+      }
+
+      // Navigate directly to Visit page (Index 2 in Dashboard)
+      if (Get.isRegistered<DashboardViewModel>()) {
+        Get.find<DashboardViewModel>().changeTabIndex(2);
+      }
+
+      // Pop CreatePlanScreen if it was pushed onto navigation stack
+      if (Get.key.currentState?.canPop() == true) {
+        Get.until((route) => Get.currentRoute == RoutesName.dashboard_view || route.isFirst);
+      }
 
       Get.snackbar(
         'Success',
         'Visit plan created successfully',
         snackPosition: SnackPosition.TOP,
-        duration: const Duration(seconds: 2),
+        duration: const Duration(seconds: 3),
       );
     } catch (e) {
       showApiErrorDialog(

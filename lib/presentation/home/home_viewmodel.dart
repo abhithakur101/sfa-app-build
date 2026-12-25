@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image/image.dart' as img;
@@ -9,8 +10,11 @@ import '../../core/utils/shared_prefs_manager.dart';
 import '../../domain/repositories/attendance_repository.dart';
 import '../../data/models/attendance_request.dart';
 import '../../data/datasource/remote/dashboard_api_service.dart';
+import '../../data/datasource/remote/visit_api_service.dart';
+import '../../routes/route_names.dart';
 import '../controllers/employee_profile_controller.dart';
 import '../../data/models/employee_profile_model.dart';
+import '../dashboard/dashboard_viewmodel.dart';
 
 // Top-level function for background isolate image processing
 Future<Uint8List?> _compressImageInIsolate(Uint8List originalBytes) async {
@@ -131,6 +135,7 @@ class HomeViewModel extends GetxController {
   final attendanceStatus = ''.obs; // CHECKED_IN, CHECKED_OUT
   final attendanceUuid = RxnString();
   final isAttendanceLoading = false.obs;
+  final isFetchingAttendanceStatus = false.obs;
 
   // Loader Overlay Observables
   final loaderState = AttendanceLoaderState.hidden.obs;
@@ -372,7 +377,7 @@ class HomeViewModel extends GetxController {
 
   Future<void> fetchTodayAttendanceStatus() async {
     try {
-      isAttendanceLoading.value = true;
+      isFetchingAttendanceStatus.value = true;
       final response = await _attendanceRepository.getTodayAttendance();
       if (response.success && response.data != null) {
         final rawStatus = response.data!.status.toUpperCase().trim();
@@ -396,16 +401,18 @@ class HomeViewModel extends GetxController {
           presentStatus.value = 'Not Marked';
         }
       } else {
-        attendanceStatus.value = 'NOT_MARKED';
-        isDayStarted.value = false;
-        presentStatus.value = 'Not Marked';
+        if (attendanceStatus.value.isEmpty) {
+          attendanceStatus.value = 'NOT_MARKED';
+          isDayStarted.value = false;
+          presentStatus.value = 'Not Marked';
+        }
       }
     } catch (e) {
-      attendanceStatus.value = 'NOT_MARKED';
-      isDayStarted.value = false;
-      presentStatus.value = 'Not Marked';
+      if (kDebugMode) {
+        debugPrint('[HomeViewModel] fetchTodayAttendanceStatus warning: $e');
+      }
     } finally {
-      isAttendanceLoading.value = false;
+      isFetchingAttendanceStatus.value = false;
     }
   }
 
@@ -467,26 +474,45 @@ class HomeViewModel extends GetxController {
 
     loaderState.value = AttendanceLoaderState.loading;
     String? createdTempPath;
+    bool success = false;
+    String? failureErrorMessage;
 
     try {
-      // 1. Get Location
+      // 1. Get Location with Service check & Timeout Limit
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw Exception('Location services (GPS) are disabled on your device. Please turn on Location in settings and try again.');
+      }
+
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          throw Exception('Location permission denied. Please enable it in settings.');
+          throw Exception('Location permission denied. Please grant location permission to proceed.');
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        throw Exception('Location permissions are permanently denied in settings.');
+        throw Exception('Location permissions are permanently denied. Please enable location permissions in system settings.');
       }
 
-      Position position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      Position? position;
+      try {
+        position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 12),
+          ),
+        );
+      } catch (locErr) {
+        if (kDebugMode) {
+          debugPrint('[HomeViewModel] GPS current position timeout/error ($locErr). Fetching last known position...');
+        }
+        position = await Geolocator.getLastKnownPosition();
+        if (position == null) {
+          throw Exception('Unable to acquire current GPS location. Please ensure location services are active and try again.');
+        }
+      }
 
       // 2. Prepare Selfie - Resize, Compress, and Detailed Size Diagnostics
       loaderStepText.value = 'Verifying your location...';
@@ -560,6 +586,7 @@ class HomeViewModel extends GetxController {
           canCheckOut.value = true;
 
           loaderState.value = AttendanceLoaderState.success;
+          success = true;
           await Future.delayed(const Duration(milliseconds: 1400));
         } else {
           final errStr = response.message.isNotEmpty
@@ -576,6 +603,7 @@ class HomeViewModel extends GetxController {
           canCheckOut.value = false;
 
           loaderState.value = AttendanceLoaderState.success;
+          success = true;
           await Future.delayed(const Duration(milliseconds: 1400));
         } else {
           final errStr = response.message.isNotEmpty
@@ -587,8 +615,9 @@ class HomeViewModel extends GetxController {
     } catch (e) {
       final msg = e.toString().replaceAll('Exception: ', '');
       loaderErrorMessage.value = msg;
+      failureErrorMessage = msg;
       loaderState.value = AttendanceLoaderState.failure;
-      await Future.delayed(const Duration(milliseconds: 2500));
+      await Future.delayed(const Duration(milliseconds: 2000));
     } finally {
       // 5. Cleanup temporary selfie files
       if (createdTempPath != null) {
@@ -615,7 +644,79 @@ class HomeViewModel extends GetxController {
 
       loaderState.value = AttendanceLoaderState.hidden;
       isAttendanceLoading.value = false;
+
+      // Always sync state from backend
+      fetchTodayAttendanceStatus();
+      fetchDashboardHomeApi();
     }
+
+    if (!success && failureErrorMessage != null) {
+      _showAttendanceErrorDialog(
+        title: isCheckIn ? 'Mark Attendance Failed' : 'End Day Failed',
+        message: failureErrorMessage,
+        imagePath: imagePath,
+        isCheckIn: isCheckIn,
+      );
+    }
+  }
+
+  void _showAttendanceErrorDialog({
+    required String title,
+    required String message,
+    required String imagePath,
+    required bool isCheckIn,
+  }) {
+    final bool isUnauthorized = message.toLowerCase().contains('session expired') ||
+        message.toLowerCase().contains('unauthorized') ||
+        message.toLowerCase().contains('login again');
+
+    Get.dialog(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 28),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(fontSize: 14, color: Colors.black87),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('Close', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Get.back();
+              if (isUnauthorized) {
+                Get.toNamed(RoutesName.attendance_camera_view, arguments: {'isCheckIn': isCheckIn});
+              } else {
+                performAttendance(imagePath, isCheckIn);
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF3B3F94),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: Text(
+              isUnauthorized ? 'Re-open Camera' : 'Retry',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+      barrierDismissible: false,
+    );
   }
 
   void startDay(String proofPath) {
@@ -627,5 +728,177 @@ class HomeViewModel extends GetxController {
     loadUserData();
     await fetchTodayAttendanceStatus();
     await fetchDashboardHomeApi();
+  }
+
+  /// Handles Order Quick Action click with visit validation.
+  /// Scenario A: If user has an active visit, navigate directly to Order screen preserving visit context.
+  /// Scenario B: If no active visit exists, display dialog prompting user to start a visit.
+  Future<void> handleOrderQuickAction() async {
+    Get.dialog(
+      const Center(
+        child: CircularProgressIndicator(
+          color: Color(0xFF555ABC),
+        ),
+      ),
+      barrierDismissible: false,
+    );
+
+    try {
+      final visitApiService = Get.isRegistered<VisitApiService>()
+          ? Get.find<VisitApiService>()
+          : VisitApiService();
+
+      final activeRes = await visitApiService.getActiveVisit();
+
+      if (Get.isDialogOpen == true) {
+        Get.back();
+      }
+
+      if (activeRes.hasActiveVisit && activeRes.activeVisit != null) {
+        final active = activeRes.activeVisit!;
+        Get.toNamed(
+          RoutesName.order_view,
+          arguments: {
+            'customerUuid': active.customerUuid,
+            'customerName': active.customerName,
+            'visitId': active.visitId,
+            'activeVisit': active,
+          },
+        );
+      } else {
+        _showNoActiveVisitDialog();
+      }
+    } catch (e) {
+      if (Get.isDialogOpen == true) {
+        Get.back();
+      }
+      Get.dialog(
+        AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: const [
+              Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 28),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Visit Check Error',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Unable to check active visit status: ${e.toString().replaceAll('Exception: ', '')}',
+            style: const TextStyle(fontSize: 14, color: Colors.black87),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Get.back(),
+              child: const Text('OK', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF555ABC))),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  void _showNoActiveVisitDialog() {
+    Get.dialog(
+      Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        elevation: 10,
+        backgroundColor: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFEFF6FF),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.storefront_outlined,
+                  color: Color(0xFF555ABC),
+                  size: 38,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Active Visit Required',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF17193F),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Please start a customer visit before creating an order.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: Color(0xFF6B6F93),
+                  height: 1.4,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Get.back(),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: BorderSide(color: Colors.grey.shade300),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          color: Color(0xFF6B6F93),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Get.back();
+                        if (Get.isRegistered<DashboardViewModel>()) {
+                          Get.find<DashboardViewModel>().changeTabIndex(2);
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF555ABC),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Start Visit',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

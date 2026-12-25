@@ -20,9 +20,9 @@ class AttendanceApiService {
   late final Dio _dio = Dio(
     BaseOptions(
       baseUrl: baseUrl,
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 15),
-      sendTimeout: const Duration(seconds: 15),
+      connectTimeout: const Duration(seconds: 20),
+      receiveTimeout: const Duration(seconds: 20),
+      sendTimeout: const Duration(seconds: 20),
       headers: {"Accept": "application/json"},
       validateStatus: (status) => status != null,
     ),
@@ -147,23 +147,34 @@ class AttendanceApiService {
         options: Options(headers: {"Authorization": "Bearer $token"}),
       );
 
+      final statusCode = response.statusCode ?? 500;
+      if (statusCode == 401 || statusCode == 403) {
+        throw Exception("Session expired or unauthorized (HTTP $statusCode). Please log in again.");
+      }
+
       try {
         final data = response.data;
         if (data == null) {
           throw Exception(
-            "Server returned empty body (Status: ${response.statusCode})",
+            "Server returned empty body (Status: $statusCode)",
           );
         }
 
-        final Map<String, dynamic> json = data is String
-            ? Map<String, dynamic>.from(jsonDecode(data))
-            : Map<String, dynamic>.from(data);
+        Map<String, dynamic> json;
+        if (data is String) {
+          if (!data.trim().startsWith('{')) {
+            throw Exception("Server Error: HTTP $statusCode");
+          }
+          json = Map<String, dynamic>.from(jsonDecode(data));
+        } else if (data is Map) {
+          json = Map<String, dynamic>.from(data);
+        } else {
+          throw Exception("Server Error: HTTP $statusCode");
+        }
 
         final todayAttendanceResponse = TodayAttendanceResponse.fromJson(json);
 
-        if (response.statusCode != null &&
-            response.statusCode! >= 200 &&
-            response.statusCode! < 300) {
+        if (statusCode >= 200 && statusCode < 300) {
           if (todayAttendanceResponse.success &&
               (todayAttendanceResponse.code == "SUCCESS" ||
                   todayAttendanceResponse.code == "200")) {
@@ -177,15 +188,24 @@ class AttendanceApiService {
         } else {
           String errorMessage = todayAttendanceResponse.message.isNotEmpty
               ? todayAttendanceResponse.message
-              : "Server Error: ${response.statusCode}";
+              : "Server Error: $statusCode";
           throw Exception(errorMessage);
         }
       } catch (e) {
         if (e is Exception) rethrow;
         throw Exception(
-          "Failed to process server response: ${response.statusCode}",
+          "Failed to process server response: $statusCode",
         );
       }
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.sendTimeout) {
+        throw Exception("Network request timed out. Please check your connection.");
+      } else if (e.type == DioExceptionType.connectionError) {
+        throw Exception("Network connection error. Please verify your internet connectivity.");
+      }
+      rethrow;
     } catch (e) {
       if (e is Exception) rethrow;
       throw Exception("Failed to connect to server: $e");
@@ -523,23 +543,36 @@ class AttendanceApiService {
   }
 
   Future<AttendanceResponse> _handleResponse(Response response) async {
+    final statusCode = response.statusCode ?? 500;
+    if (statusCode == 401 || statusCode == 403) {
+      throw Exception(
+        "Session expired or unauthorized (HTTP $statusCode). Please log out and log in again to renew your session.",
+      );
+    }
+
     try {
       final data = response.data;
       if (data == null) {
         throw Exception(
-          "Server returned empty body (Status: ${response.statusCode})",
+          "Server returned empty body (Status: $statusCode)",
         );
       }
 
-      final Map<String, dynamic> json = data is String
-          ? Map<String, dynamic>.from(jsonDecode(data))
-          : Map<String, dynamic>.from(data);
+      Map<String, dynamic> json;
+      if (data is String) {
+        if (!data.trim().startsWith('{')) {
+          throw Exception("Server Error (HTTP $statusCode). Please try again.");
+        }
+        json = Map<String, dynamic>.from(jsonDecode(data));
+      } else if (data is Map) {
+        json = Map<String, dynamic>.from(data);
+      } else {
+        throw Exception("Server Error (HTTP $statusCode). Please try again.");
+      }
 
       final attendanceResponse = AttendanceResponse.fromJson(json);
 
-      if (response.statusCode != null &&
-          response.statusCode! >= 200 &&
-          response.statusCode! < 300) {
+      if (statusCode >= 200 && statusCode < 300) {
         if (attendanceResponse.success &&
             (attendanceResponse.code == "SUCCESS" ||
                 attendanceResponse.code == "200")) {
@@ -553,7 +586,7 @@ class AttendanceApiService {
       } else {
         String errorMessage = attendanceResponse.message.isNotEmpty
             ? attendanceResponse.message
-            : "Server Error: ${response.statusCode}";
+            : "Server Error: $statusCode";
 
         if (attendanceResponse.correlationId != null) {
           errorMessage += " (Ref: ${attendanceResponse.correlationId})";
@@ -565,7 +598,7 @@ class AttendanceApiService {
       if (e is Exception) rethrow;
       debugPrint("Parsing Error: $e");
       throw Exception(
-        "Failed to process server response: ${response.statusCode}",
+        "Failed to process server response: $statusCode",
       );
     }
   }
